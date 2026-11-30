@@ -1,0 +1,118 @@
+name: Music mod
+
+# Builds the music mod (xinput1_3.dll) and tests it on Windows against a fake
+# Jellyfin server. On a git tag v*.*.*, the mod is attached to the GitHub release.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+    paths:
+      - "mods/music/**"
+      - "server/**"
+      - ".github/workflows/mod-music.yml"
+  pull_request:
+    paths:
+      - "mods/music/**"
+      - "server/**"
+      - ".github/workflows/mod-music.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64 (32-bit)
+        run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-i686
+      - name: Build the mod
+        run: |
+          version="${GITHUB_REF_NAME}"
+          [[ "$GITHUB_REF_TYPE" == "tag" ]] || version="sha-${GITHUB_SHA::7}"
+          cmake -S mods/music -B mods/music/build \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake \
+            -DCMAKE_BUILD_TYPE=Release -DMOD_VERSION="$version"
+          cmake --build mods/music/build
+      - name: Build the test program
+        run: i686-w64-mingw32-g++ -std=c++17 -Wall -O1 -static -o mods/music/build/harness.exe mods/music/test/harness.cpp
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp mods/music/build/xinput1_3.dll dist/
+          cp mods/music/riffracer-reborn.ini.example dist/
+          cp mods/music/README.md dist/README.md
+          cp LICENSE dist/LICENSE
+          cp mods/music/third_party/minhook/LICENSE.txt dist/LICENSE-MinHook.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: riffracer-reborn-music-mod
+          path: dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harness
+          path: mods/music/build/harness.exe
+
+  test-windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: riffracer-reborn-music-mod
+          path: work
+      - uses: actions/download-artifact@v4
+        with:
+          name: harness
+          path: work
+      - name: End-to-end test
+        shell: bash
+        run: |
+          cat > work/riffracer-reborn.ini <<EOF
+          [server]
+          url=http://127.0.0.1:5199
+          token=test-token
+          [drive]
+          letter=R
+          EOF
+          npx tsx mods/music/test/fake-server.ts 5199 > server.log 2>&1 &
+          for i in $(seq 1 100); do grep -q ready server.log && break; sleep 0.3; done
+          status=0
+          (cd work && ./harness.exe) || status=$?
+          log="$(cat work/riffracer-reborn.log 2>/dev/null || echo 'no log')"
+          echo "--- mod log ---"; echo "$log"
+          echo "::notice title=Mod log::${log//$'\n'/%0A}"
+          downloads="$(curl -s http://127.0.0.1:5200/downloads)"
+          echo "::notice title=Downloads per track (expected t1=1, t3=1)::$downloads"
+          [[ "$downloads" == '{"t1":1,"t3":1}' ]] || { echo "::error::unexpected downloads: $downloads"; status=1; }
+          exit $status
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test-windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: riffracer-reborn-music-mod
+          path: dist
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          zip_name="riffracer-reborn-music-mod-${GITHUB_REF_NAME}.zip"
+          (cd dist && zip -r "../$zip_name" .)
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" "$zip_name" -R "$GITHUB_REPOSITORY" --clobber

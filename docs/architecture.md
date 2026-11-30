@@ -30,6 +30,7 @@ The server is split into **modules** (`server/src/<module>/index.ts`). Each modu
 |---|---|
 | `parse` | Answers the game in place of the official servers (Parse API) |
 | `web` | Website: project page (`/`) and `ParseOctane.dll` patcher (`/connect`) |
+| `music` | Music sources for the music mod (`/music/list`, `/music/file`) |
 
 ### Adding a module
 
@@ -66,7 +67,7 @@ Static files in `server/src/web/public/`, served by the `web` module:
 
 No build step and no external resource: the pages work on any self-hosted instance.
 
-## Game mods: music sources (planned)
+## Game mods: music sources
 
 Goal: selecting, in the game, a song that is not stored on the player PC (Jellyfin library, YouTube, etc.), with nothing to install except the mod.
 
@@ -85,9 +86,11 @@ Game ─► mod (DLL) ─► GET /music/...  ─► server ─► "jellyfin" mod
                                               └─► ...
 ```
 
-Adding a music source therefore means writing a TypeScript module that implements a common interface, to be defined with the first source:
-- list the content of a folder (artists, albums, playlists, search results...);
-- provide the audio file of a song, in a format supported by the game.
+Adding a music source therefore means implementing the `MusicSource` interface (`server/src/music/source.ts`) in `server/src/music/sources/<name>.ts` and registering it in `server/src/music/sources/index.ts`:
+- `list(key)`: content of a folder (artists, albums, playlists, search results...);
+- `open(key)`: audio file of a song, in a format decoded by the game (MP3, FLAC, WAV, Ogg Vorbis).
+
+Name sanitisation (Windows rules), de-duplication, path resolution and caching are handled by `server/src/music/tree.ts`, common to every source. The mod implementation is described in [mods/music](../mods/music).
 
 Constraints:
 - **Credentials**: service credentials (Jellyfin API key, etc.) stay on the server and are never sent to the game.

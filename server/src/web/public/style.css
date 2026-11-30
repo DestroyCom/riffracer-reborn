@@ -144,6 +144,7 @@ section > p { color: var(--muted); margin: 0 0 12px; }
   padding: 3px 8px; border-radius: 999px; font-weight: 700;
 }
 .badge.available { color: var(--ok); background: rgba(61, 220, 151, .12); }
+.badge.experimental { color: #7cb7ff; background: rgba(124, 183, 255, .12); }
 .badge.planned { color: var(--accent-2); background: rgba(255, 176, 46, .12); }
 pre {
   background: #0f0c16; border: 1px solid var(--line); border-radius: 10px;

@@ -1,0 +1,56 @@
+// Shared helpers for the music mod.
+#pragma once
+
+#include <windows.h>
+
+#include <cstdint>
+#include <string>
+
+namespace mod {
+
+// Mod configuration, read from riffracer-reborn.ini next to the DLL.
+struct Config {
+  std::wstring serverUrl;  // e.g. http://riff.example.com
+  std::wstring token;      // MUSIC_TOKEN of the server
+  wchar_t driveLetter = L'R';
+  uint64_t cacheMaxBytes = 2048ull * 1024 * 1024;
+  std::wstring modDir;     // directory of the DLL, with trailing backslash
+  std::wstring cacheDir;   // with trailing backslash
+
+  bool enabled() const { return !serverUrl.empty() && !token.empty(); }
+};
+
+const Config& config();
+void loadConfig(HMODULE self);
+
+void log(const wchar_t* format, ...);
+
+// Small RAII lock on a CRITICAL_SECTION (no dependency on the C++ thread library).
+class Lock {
+ public:
+  explicit Lock(CRITICAL_SECTION& cs) : cs_(cs) { EnterCriticalSection(&cs_); }
+  ~Lock() { LeaveCriticalSection(&cs_); }
+  Lock(const Lock&) = delete;
+  Lock& operator=(const Lock&) = delete;
+
+ private:
+  CRITICAL_SECTION& cs_;
+};
+
+std::string toUtf8(const std::wstring& s);
+std::wstring fromUtf8(const std::string& s);
+std::wstring fromAnsi(const char* s);
+std::wstring lower(std::wstring s);
+
+// Set while the mod itself runs code that may call hooked functions,
+// so that those calls go straight to the original functions.
+struct ReentryGuard {
+  ReentryGuard();
+  ~ReentryGuard();
+  static bool active();
+
+ private:
+  bool previous_;
+};
+
+}  // namespace mod

@@ -19,3 +19,8 @@ services:
       TRACK_CONVERSION_COST: "300"
       LOG_LEVEL: "info"
       LOG_BODIES: "false"
+      # Music mod (optional). MUSIC_TOKEN is required when a music source is set.
+      # MUSIC_TOKEN: ""
+      # JELLYFIN_URL: "http://jellyfin:8096"
+      # JELLYFIN_API_KEY: ""
+      # JELLYFIN_USER: ""

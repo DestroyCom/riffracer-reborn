@@ -1,0 +1,16 @@
+; Riff Racer Reborn music mod configuration.
+; Copy this file next to Game.exe as riffracer-reborn.ini and fill it in.
+
+[server]
+; Address of a Riff Racer Reborn server with a music source configured.
+url=http://riff.example.com
+; Value of MUSIC_TOKEN on that server.
+token=
+
+[drive]
+; Letter of the music drive in the in-game file browser. Must not be used by a real drive.
+letter=R
+
+[cache]
+; Maximum size of the downloaded songs cache, in megabytes.
+max_size_mb=2048

@@ -15,7 +15,7 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 | Directory | Content |
 |---|---|
 | [`server/`](server) | Server (TypeScript): game API and website, split into modules |
-| [`mods/`](mods) | Mods running inside the game (planned: music sources such as Jellyfin and YouTube) |
+| [`mods/`](mods) | Mods running inside the game: [music mod](mods/music) (Jellyfin; YouTube planned) |
 | [`docs/`](docs) | [Architecture](docs/architecture.md), extension guide, design brief |
 
 ## Features
@@ -25,7 +25,7 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 | Game server: track conversion enabled | Available |
 | Website: project page and `ParseOctane.dll` patcher | Available |
 | Docker image (amd64, arm64) | Available |
-| Jellyfin library in game | Planned |
+| Jellyfin library in game ([music mod](mods/music)) | Experimental |
 | YouTube in game | Planned |
 | Leaderboards | Planned |
 | Shared tracks | Planned |
@@ -89,6 +89,8 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | `PUBLIC_URL` | *(empty)* | Address suggested by the `/connect` page. When empty, derived from the address used to open the page |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`... |
 | `LOG_BODIES` | `false` | `true` logs the body of game requests |
+| `MUSIC_TOKEN` | *(unset)* | Secret required by the music mod. Required when a music source is configured |
+| `JELLYFIN_URL`, `JELLYFIN_API_KEY`, `JELLYFIN_USER` | *(unset)* | Jellyfin music source, see [mods/music](mods/music#server-requirements) |
 
 Requests that the server does not handle yet are logged as `unhandled route`. These logs document what the game expects.
 
@@ -136,7 +138,7 @@ npm test           # tests (RIFF_DLL=/path/ParseOctane.dll also tests the real D
 npm run typecheck
 ```
 
-On every push to `main`, GitHub Actions runs the tests and publishes the image ([`.github/workflows/docker.yml`](.github/workflows/docker.yml)). Releases are published with `git tag v1.0.0 && git push --tags`.
+On every push to `main`, GitHub Actions runs the tests and publishes the image ([`.github/workflows/docker.yml`](.github/workflows/docker.yml)), and builds and tests the music mod on Windows ([`.github/workflows/mod-music.yml`](.github/workflows/mod-music.yml)). Releases are published with `git tag v1.0.0 && git push --tags`; the music mod is attached to the GitHub release.
 
 Adding a server feature or a game mod is described in [docs/architecture.md](docs/architecture.md).
 

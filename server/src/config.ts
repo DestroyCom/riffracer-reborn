@@ -25,6 +25,12 @@ export interface WebConfig {
   publicUrl?: string;
 }
 
+export interface MusicConfig {
+  /** Shared secret required by the /music routes (sent by the game mod). */
+  token?: string;
+  jellyfin?: { url: string; apiKey: string; user: string };
+}
+
 export interface Config {
   port: number;
   host: string;
@@ -33,6 +39,7 @@ export interface Config {
   logBodies: boolean;
   parse: ParseConfig;
   web: WebConfig;
+  music: MusicConfig;
 }
 
 function localized(env: NodeJS.ProcessEnv, name: string, fallback: string): LocalizedText {
@@ -59,5 +66,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     web: {
       publicUrl: env.PUBLIC_URL || undefined,
     },
+    music: {
+      token: env.MUSIC_TOKEN || undefined,
+      jellyfin: jellyfinConfig(env),
+    },
   };
+}
+
+function jellyfinConfig(env: NodeJS.ProcessEnv): MusicConfig["jellyfin"] {
+  const { JELLYFIN_URL: url, JELLYFIN_API_KEY: apiKey, JELLYFIN_USER: user } = env;
+  if (!url && !apiKey && !user) return undefined;
+  if (!url || !apiKey || !user) {
+    throw new Error("JELLYFIN_URL, JELLYFIN_API_KEY and JELLYFIN_USER must be set together");
+  }
+  return { url, apiKey, user };
 }
