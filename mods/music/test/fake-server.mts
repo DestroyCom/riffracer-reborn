@@ -1,7 +1,7 @@
 // Starts a fake Jellyfin server and a Riff Racer Reborn server wired to it,
 // for the Wine end-to-end test of the music mod (see run-wine-test.sh).
 //
-// Usage: tsx fake-server.ts <port>   (prints "ready" when both servers listen)
+// Usage: tsx fake-server.mts <port>   (prints "ready" when both servers listen)
 
 import Fastify from "fastify";
 import { buildApp } from "../../../server/src/app.js";

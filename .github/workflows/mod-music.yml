@@ -84,7 +84,7 @@ jobs:
           [drive]
           letter=R
           EOF
-          npx tsx mods/music/test/fake-server.ts 5199 > server.log 2>&1 &
+          npx tsx mods/music/test/fake-server.mts 5199 > server.log 2>&1 &
           for i in $(seq 1 100); do grep -q ready server.log && break; sleep 0.3; done
           status=0
           (cd work && ./harness.exe) || status=$?

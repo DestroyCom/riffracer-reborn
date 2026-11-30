@@ -26,7 +26,7 @@ token=test-token
 letter=R
 EOF
 
-(cd "$root" && exec npx tsx "$here/fake-server.ts" "$port") >"$work/server.log" 2>&1 &
+(cd "$root" && exec npx tsx "$here/fake-server.mts" "$port") >"$work/server.log" 2>&1 &
 server_pid=$!
 for _ in $(seq 1 50); do grep -q ready "$work/server.log" 2>/dev/null && break; sleep 0.2; done
 
