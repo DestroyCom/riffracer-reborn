@@ -20,19 +20,21 @@ namespace mod::hooks {
 namespace {
 
 // --- Originals --------------------------------------------------------------
+// Index 0: kernel32 implementation, index 1: kernelbase implementation (null when the
+// function is not hooked there). The detour hooked in module M calls o<Function>[M].
 
-decltype(&GetLogicalDrives) oGetLogicalDrives;
-decltype(&FindFirstFileW) oFindFirstFileW;
-decltype(&FindFirstFileExW) oFindFirstFileExW;
-decltype(&FindNextFileW) oFindNextFileW;
-decltype(&FindClose) oFindClose;
-decltype(&CreateFileW) oCreateFileW;
-decltype(&CreateFileA) oCreateFileA;
-decltype(&GetFileAttributesW) oGetFileAttributesW;
-decltype(&GetFileAttributesA) oGetFileAttributesA;
-decltype(&GetFileAttributesExW) oGetFileAttributesExW;
-decltype(&GetLongPathNameW) oGetLongPathNameW;
-decltype(&GetShortPathNameW) oGetShortPathNameW;
+decltype(&GetLogicalDrives) oGetLogicalDrives[2];
+decltype(&FindFirstFileW) oFindFirstFileW[2];
+decltype(&FindFirstFileExW) oFindFirstFileExW[2];
+decltype(&FindNextFileW) oFindNextFileW[2];
+decltype(&FindClose) oFindClose[2];
+decltype(&CreateFileW) oCreateFileW[2];
+decltype(&CreateFileA) oCreateFileA[2];
+decltype(&GetFileAttributesW) oGetFileAttributesW[2];
+decltype(&GetFileAttributesA) oGetFileAttributesA[2];
+decltype(&GetFileAttributesExW) oGetFileAttributesExW[2];
+decltype(&GetLongPathNameW) oGetLongPathNameW[2];
+decltype(&GetShortPathNameW) oGetShortPathNameW[2];
 
 // --- Helpers ----------------------------------------------------------------
 
@@ -141,25 +143,35 @@ DWORD copyPath(const std::wstring& path, LPWSTR out, DWORD outLength) {
 
 // --- Hooks ------------------------------------------------------------------
 
+// Implementation closest to the kernel: kernelbase when hooked there, else kernel32.
+template <typename T>
+T lowest(T (&originals)[2]) {
+  return originals[1] ? originals[1] : originals[0];
+}
+
+template <int M>
 DWORD WINAPI hGetLogicalDrives() {
-  DWORD drives = oGetLogicalDrives();
+  DWORD drives = oGetLogicalDrives[M]();
   if (config().enabled() && !ReentryGuard::active()) drives |= 1u << (config().driveLetter - L'A');
   return drives;
 }
 
+template <int M>
 HANDLE WINAPI hFindFirstFileW(LPCWSTR name, LPWIN32_FIND_DATAW data) {
-  if (!virtualPath(name)) return oFindFirstFileW(name, data);
+  if (!virtualPath(name)) return oFindFirstFileW[M](name, data);
   return findFirst(name, data);
 }
 
+template <int M>
 HANDLE WINAPI hFindFirstFileExW(LPCWSTR name, FINDEX_INFO_LEVELS level, LPVOID data, FINDEX_SEARCH_OPS op,
                                 LPVOID filter, DWORD flags) {
-  if (!virtualPath(name)) return oFindFirstFileExW(name, level, data, op, filter, flags);
+  if (!virtualPath(name)) return oFindFirstFileExW[M](name, level, data, op, filter, flags);
   return findFirst(name, static_cast<WIN32_FIND_DATAW*>(data));
 }
 
+template <int M>
 BOOL WINAPI hFindNextFileW(HANDLE h, LPWIN32_FIND_DATAW data) {
-  if (!isFind(h)) return oFindNextFileW(h, data);
+  if (!isFind(h)) return oFindNextFileW[M](h, data);
   auto* state = static_cast<FindState*>(h);
   if (state->next >= state->results.size()) {
     SetLastError(ERROR_NO_MORE_FILES);
@@ -169,8 +181,9 @@ BOOL WINAPI hFindNextFileW(HANDLE h, LPWIN32_FIND_DATAW data) {
   return TRUE;
 }
 
+template <int M>
 BOOL WINAPI hFindClose(HANDLE h) {
-  if (!isFind(h)) return oFindClose(h);
+  if (!isFind(h)) return oFindClose[M](h);
   {
     Lock lock(g_findLock);
     g_finds.erase(static_cast<FindState*>(h));
@@ -200,21 +213,23 @@ HANDLE openVirtual(const std::wstring& serverPath, DWORD access, DWORD share, LP
     SetLastError(ERROR_FILE_NOT_FOUND);
     return INVALID_HANDLE_VALUE;
   }
-  return oCreateFileW(local->c_str(), access, share | FILE_SHARE_READ, sa, OPEN_EXISTING, flags, nullptr);
+  return lowest(oCreateFileW)(local->c_str(), access, share | FILE_SHARE_READ, sa, OPEN_EXISTING, flags, nullptr);
 }
 
+template <int M>
 HANDLE WINAPI hCreateFileW(LPCWSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disposition,
                            DWORD flags, HANDLE templ) {
   auto path = virtualPath(name);
-  if (!path) return oCreateFileW(name, access, share, sa, disposition, flags, templ);
+  if (!path) return oCreateFileW[M](name, access, share, sa, disposition, flags, templ);
   return openVirtual(*path, access, share, sa, disposition, flags);
 }
 
+template <int M>
 HANDLE WINAPI hCreateFileA(LPCSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disposition,
                            DWORD flags, HANDLE templ) {
   std::wstring wide = fromAnsi(name);
   auto path = virtualPath(wide.c_str());
-  if (!path) return oCreateFileA(name, access, share, sa, disposition, flags, templ);
+  if (!path) return oCreateFileA[M](name, access, share, sa, disposition, flags, templ);
   return openVirtual(*path, access, share, sa, disposition, flags);
 }
 
@@ -227,20 +242,23 @@ DWORD virtualAttributes(const std::wstring& serverPath) {
   return attributesOf(*entry);
 }
 
+template <int M>
 DWORD WINAPI hGetFileAttributesW(LPCWSTR name) {
   auto path = virtualPath(name);
-  return path ? virtualAttributes(*path) : oGetFileAttributesW(name);
+  return path ? virtualAttributes(*path) : oGetFileAttributesW[M](name);
 }
 
+template <int M>
 DWORD WINAPI hGetFileAttributesA(LPCSTR name) {
   std::wstring wide = fromAnsi(name);
   auto path = virtualPath(wide.c_str());
-  return path ? virtualAttributes(*path) : oGetFileAttributesA(name);
+  return path ? virtualAttributes(*path) : oGetFileAttributesA[M](name);
 }
 
+template <int M>
 BOOL WINAPI hGetFileAttributesExW(LPCWSTR name, GET_FILEEX_INFO_LEVELS level, LPVOID info) {
   auto path = virtualPath(name);
-  if (!path) return oGetFileAttributesExW(name, level, info);
+  if (!path) return oGetFileAttributesExW[M](name, level, info);
   auto entry = vfs::stat(*path);
   if (!entry) {
     SetLastError(ERROR_FILE_NOT_FOUND);
@@ -266,28 +284,25 @@ DWORD virtualLongPath(LPCWSTR name, LPWSTR out, DWORD outLength) {
   return copyPath(name, out, outLength);
 }
 
+template <int M>
 DWORD WINAPI hGetLongPathNameW(LPCWSTR name, LPWSTR out, DWORD outLength) {
-  if (!virtualPath(name)) return oGetLongPathNameW(name, out, outLength);
+  if (!virtualPath(name)) return oGetLongPathNameW[M](name, out, outLength);
   return virtualLongPath(name, out, outLength);
 }
 
+template <int M>
 DWORD WINAPI hGetShortPathNameW(LPCWSTR name, LPWSTR out, DWORD outLength) {
-  if (!virtualPath(name)) return oGetShortPathNameW(name, out, outLength);
+  if (!virtualPath(name)) return oGetShortPathNameW[M](name, out, outLength);
   return virtualLongPath(name, out, outLength);
 }
 
-// On Windows 7 and later, kernel32 functions are thin stubs over kernelbase.dll, and some
-// callers (C runtimes linked against API sets) call kernelbase directly. Hooking the
-// kernelbase implementation covers both paths; kernel32 is the fallback (older Windows, Wine).
-const wchar_t* moduleFor(const char* name) {
-  HMODULE kernelbase = GetModuleHandleW(L"kernelbase.dll");
-  if (kernelbase && GetProcAddress(kernelbase, name)) return L"kernelbase";
-  return L"kernel32";
-}
-
+// On Windows 7 and later, most kernel32 functions are stubs over kernelbase.dll, some are
+// implemented in kernel32 itself, and some callers (C runtimes linked against API sets) call
+// kernelbase directly. Each function is hooked in kernelbase and, when kernel32 has a
+// distinct implementation, in kernel32 too. A call that goes through both hooks is handled
+// by the first one; the second one sees either nothing or a non-virtual path.
 template <typename T>
-bool hook(const char* name, T detour, T* original) {
-  const wchar_t* module = moduleFor(name);
+bool hookIn(const wchar_t* module, const char* name, T detour, T* original) {
   MH_STATUS status = MH_CreateHookApi(module, name, reinterpret_cast<LPVOID>(detour),
                                       reinterpret_cast<LPVOID*>(original));
   if (status != MH_OK) {
@@ -296,6 +311,25 @@ bool hook(const char* name, T detour, T* original) {
   }
   return true;
 }
+
+template <typename T>
+bool hook(const char* name, T kernel32Detour, T kernelbaseDetour, T (&originals)[2]) {
+  HMODULE k32 = GetModuleHandleW(L"kernel32.dll");
+  HMODULE kb = GetModuleHandleW(L"kernelbase.dll");
+  FARPROC inK32 = k32 ? GetProcAddress(k32, name) : nullptr;
+  FARPROC inKb = kb ? GetProcAddress(kb, name) : nullptr;
+
+  bool ok = true;
+  if (inKb) ok &= hookIn(L"kernelbase", name, kernelbaseDetour, &originals[1]);
+  if (inK32 && inK32 != inKb) ok &= hookIn(L"kernel32", name, kernel32Detour, &originals[0]);
+  if (!inK32 && !inKb) {
+    log(L"%hs not found", name);
+    return false;
+  }
+  return ok;
+}
+
+#define HOOK(fn) hook(#fn, &h##fn<0>, &h##fn<1>, o##fn)
 
 }  // namespace
 
@@ -306,18 +340,18 @@ bool install() {
     return false;
   }
   bool ok = true;
-  ok &= hook("GetLogicalDrives", &hGetLogicalDrives, &oGetLogicalDrives);
-  ok &= hook("FindFirstFileW", &hFindFirstFileW, &oFindFirstFileW);
-  ok &= hook("FindFirstFileExW", &hFindFirstFileExW, &oFindFirstFileExW);
-  ok &= hook("FindNextFileW", &hFindNextFileW, &oFindNextFileW);
-  ok &= hook("FindClose", &hFindClose, &oFindClose);
-  ok &= hook("CreateFileW", &hCreateFileW, &oCreateFileW);
-  ok &= hook("CreateFileA", &hCreateFileA, &oCreateFileA);
-  ok &= hook("GetFileAttributesW", &hGetFileAttributesW, &oGetFileAttributesW);
-  ok &= hook("GetFileAttributesA", &hGetFileAttributesA, &oGetFileAttributesA);
-  ok &= hook("GetFileAttributesExW", &hGetFileAttributesExW, &oGetFileAttributesExW);
-  ok &= hook("GetLongPathNameW", &hGetLongPathNameW, &oGetLongPathNameW);
-  ok &= hook("GetShortPathNameW", &hGetShortPathNameW, &oGetShortPathNameW);
+  ok &= HOOK(GetLogicalDrives);
+  ok &= HOOK(FindFirstFileW);
+  ok &= HOOK(FindFirstFileExW);
+  ok &= HOOK(FindNextFileW);
+  ok &= HOOK(FindClose);
+  ok &= HOOK(CreateFileW);
+  ok &= HOOK(CreateFileA);
+  ok &= HOOK(GetFileAttributesW);
+  ok &= HOOK(GetFileAttributesA);
+  ok &= HOOK(GetFileAttributesExW);
+  ok &= HOOK(GetLongPathNameW);
+  ok &= HOOK(GetShortPathNameW);
   if (!ok) return false;
 
   if (MH_EnableHook(MH_ALL_HOOKS) != MH_OK) {
