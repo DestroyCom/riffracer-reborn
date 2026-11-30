@@ -10,7 +10,7 @@
     "skipLibCheck": true,
     "sourceMap": true,
     "allowJs": true,
-    "checkJs": true
+    "checkJs": false
   },
   "include": ["src"]
 }

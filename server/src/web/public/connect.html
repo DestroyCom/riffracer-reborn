@@ -280,7 +280,8 @@ function dropzoneState(url, urlCode) {
   if (state.hover) return "hover";
   if (state.error) return "rejected";
   if (!state.bytes) return "empty";
-  if (!urlCode && state.current === url) return "same";
+  // Scheme and host are case-insensitive, and addresses have no path: compare lower-cased.
+  if (!urlCode && state.current?.toLowerCase() === url.toLowerCase()) return "same";
   return "recognised";
 }
 
