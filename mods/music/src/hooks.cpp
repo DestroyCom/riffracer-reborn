@@ -276,12 +276,22 @@ DWORD WINAPI hGetShortPathNameW(LPCWSTR name, LPWSTR out, DWORD outLength) {
   return virtualLongPath(name, out, outLength);
 }
 
+// On Windows 7 and later, kernel32 functions are thin stubs over kernelbase.dll, and some
+// callers (C runtimes linked against API sets) call kernelbase directly. Hooking the
+// kernelbase implementation covers both paths; kernel32 is the fallback (older Windows, Wine).
+const wchar_t* moduleFor(const char* name) {
+  HMODULE kernelbase = GetModuleHandleW(L"kernelbase.dll");
+  if (kernelbase && GetProcAddress(kernelbase, name)) return L"kernelbase";
+  return L"kernel32";
+}
+
 template <typename T>
-bool hook(const wchar_t* module, const char* name, T detour, T* original) {
+bool hook(const char* name, T detour, T* original) {
+  const wchar_t* module = moduleFor(name);
   MH_STATUS status = MH_CreateHookApi(module, name, reinterpret_cast<LPVOID>(detour),
                                       reinterpret_cast<LPVOID*>(original));
   if (status != MH_OK) {
-    log(L"cannot hook %hs: %hs", name, MH_StatusToString(status));
+    log(L"cannot hook %ls!%hs: %hs", module, name, MH_StatusToString(status));
     return false;
   }
   return true;
@@ -296,18 +306,18 @@ bool install() {
     return false;
   }
   bool ok = true;
-  ok &= hook(L"kernel32", "GetLogicalDrives", &hGetLogicalDrives, &oGetLogicalDrives);
-  ok &= hook(L"kernel32", "FindFirstFileW", &hFindFirstFileW, &oFindFirstFileW);
-  ok &= hook(L"kernel32", "FindFirstFileExW", &hFindFirstFileExW, &oFindFirstFileExW);
-  ok &= hook(L"kernel32", "FindNextFileW", &hFindNextFileW, &oFindNextFileW);
-  ok &= hook(L"kernel32", "FindClose", &hFindClose, &oFindClose);
-  ok &= hook(L"kernel32", "CreateFileW", &hCreateFileW, &oCreateFileW);
-  ok &= hook(L"kernel32", "CreateFileA", &hCreateFileA, &oCreateFileA);
-  ok &= hook(L"kernel32", "GetFileAttributesW", &hGetFileAttributesW, &oGetFileAttributesW);
-  ok &= hook(L"kernel32", "GetFileAttributesA", &hGetFileAttributesA, &oGetFileAttributesA);
-  ok &= hook(L"kernel32", "GetFileAttributesExW", &hGetFileAttributesExW, &oGetFileAttributesExW);
-  ok &= hook(L"kernel32", "GetLongPathNameW", &hGetLongPathNameW, &oGetLongPathNameW);
-  ok &= hook(L"kernel32", "GetShortPathNameW", &hGetShortPathNameW, &oGetShortPathNameW);
+  ok &= hook("GetLogicalDrives", &hGetLogicalDrives, &oGetLogicalDrives);
+  ok &= hook("FindFirstFileW", &hFindFirstFileW, &oFindFirstFileW);
+  ok &= hook("FindFirstFileExW", &hFindFirstFileExW, &oFindFirstFileExW);
+  ok &= hook("FindNextFileW", &hFindNextFileW, &oFindNextFileW);
+  ok &= hook("FindClose", &hFindClose, &oFindClose);
+  ok &= hook("CreateFileW", &hCreateFileW, &oCreateFileW);
+  ok &= hook("CreateFileA", &hCreateFileA, &oCreateFileA);
+  ok &= hook("GetFileAttributesW", &hGetFileAttributesW, &oGetFileAttributesW);
+  ok &= hook("GetFileAttributesA", &hGetFileAttributesA, &oGetFileAttributesA);
+  ok &= hook("GetFileAttributesExW", &hGetFileAttributesExW, &oGetFileAttributesExW);
+  ok &= hook("GetLongPathNameW", &hGetLongPathNameW, &oGetLongPathNameW);
+  ok &= hook("GetShortPathNameW", &hGetShortPathNameW, &oGetShortPathNameW);
   if (!ok) return false;
 
   if (MH_EnableHook(MH_ALL_HOOKS) != MH_OK) {
