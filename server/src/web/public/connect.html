@@ -3,235 +3,478 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>Connect the game · Riff Racer Reborn</title>
-<meta name="description" content="Connects Riff Racer to the Riff Racer Reborn community server.">
+<meta name="description" content="Patches ParseOctane.dll in the browser so that Riff Racer connects to this server.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%2314000C'/%3E%3Cpath d='M5 14h3l2-6 3 12 3-9 2 3h5' fill='none' stroke='%23FF3DFF' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="topbar">
-  <a class="brand" href="/">Riff Racer Reborn</a>
-  <nav class="links" aria-label="Site">
-    <a href="/connect" aria-current="page" data-i18n="navConnect"></a>
-    <a href="https://github.com/DestroyCom/riffracer-reborn">GitHub</a>
-  </nav>
-  <nav class="lang" aria-label="Language">
-    <button type="button" data-lang="en">EN</button>
-    <button type="button" data-lang="fr">FR</button>
-  </nav>
-</div>
+<a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
 
-<main>
-  <header>
-    <span class="eyebrow">Riff Racer Reborn</span>
-    <h1 data-i18n-html="heading"></h1>
-    <p data-i18n-html="intro"></p>
-    <div class="status"><span class="dot"></span><span data-i18n="status"></span></div>
+<header class="topbar">
+  <div class="container topbar__inner">
+    <a class="brand" href="/">
+      <svg class="brand__mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect class="frame" x="0.5" y="0.5" width="27" height="27" rx="7"/><path class="wave" d="M5 14h3l2-6 3 12 3-9 2 3h5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Riff Racer Reborn</span>
+    </a>
+    <nav class="nav" data-i18n-attr="aria-label:nav.label" aria-label="Main">
+      <a class="nav__link" href="/connect" aria-current="page" data-i18n="nav.connect">Connect the game</a>
+      <a class="nav__link" href="https://github.com/DestroyCom/riffracer-reborn">GitHub<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+      <div class="lang" role="group" data-i18n-attr="aria-label:nav.lang" aria-label="Language">
+        <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="container container--narrow connect">
+  <header class="connect__intro">
+    <h1 class="connect__title" data-i18n="intro.title">Connect the game</h1>
+    <p class="prose" data-i18n-html="intro.text">The official Riff Racer servers are closed. Without a server, the game no longer converts songs into tracks. This page patches <code class="inline-code">ParseOctane.dll</code> so that the game connects to this server instead.</p>
   </header>
 
   <ol class="steps">
-    <li class="step">
-      <h2 data-i18n="step1Title"></h2>
-      <p data-i18n-html="step1Text"></p>
-    </li>
-
-    <li class="step">
-      <h2 data-i18n="step2Title"></h2>
-      <p data-i18n="step2Text"></p>
-      <label class="drop" id="drop">
-        <input type="file" id="file" accept=".dll">
-        <strong id="drop-title"></strong>
-        <small id="drop-info"></small>
-      </label>
-    </li>
-
-    <li class="step">
-      <h2 data-i18n="step3Title"></h2>
-      <p data-i18n-html="step3Text"></p>
-      <div class="field">
-        <input id="url" spellcheck="false" autocomplete="off">
+    <li class="step card">
+      <span class="num" aria-hidden="true">1</span>
+      <div class="step__body">
+        <h2 class="step__title" data-i18n="s1.title">Locate the file</h2>
+        <p class="step__text" data-i18n-html="s1.text">In Steam: right-click Riff Racer → Manage → Browse local files. The file is named <code class="inline-code">ParseOctane.dll</code>. Keeping a copy of the original file is recommended.</p>
       </div>
-      <div class="counter" id="counter"></div>
     </li>
 
-    <li class="step">
-      <h2 data-i18n="step4Title"></h2>
-      <p data-i18n-html="step4Text"></p>
-      <button id="download" disabled data-i18n="download"></button>
-      <div class="msg" id="msg" role="status"></div>
+    <li class="step card">
+      <span class="num" aria-hidden="true">2</span>
+      <div class="step__body">
+        <h2 class="step__title" id="s2-title" data-i18n="s2.title">Select the file</h2>
+        <div class="dropzone" id="dropzone" data-state="empty">
+          <input class="dropzone__input" id="dll" type="file" accept=".dll" aria-labelledby="s2-title dz-title" aria-describedby="dz-hint">
+          <label class="dropzone__label" for="dll">
+            <svg class="dropzone__icon dropzone__icon--upload" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+            <svg class="dropzone__icon dropzone__icon--drop" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg>
+            <svg class="dropzone__icon dropzone__icon--ok" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 15l2 2 4-4"/></svg>
+            <svg class="dropzone__icon dropzone__icon--info" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+            <svg class="dropzone__icon dropzone__icon--error" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+            <span class="dropzone__title" id="dz-title">Click or drop ParseOctane.dll here</span>
+            <span class="dropzone__hint" id="dz-hint">Original file, or a file already patched for another server</span>
+            <span class="dropzone__more" id="dz-more" hidden></span>
+          </label>
+        </div>
+        <p class="note">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <span data-i18n="s2.note">The file is patched in the browser and is never uploaded.</span>
+        </p>
+      </div>
+    </li>
+
+    <li class="step card">
+      <span class="num" aria-hidden="true">3</span>
+      <div class="step__body">
+        <h2 class="step__title" data-i18n="s3.title">Check the server address</h2>
+        <p class="small" id="url-help" data-i18n-html="s3.text">The suggested address is normally correct. Maximum 31 characters, <code>http://</code> only: the game does not support modern HTTPS.</p>
+        <div class="field">
+          <label class="field__label" for="url" data-i18n="url.label">Server address</label>
+          <input class="field__input" id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="url-help url-count url-error">
+          <p class="field__count" id="url-count"></p>
+          <p class="field__error" id="url-error" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+            <span id="url-error-text"></span>
+          </p>
+        </div>
+      </div>
+    </li>
+
+    <li class="step card">
+      <span class="num" aria-hidden="true">4</span>
+      <div class="step__body">
+        <h2 class="step__title" data-i18n="s4.title">Download and replace</h2>
+        <p class="step__text" data-i18n-html="s4.text">Replace the original <code class="inline-code">ParseOctane.dll</code> in the game folder with the downloaded file, then start the game.</p>
+        <div>
+          <button class="btn btn--primary" id="download" type="button" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg>
+            <span data-i18n="download">Download ParseOctane.dll</span>
+          </button>
+        </div>
+        <div class="msg msg--success" id="result" role="status"></div>
+      </div>
     </li>
   </ol>
 
-  <details>
-    <summary data-i18n="faq1Q"></summary>
-    <p data-i18n-html="faq1A"></p>
-  </details>
-  <details>
-    <summary data-i18n="faq2Q"></summary>
-    <p data-i18n="faq2A"></p>
-  </details>
+  <section class="section" aria-labelledby="faq-title">
+    <h2 class="section-title" id="faq-title" data-i18n="faq.title">Questions</h2>
+    <div class="faq">
+      <details>
+        <summary data-i18n="faq.q1">The game connects to the old server again</summary>
+        <p data-i18n-html="faq.a1">Steam file verification and game updates restore the original <code>ParseOctane.dll</code>. The procedure has to be repeated.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq.q2">Reverting the change</summary>
+        <p data-i18n="faq.a2">Restore the copy of the original file, or patch the file again with another address.</p>
+      </details>
+    </div>
+  </section>
 
-  <footer>
-    <span data-i18n="footerUnofficial"></span>
-    <span data-i18n-html="footerCredits"></span>
-  </footer>
+  <p class="sr-only" role="status" id="announce"></p>
 </main>
 
+<footer class="footer">
+  <div class="container footer__inner">
+    <p data-i18n="footer.disclaimer">Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.</p>
+    <p data-i18n-html="footer.based">Based on <a href="https://github.com/rebane2001/riffapi-local">riffapi-local</a> by rebane2001.</p>
+  </div>
+</footer>
+
 <script type="module">
-  import { patchDll, readDllUrl, checkUrl, MAX_URL_LENGTH } from "/patch-dll.js";
-  import { initI18n } from "/i18n.js";
+import { patchDll, readDllUrl, checkUrl, MAX_URL_LENGTH } from "/patch-dll.js";
+import { setupI18n } from "/i18n.js";
 
-  const configuredUrl = /*PUBLIC_URL*/"";
+const configuredUrl = /*PUBLIC_URL*/"";
+// empty: use `http://${location.host}`
+const defaultUrl = configuredUrl || `http://${location.host}`;
 
-  const STRINGS = {
-    en: {
-      pageTitle: "Connect the game · Riff Racer Reborn",
-      navConnect: "Connect the game",
-      heading: "Connect <span>the game</span>",
-      intro: "The official Riff Racer servers are closed. Without a server, the game no longer converts songs into tracks. This page patches <code>ParseOctane.dll</code> so that the game connects to this server instead.",
-      status: "Server online",
-      step1Title: "Locate the file",
-      step1Text: "In Steam: right-click Riff Racer → <em>Manage</em> → <em>Browse local files</em>. The file is named <code>ParseOctane.dll</code>. Keeping a copy of the original file is recommended.",
-      step2Title: "Select the file",
-      step2Text: "The file is patched in the browser and is never uploaded.",
-      dropEmpty: "Click or drop ParseOctane.dll here",
-      dropEmptyInfo: "Original file, or a file already patched for another server",
-      dropCurrent: (url) => `Currently points to ${url}`,
-      dropAlready: "Already points to this server: no change required.",
-      step3Title: "Check the server address",
-      step3Text: "The suggested address is normally correct. Maximum 31 characters, <code>http://</code> only: the game does not support modern HTTPS.",
-      counter: (n) => `${n} / ${MAX_URL_LENGTH} characters`,
-      step4Title: "Download and replace",
-      step4Text: "Replace the original <code>ParseOctane.dll</code> in the game folder with the downloaded file, then start the game.",
-      download: "Download ParseOctane.dll",
-      done: (url) => `Done. The game will connect to ${url}.`,
-      faq1Q: "The game connects to the old server again",
-      faq1A: "Steam file verification and game updates restore the original <code>ParseOctane.dll</code>. The procedure has to be repeated.",
-      faq2Q: "Reverting the change",
-      faq2A: "Restore the copy of the original file, or patch the file again with another address.",
-      footerUnofficial: "Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.",
-      footerCredits: "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001.",
-      errors: {
-        "invalid-url": "Invalid address: expected http://host or http://host:port, with no path and no trailing \"/\".",
-        "url-too-long": (n) => `Address too long: ${n} characters, maximum ${MAX_URL_LENGTH}.`,
-        "unknown-file": "This file is not a Riff Racer ParseOctane.dll.",
-        "unexpected-structure": "Unexpected file layout: the file was not modified.",
-      },
-    },
-    fr: {
-      pageTitle: "Connecter le jeu · Riff Racer Reborn",
-      navConnect: "Connecter le jeu",
-      heading: "Connecter <span>le jeu</span>",
-      intro: "Les serveurs officiels de Riff Racer sont fermés. Sans serveur, le jeu ne convertit plus les musiques en circuits. Cette page modifie <code>ParseOctane.dll</code> pour que le jeu se connecte à ce serveur.",
-      status: "Serveur en ligne",
-      step1Title: "Localiser le fichier",
-      step1Text: "Dans Steam : clic droit sur Riff Racer → <em>Gérer</em> → <em>Parcourir les fichiers locaux</em>. Le fichier s'appelle <code>ParseOctane.dll</code>. Il est recommandé de conserver une copie du fichier d'origine.",
-      step2Title: "Sélectionner le fichier",
-      step2Text: "Le fichier est modifié dans le navigateur et n'est jamais envoyé.",
-      dropEmpty: "Cliquer ou déposer ParseOctane.dll ici",
-      dropEmptyInfo: "Fichier d'origine, ou fichier déjà modifié pour un autre serveur",
-      dropCurrent: (url) => `Pointe actuellement vers ${url}`,
-      dropAlready: "Pointe déjà vers ce serveur : aucune modification nécessaire.",
-      step3Title: "Vérifier l'adresse du serveur",
-      step3Text: "L'adresse proposée est normalement correcte. 31 caractères maximum, en <code>http://</code> uniquement : le jeu ne prend pas en charge le HTTPS moderne.",
-      counter: (n) => `${n} / ${MAX_URL_LENGTH} caractères`,
-      step4Title: "Télécharger et remplacer",
-      step4Text: "Remplacer le fichier <code>ParseOctane.dll</code> du dossier du jeu par le fichier téléchargé, puis lancer le jeu.",
-      download: "Télécharger ParseOctane.dll",
-      done: (url) => `Terminé. Le jeu se connectera à ${url}.`,
-      faq1Q: "Le jeu se connecte de nouveau à l'ancien serveur",
-      faq1A: "La vérification des fichiers par Steam et les mises à jour du jeu restaurent le fichier <code>ParseOctane.dll</code> d'origine. La procédure doit être répétée.",
-      faq2Q: "Annuler la modification",
-      faq2A: "Restaurer la copie du fichier d'origine, ou modifier de nouveau le fichier avec une autre adresse.",
-      footerUnofficial: "Projet communautaire non officiel, sans lien avec l'éditeur de Riff Racer. Aucun fichier du jeu n'est distribué par ce site.",
-      footerCredits: "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> de rebane2001.",
-      errors: {
-        "invalid-url": "Adresse invalide : attendu http://hote ou http://hote:port, sans chemin ni \"/\" final.",
-        "url-too-long": (n) => `Adresse trop longue : ${n} caractères, maximum ${MAX_URL_LENGTH}.`,
-        "unknown-file": "Ce fichier n'est pas un ParseOctane.dll de Riff Racer.",
-        "unexpected-structure": "Structure de fichier inattendue : le fichier n'a pas été modifié.",
-      },
-    },
-  };
-
-  const $ = (id) => document.getElementById(id);
-  const urlInput = $("url"), fileInput = $("file"), drop = $("drop");
-  const button = $("download"), msg = $("msg"), counter = $("counter");
-
-  const state = { dll: null, fileName: null, currentUrl: null, message: null };
-  urlInput.value = configuredUrl || `http://${location.host}`;
-  let t;
-
-  function errorText(s, err, url) {
-    const entry = s.errors[err.code];
-    if (typeof entry === "function") return entry(url.length);
-    return entry ?? err.message;
+const STRINGS = {
+  en: {
+    "page.title": "Connect the game · Riff Racer Reborn",
+    "skip": "Skip to content",
+    "nav.label": "Main",
+    "nav.connect": "Connect the game",
+    "nav.lang": "Language",
+    "intro.title": "Connect the game",
+    "intro.text": "The official Riff Racer servers are closed. Without a server, the game no longer converts songs into tracks. This page patches <code class=\"inline-code\">ParseOctane.dll</code> so that the game connects to this server instead.",
+    "s1.title": "Locate the file",
+    "s1.text": "In Steam: right-click Riff Racer → Manage → Browse local files. The file is named <code class=\"inline-code\">ParseOctane.dll</code>. Keeping a copy of the original file is recommended.",
+    "s2.title": "Select the file",
+    "s2.note": "The file is patched in the browser and is never uploaded.",
+    "dz.empty.title": "Click or drop ParseOctane.dll here",
+    "dz.empty.hint": "Original file, or a file already patched for another server",
+    "dz.hover.title": "Release to read the file",
+    "dz.hover.hint": "The file stays on this computer.",
+    "dz.current": "Currently points to {address}",
+    "dz.same": "Already points to this server: no change required.",
+    "dz.change": "Click or drop another file to replace it.",
+    "dz.retry": "Click or drop another file.",
+    "err.unknown-file": "This file is not a Riff Racer ParseOctane.dll.",
+    "err.unexpected-structure": "Unexpected file layout: the file was not modified.",
+    "err.read-failed": "The file could not be read.",
+    "s3.title": "Check the server address",
+    "s3.text": "The suggested address is normally correct. Maximum {max} characters, <code>http://</code> only: the game does not support modern HTTPS.",
+    "url.label": "Server address",
+    "url.count": "{count} / {max} characters",
+    "err.invalid-url": "Invalid address: expected http://host or http://host:port, with no path and no trailing \"/\".",
+    "err.url-too-long": "Address too long: {count} characters, maximum {max}.",
+    "s4.title": "Download and replace",
+    "s4.text": "Replace the original <code class=\"inline-code\">ParseOctane.dll</code> in the game folder with the downloaded file, then start the game.",
+    "download": "Download ParseOctane.dll",
+    "done": "Done. The game will connect to {address}.",
+    "faq.title": "Questions",
+    "faq.q1": "The game connects to the old server again",
+    "faq.a1": "Steam file verification and game updates restore the original <code>ParseOctane.dll</code>. The procedure has to be repeated.",
+    "faq.q2": "Reverting the change",
+    "faq.a2": "Restore the copy of the original file, or patch the file again with another address.",
+    "footer.disclaimer": "Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.",
+    "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001."
+  },
+  fr: {
+    "page.title": "Connecter le jeu · Riff Racer Reborn",
+    "skip": "Aller au contenu",
+    "nav.label": "Navigation principale",
+    "nav.connect": "Connecter le jeu",
+    "nav.lang": "Langue",
+    "intro.title": "Connecter le jeu",
+    "intro.text": "Les serveurs officiels de Riff Racer sont fermés. Sans serveur, le jeu ne convertit plus les morceaux en pistes. Cette page modifie <code class=\"inline-code\">ParseOctane.dll</code> pour que le jeu se connecte à ce serveur.",
+    "s1.title": "Trouver le fichier",
+    "s1.text": "Dans Steam : clic droit sur Riff Racer → Gérer → Parcourir les fichiers locaux. Le fichier s’appelle <code class=\"inline-code\">ParseOctane.dll</code>. Conserver une copie du fichier d’origine est recommandé.",
+    "s2.title": "Sélectionner le fichier",
+    "s2.note": "Le fichier est modifié dans le navigateur et n’est jamais envoyé.",
+    "dz.empty.title": "Cliquer ou déposer ParseOctane.dll ici",
+    "dz.empty.hint": "Fichier d’origine, ou fichier déjà modifié pour un autre serveur",
+    "dz.hover.title": "Relâcher pour lire le fichier",
+    "dz.hover.hint": "Le fichier reste sur cet ordinateur.",
+    "dz.current": "Pointe actuellement vers {address}",
+    "dz.same": "Pointe déjà vers ce serveur : aucune modification nécessaire.",
+    "dz.change": "Cliquer ou déposer un autre fichier pour le remplacer.",
+    "dz.retry": "Cliquer ou déposer un autre fichier.",
+    "err.unknown-file": "Ce fichier n’est pas un ParseOctane.dll de Riff Racer.",
+    "err.unexpected-structure": "Structure de fichier inattendue : le fichier n’a pas été modifié.",
+    "err.read-failed": "Le fichier n’a pas pu être lu.",
+    "s3.title": "Vérifier l’adresse du serveur",
+    "s3.text": "L’adresse proposée est normalement correcte. {max} caractères maximum, <code>http://</code> uniquement : le jeu ne prend pas en charge le HTTPS moderne.",
+    "url.label": "Adresse du serveur",
+    "url.count": "{count} / {max} caractères",
+    "err.invalid-url": "Adresse invalide : format attendu http://hôte ou http://hôte:port, sans chemin ni « / » final.",
+    "err.url-too-long": "Adresse trop longue : {count} caractères, maximum {max}.",
+    "s4.title": "Télécharger et remplacer",
+    "s4.text": "Remplacer le <code class=\"inline-code\">ParseOctane.dll</code> d’origine dans le dossier du jeu par le fichier téléchargé, puis lancer le jeu.",
+    "download": "Télécharger ParseOctane.dll",
+    "done": "Terminé. Le jeu se connectera à {address}.",
+    "faq.title": "Questions",
+    "faq.q1": "Le jeu se connecte de nouveau à l’ancien serveur",
+    "faq.a1": "La vérification des fichiers Steam et les mises à jour du jeu restaurent le <code>ParseOctane.dll</code> d’origine. La procédure est à refaire.",
+    "faq.q2": "Annuler la modification",
+    "faq.a2": "Restaurer la copie du fichier d’origine, ou modifier à nouveau le fichier avec une autre adresse.",
+    "footer.disclaimer": "Projet communautaire non officiel, sans lien avec l’éditeur de Riff Racer. Aucun fichier du jeu n’est distribué par ce site.",
+    "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001."
   }
+};
 
-  function renderForm(s) {
-    urlInput.setAttribute("aria-label", s.step3Title);
+// The help text quotes the limit: keep it in sync with patch-dll.js.
+for (const lang of Object.keys(STRINGS)) {
+  STRINGS[lang]["s3.text"] = STRINGS[lang]["s3.text"].replace("{max}", String(MAX_URL_LENGTH));
+}
 
-    const url = urlInput.value.trim();
-    const problem = checkUrl(url);
-    counter.textContent = problem ? errorText(s, problem, url) : s.counter(url.length);
-    counter.classList.toggle("bad", Boolean(problem));
-    button.disabled = !state.dll || Boolean(problem);
+const FILE_ERRORS = new Set(["unknown-file", "unexpected-structure"]);
 
-    $("drop-title").textContent = state.fileName ?? s.dropEmpty;
-    $("drop-info").textContent = !state.dll
-      ? s.dropEmptyInfo
-      : state.currentUrl === url
-        ? s.dropAlready
-        : s.dropCurrent(state.currentUrl);
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("dll");
+const dzTitle = document.getElementById("dz-title");
+const dzHint = document.getElementById("dz-hint");
+const dzMore = document.getElementById("dz-more");
+const urlInput = document.getElementById("url");
+const urlCount = document.getElementById("url-count");
+const urlError = document.getElementById("url-error");
+const urlErrorText = document.getElementById("url-error-text");
+const downloadBtn = document.getElementById("download");
+const result = document.getElementById("result");
+const announcer = document.getElementById("announce");
 
-    const m = state.message;
-    msg.textContent = !m ? "" : m.kind === "ok" ? s.done(m.url) : errorText(s, m.error, m.url ?? "");
-    msg.className = `msg ${m?.kind ?? ""}`;
-  }
+const state = {
+  name: "",        // name of the selected file
+  bytes: null,     // Uint8Array of a recognised file
+  current: null,   // address currently stored in that file
+  error: null,     // file error code
+  hover: false,    // a file is dragged over the drop zone
+  done: null,      // address of the last successful download
+};
 
-  const render = () => renderForm(t());
+let t = (key) => key;
 
-  async function loadFile(file) {
-    if (!file) return;
-    state.message = null;
-    try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      state.currentUrl = readDllUrl(bytes);
-      state.dll = bytes;
-      state.fileName = file.name;
-    } catch (error) {
-      Object.assign(state, { dll: null, fileName: null, currentUrl: null });
-      state.message = { kind: "err", error };
-    }
-    render();
-  }
+/** Fill `el` with `template`, rendering {address} as a <code> element (never as HTML). */
+function fillWithAddress(el, template, address) {
+  el.replaceChildren();
+  const [before, after = ""] = template.split("{address}");
+  const code = document.createElement("code");
+  code.textContent = address;
+  el.append(before, code, after);
+}
 
-  fileInput.addEventListener("change", () => loadFile(fileInput.files[0]));
-  urlInput.addEventListener("input", () => { state.message = null; render(); });
-  for (const type of ["dragenter", "dragover"]) {
-    drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add("over"); });
-  }
-  for (const type of ["dragleave", "drop"]) {
-    drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.remove("over"); });
-  }
-  drop.addEventListener("drop", (e) => loadFile(e.dataTransfer.files[0]));
-
-  button.addEventListener("click", () => {
-    const url = urlInput.value.trim();
-    try {
-      const out = patchDll(state.dll, url);
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([out], { type: "application/octet-stream" }));
-      link.download = "ParseOctane.dll";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-      state.message = { kind: "ok", url };
-    } catch (error) {
-      state.message = { kind: "err", error, url };
-    }
-    render();
+function announce(text) {
+  // Clear first so that an identical message is announced again.
+  announcer.textContent = "";
+  requestAnimationFrame(() => {
+    announcer.textContent = text;
   });
+}
 
-  ({ t } = initI18n(STRINGS, renderForm));
+function currentUrl() {
+  return urlInput.value.trim();
+}
+
+function urlErrorCode(url) {
+  const error = checkUrl(url);
+  if (!error) return null;
+  return error.code === "url-too-long" ? "url-too-long" : "invalid-url";
+}
+
+function dropzoneState(url, urlCode) {
+  if (state.hover) return "hover";
+  if (state.error) return "rejected";
+  if (!state.bytes) return "empty";
+  if (!urlCode && state.current === url) return "same";
+  return "recognised";
+}
+
+function dropzoneMessage(zone) {
+  switch (zone) {
+    case "recognised": return t("dz.current");
+    case "same": return t("dz.same");
+    case "rejected": return t(`err.${state.error}`);
+    default: return "";
+  }
+}
+
+function render() {
+  const url = currentUrl();
+  const urlCode = urlErrorCode(url);
+
+  // Address field
+  urlInput.setAttribute("aria-invalid", String(Boolean(urlCode)));
+  urlCount.textContent = t("url.count", { count: url.length, max: MAX_URL_LENGTH });
+  urlCount.hidden = Boolean(urlCode);
+  urlError.hidden = !urlCode;
+  urlErrorText.textContent = urlCode === "url-too-long"
+    ? t("err.url-too-long", { count: url.length, max: MAX_URL_LENGTH })
+    : urlCode ? t("err.invalid-url") : "";
+
+  // Drop zone
+  const zone = dropzoneState(url, urlCode);
+  dropzone.dataset.state = zone;
+  dzMore.hidden = true;
+  switch (zone) {
+    case "empty":
+      dzTitle.textContent = t("dz.empty.title");
+      dzHint.textContent = t("dz.empty.hint");
+      break;
+    case "hover":
+      dzTitle.textContent = t("dz.hover.title");
+      dzHint.textContent = t("dz.hover.hint");
+      break;
+    case "recognised":
+      dzTitle.textContent = state.name;
+      fillWithAddress(dzHint, t("dz.current"), state.current);
+      dzMore.textContent = t("dz.change");
+      dzMore.hidden = false;
+      break;
+    case "same":
+      dzTitle.textContent = state.name;
+      dzHint.textContent = t("dz.same");
+      dzMore.textContent = t("dz.change");
+      dzMore.hidden = false;
+      break;
+    case "rejected":
+      dzTitle.textContent = state.name;
+      dzHint.textContent = t(`err.${state.error}`);
+      dzMore.textContent = t("dz.retry");
+      dzMore.hidden = false;
+      break;
+  }
+
+  // Download
+  downloadBtn.disabled = zone !== "recognised" || Boolean(urlCode);
+
+  // Result
+  if (state.done) {
+    const icon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>';
+    result.innerHTML = icon;
+    const text = document.createElement("span");
+    fillWithAddress(text, t("done"), state.done);
+    result.append(text);
+  } else {
+    result.replaceChildren();
+  }
+}
+
+async function handleFile(file) {
+  if (!file) return;
+  state.name = file.name;
+  state.bytes = null;
+  state.current = null;
+  state.error = null;
+  state.done = null;
+
+  let bytes;
+  try {
+    bytes = new Uint8Array(await file.arrayBuffer());
+  } catch {
+    state.error = "read-failed";
+  }
+
+  if (bytes) {
+    try {
+      state.current = readDllUrl(bytes);
+      state.bytes = bytes;
+    } catch (error) {
+      state.error = FILE_ERRORS.has(error?.code) ? error.code : "unknown-file";
+    }
+  }
+
+  render();
+  const zone = dropzone.dataset.state;
+  const message = dropzoneMessage(zone);
+  if (zone === "recognised") {
+    announce(`${state.name}. ${message.replace("{address}", state.current)}`);
+  } else {
+    announce(`${state.name}. ${message}`);
+  }
+}
+
+// File picker (click, or Enter / Space on the focused input)
+fileInput.addEventListener("change", () => {
+  const [file] = fileInput.files;
+  handleFile(file);
+  fileInput.value = ""; // allows selecting the same file again
+});
+
+// Drag and drop. The counter avoids flicker when the pointer crosses child elements.
+let dragDepth = 0;
+const hasFiles = (event) => Array.from(event.dataTransfer?.types ?? []).includes("Files");
+
+dropzone.addEventListener("dragenter", (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  dragDepth += 1;
+  if (!state.hover) {
+    state.hover = true;
+    render();
+  }
+});
+dropzone.addEventListener("dragover", (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "copy";
+});
+dropzone.addEventListener("dragleave", () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0 && state.hover) {
+    state.hover = false;
+    render();
+  }
+});
+dropzone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  dragDepth = 0;
+  state.hover = false;
+  const [file] = event.dataTransfer?.files ?? [];
+  if (file) handleFile(file);
+  else render();
+});
+
+// A file dropped next to the zone must not replace the page.
+for (const type of ["dragover", "drop"]) {
+  window.addEventListener(type, (event) => {
+    if (!dropzone.contains(event.target)) event.preventDefault();
+  });
+}
+
+urlInput.addEventListener("input", () => {
+  state.done = null;
+  render();
+});
+
+downloadBtn.addEventListener("click", () => {
+  const url = currentUrl();
+  try {
+    const patched = patchDll(state.bytes, url);
+    const blob = new Blob([patched], { type: "application/octet-stream" });
+    const href = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = "ParseOctane.dll";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 10_000);
+    state.done = url;
+  } catch (error) {
+    const code = error?.code;
+    if (code !== "invalid-url" && code !== "url-too-long") {
+      state.error = FILE_ERRORS.has(code) ? code : "unexpected-structure";
+      state.bytes = null;
+      announce(t(`err.${state.error}`));
+    }
+  }
+  render();
+});
+
+urlInput.value = defaultUrl;
+
+const i18n = setupI18n(STRINGS, {
+  onChange(_lang, translate) {
+    t = translate;
+    render();
+  },
+});
+t = i18n.t;
 </script>
 </body>
 </html>
