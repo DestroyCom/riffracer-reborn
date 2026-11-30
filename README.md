@@ -18,10 +18,41 @@ Projet communautaire non officiel, sans lien avec l'éditeur de Riff Racer.
 
 ## Héberger le serveur
 
+L'image est publiée automatiquement sur GitHub Container Registry, pour `amd64` et `arm64` (Raspberry Pi, serveurs ARM) :
+
+```
+ghcr.io/destroycom/riffracer-reborn:latest
+```
+
+Avec Docker Compose, il suffit du fichier [`docker-compose.yml`](docker-compose.yml) :
+
+```bash
+curl -O https://raw.githubusercontent.com/DestroyCom/riffracer-reborn/main/docker-compose.yml
+docker compose up -d
+```
+
+Ou sans Compose :
+
+```bash
+docker run -d --name riffracer-reborn --restart unless-stopped -p 5144:5144 ghcr.io/destroycom/riffracer-reborn:latest
+```
+
+Mise à jour : `docker compose pull && docker compose up -d`.
+
+### Tags disponibles
+
+| Tag | Contenu |
+|---|---|
+| `latest` | Dernière version de la branche `main` |
+| `1.2.3`, `1.2`, `1` | Versions publiées (tags git `v1.2.3`) |
+| `sha-xxxxxxx` | Un commit précis |
+
+### Construire l'image soi-même
+
 ```bash
 git clone https://github.com/DestroyCom/riffracer-reborn
 cd riffracer-reborn
-docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 Vérification :
@@ -85,6 +116,8 @@ npm run dev        # serveur avec rechargement automatique
 npm test           # tests (RIFF_DLL=/chemin/ParseOctane.dll pour tester aussi le vrai DLL)
 npm run typecheck
 ```
+
+À chaque push sur `main`, GitHub Actions lance les tests puis publie l'image ([`.github/workflows/docker.yml`](.github/workflows/docker.yml)). Pour publier une version : `git tag v1.0.0 && git push --tags`.
 
 Pour ajouter une fonctionnalité au serveur ou un mod au jeu, voir [docs/architecture.md](docs/architecture.md).
 

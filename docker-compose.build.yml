@@ -1,0 +1,8 @@
+# Construit l'image depuis les sources au lieu de la télécharger.
+# docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  riffracer:
+    image: riffracer-reborn:local
+    build:
+      context: .
+      dockerfile: server/Dockerfile
