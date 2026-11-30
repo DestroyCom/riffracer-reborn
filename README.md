@@ -81,8 +81,8 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `5144` | Listening port |
-| `NEWS_TITLE` | `Riff Racer Reborn` | Title of the in-game news panel |
-| `NEWS_MESSAGE` | `Connected to the Riff Racer Reborn server.` | Text of the in-game news panel. Plain text, `\n` for a line break, no accented characters |
+| `NEWS_TITLE` | *(built-in)* | Title of the in-game news panel, for every language. Built-in: English and French texts of [IN-GAME.md](docs/IN-GAME.md#default-message), English for the other languages |
+| `NEWS_MESSAGE` | *(built-in)* | Text of the in-game news panel, for every language. ASCII only, `\n` between lines, 3 lines of 40 characters at most |
 | `NEWS_TITLE_<LANG>`, `NEWS_MESSAGE_<LANG>` | *(unset)* | Per-language overrides, `<LANG>` among `EN`, `FR`, `DE`, `ES`, `IT`, `RU` |
 | `PLAYER_NAME` | `RiffRacerReborn` | Player profile name returned to the game |
 | `TRACK_CONVERSION_COST` | `300` | Coin cost of a track conversion |

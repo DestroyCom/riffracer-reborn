@@ -26,6 +26,20 @@ test("News uses the default text for every language", async () => {
   }
 });
 
+test("News defaults: English and French texts, English for the other languages", async () => {
+  const defaults = await buildApp(loadConfig({}));
+  const news = (await defaults.inject({ method: "GET", url: "/classes/News" })).json().results[0];
+  assert.equal(news.enTitle, "Community server");
+  assert.equal(news.frTitle, "Serveur communautaire");
+  assert.equal(news.deTitle, "Community server");
+  assert.equal(news.en.split("\n").length, 3);
+  assert.match(news.fr, /^Connecte a un serveur/);
+  assert.equal(news.ru, news.en);
+  for (const value of Object.values(news)) {
+    if (typeof value === "string") assert.match(value, /^[\x20-\x7e\n]*$/, "ASCII only");
+  }
+});
+
 test("News uses per-language overrides when set", async () => {
   const localized = await buildApp(
     loadConfig({ NEWS_MESSAGE: "Connected", NEWS_MESSAGE_FR: "Connecte", NEWS_TITLE_DE: "Titel" }),
@@ -34,7 +48,7 @@ test("News uses per-language overrides when set", async () => {
   assert.equal(news.en, "Connected");
   assert.equal(news.fr, "Connecte");
   assert.equal(news.deTitle, "Titel");
-  assert.equal(news.enTitle, "Riff Racer Reborn");
+  assert.equal(news.enTitle, "Community server");
 });
 
 test("Profile_Steam uses the configured player name", async () => {

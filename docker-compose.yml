@@ -8,10 +8,11 @@ services:
     ports:
       - "5144:5144"
     environment:
-      # In-game news panel. Plain text, no accented characters.
-      # Per-language overrides: NEWS_TITLE_FR, NEWS_MESSAGE_DE... (en, fr, de, es, it, ru).
-      NEWS_TITLE: "Riff Racer Reborn"
-      NEWS_MESSAGE: "Connected to the Riff Racer Reborn server."
+      # In-game news panel: built-in English and French texts (docs/IN-GAME.md).
+      # Custom text: plain ASCII, "\n" between lines (3 lines of 40 characters at most).
+      # NEWS_TITLE / NEWS_MESSAGE apply to every language; NEWS_TITLE_FR, NEWS_MESSAGE_DE... to one.
+      # NEWS_TITLE: "Community server"
+      # NEWS_MESSAGE: "Connected to a Riff Racer Reborn server."
       PLAYER_NAME: "RiffRacerReborn"
       # Address suggested by the /connect page (31 characters max, http:// only).
       # Empty: derived from the address used to open the page.

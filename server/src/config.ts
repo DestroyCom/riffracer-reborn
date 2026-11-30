@@ -42,13 +42,34 @@ export interface Config {
   music: MusicConfig;
 }
 
-function localized(env: NodeJS.ProcessEnv, name: string, fallback: string): LocalizedText {
+/**
+ * Built-in in-game news (docs/IN-GAME.md, "Default message"). ASCII only: the game font
+ * may not render other characters. Languages without an entry use the English text.
+ */
+const DEFAULT_NEWS = {
+  title: { en: "Community server", fr: "Serveur communautaire" },
+  message: {
+    en: "Connected to a Riff Racer Reborn server.\nNew songs can be converted into tracks.\nUnofficial community project.",
+    fr: "Connecte a un serveur Riff Racer Reborn.\nLa conversion des morceaux fonctionne.\nProjet communautaire non officiel.",
+  },
+} as const;
+
+/**
+ * Text of `name` per language. NAME applies to every language and replaces the built-in
+ * texts; NAME_<LANG> overrides one language.
+ */
+function localized(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  builtIn: { en: string } & Partial<Record<NewsLanguage, string>>,
+): LocalizedText {
+  const custom = env[name];
   const overrides: LocalizedText["overrides"] = {};
   for (const lang of NEWS_LANGUAGES) {
-    const value = env[`${name}_${lang.toUpperCase()}`];
+    const value = env[`${name}_${lang.toUpperCase()}`] ?? (custom === undefined ? builtIn[lang] : undefined);
     if (value) overrides[lang] = value;
   }
-  return { default: env[name] ?? fallback, overrides };
+  return { default: custom ?? builtIn.en, overrides };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -58,8 +79,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     logLevel: env.LOG_LEVEL ?? "info",
     logBodies: env.LOG_BODIES === "true",
     parse: {
-      newsTitle: localized(env, "NEWS_TITLE", "Riff Racer Reborn"),
-      newsMessage: localized(env, "NEWS_MESSAGE", "Connected to the Riff Racer Reborn server."),
+      newsTitle: localized(env, "NEWS_TITLE", DEFAULT_NEWS.title),
+      newsMessage: localized(env, "NEWS_MESSAGE", DEFAULT_NEWS.message),
       username: env.PLAYER_NAME ?? "RiffRacerReborn",
       trackConversionCost: Number(env.TRACK_CONVERSION_COST ?? 300),
     },
