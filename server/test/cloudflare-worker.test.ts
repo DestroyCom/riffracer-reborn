@@ -26,6 +26,7 @@ test("HTTP requests are forwarded over HTTPS with method, headers and body", asy
     }),
   );
   assert.equal(await res.text(), "origin");
+  assert.equal(res.headers.get("x-riffracer-bridge"), "1");
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://riff.example.com/classes/Score?where=1");
   assert.equal(calls[0].method, "POST");

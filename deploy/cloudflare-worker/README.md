@@ -29,6 +29,16 @@ Game ── HTTP ──► Cloudflare (Worker) ── HTTPS :443 ──► rever
 
 Every push to the production branch redeploys the Worker. Routes set in the dashboard are kept.
 
+## Checking the route
+
+Responses that went through the Worker carry the header `x-riffracer-bridge: 1`:
+
+```bash
+curl -sI http://<server domain>/health | grep -i x-riffracer-bridge
+```
+
+No header: the route does not match, or no version of the Worker is deployed.
+
 ## Manual deployment
 
 Copy `src/index.mjs` into a Worker created in the dashboard, then add the route as above.

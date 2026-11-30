@@ -15,6 +15,10 @@ export default {
     }
     url.protocol = "https:";
     url.port = "";
-    return fetch(new Request(url, request));
+    const response = await fetch(new Request(url, request));
+    // Marker header: shows that a response went through the Worker (useful to diagnose routes).
+    const marked = new Response(response.body, response);
+    marked.headers.set("x-riffracer-bridge", "1");
+    return marked;
   },
 };
