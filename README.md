@@ -101,6 +101,7 @@ The network client of the game (.NET Framework 4.5) does not support modern TLS.
 - **Caddy**: `http://riff.example.com { reverse_proxy riffracer-reborn:5144 }` (the `http://` prefix disables automatic HTTPS)
 - **Traefik**: a router on the `web` entrypoint (port 80), without a `redirectscheme` middleware
 - **No reverse proxy**: `http://<ip>:5144`
+- **Cloudflare proxy with port 80 closed on the origin**: Cloudflare forwards HTTP requests to port 80 (error 521). The [Cloudflare Worker](deploy/cloudflare-worker) in this repository forwards them over HTTPS instead.
 
 ## Connecting the game
 

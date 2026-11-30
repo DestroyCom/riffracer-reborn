@@ -1,0 +1,8 @@
+# Cloudflare Worker that forwards the game's plain HTTP requests to the origin over HTTPS.
+# Routes are set in the Cloudflare dashboard (Settings > Domains & Routes), not here,
+# so that this file contains no domain.
+name = "riffracer-http"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = false
+preview_urls = false
