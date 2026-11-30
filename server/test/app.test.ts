@@ -122,3 +122,20 @@ test("a disabled module is not loaded", async () => {
   assert.equal((await custom.inject({ url: "/on" })).statusCode, 200);
   assert.equal((await custom.inject({ url: "/off" })).statusCode, 404);
 });
+
+test("pages reference versioned assets and are not cached; assets are cached", async () => {
+  for (const url of ["/", "/connect"]) {
+    const page = await app.inject({ method: "GET", url });
+    assert.equal(page.headers["cache-control"], "no-cache", url);
+    assert.ok(!page.body.includes('"/style.css"'), `${url}: unversioned style.css`);
+    assert.ok(!page.body.includes('"/i18n.js"'), `${url}: unversioned i18n.js`);
+    const css = page.body.match(/"\/style\.css\?v=([0-9a-f]{12})"/);
+    assert.ok(css, `${url}: versioned style.css`);
+    const asset = await app.inject({ method: "GET", url: `/style.css?v=${css[1]}` });
+    assert.equal(asset.statusCode, 200);
+    assert.match(String(asset.headers["cache-control"]), /immutable/);
+  }
+  const connect = await app.inject({ method: "GET", url: "/connect" });
+  assert.match(connect.body, /from "\/patch-dll\.js\?v=[0-9a-f]{12}"/);
+  assert.match(connect.body, /from "\/i18n\.js\?v=[0-9a-f]{12}"/);
+});
