@@ -1,13 +1,16 @@
 /**
- * Réponses "Parse" attendues par Riff Racer.
- * Reprises à l'identique de riffapi-local (rebane2001) : c'est le minimum
- * qui permet au jeu de se croire en ligne et de débloquer la conversion de pistes.
+ * "Parse" responses expected by Riff Racer.
+ * Same data as riffapi-local (rebane2001): the minimum required for the game
+ * to consider itself online and enable track conversion.
  */
 
-import type { ParseConfig } from "../config.js";
+import { NEWS_LANGUAGES, type LocalizedText, type ParseConfig } from "../config.js";
 
 const FIXED_DATE = "2000-01-01T00:00:00.000Z";
-const NEWS_LANGS = ["en", "fr", "de", "es", "it", "ru"] as const;
+
+function textFor(text: LocalizedText, lang: (typeof NEWS_LANGUAGES)[number]): string {
+  return text.overrides[lang] ?? text.default;
+}
 
 export function buildClassResponses(cfg: ParseConfig): Record<string, unknown> {
   const news: Record<string, unknown> = {
@@ -18,9 +21,9 @@ export function buildClassResponses(cfg: ParseConfig): Record<string, unknown> {
     Pinned: true,
     ID: 16,
   };
-  for (const lang of NEWS_LANGS) {
-    news[lang] = cfg.newsMessage;
-    news[`${lang}Title`] = cfg.newsTitle;
+  for (const lang of NEWS_LANGUAGES) {
+    news[lang] = textFor(cfg.newsMessage, lang);
+    news[`${lang}Title`] = textFor(cfg.newsTitle, lang);
   }
 
   return {

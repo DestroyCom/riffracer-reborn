@@ -1,17 +1,17 @@
-# Mods du jeu
+# Game mods
 
-Ce dossier accueillera le code qui tourne **dans le jeu**, sur le PC du joueur : des DLL en C++ que l'on pose à côté de `Game.exe`.
+This directory contains the code that runs **inside the game**, on the player PC: C++ DLLs placed next to `Game.exe`.
 
-Il n'y en a pas encore. Le premier prévu est un mod « sources de musique » : il ajoute à l'explorateur de fichiers du jeu un lecteur virtuel alimenté par le serveur (bibliothèque Jellyfin, puis d'autres sources).
+No mod is available yet. The first planned mod adds music sources to the in-game file browser, as a virtual drive fed by the server (Jellyfin library, then other sources such as YouTube).
 
-Avant d'en ajouter un, lire [docs/architecture.md](../docs/architecture.md), en particulier la section « Mods du jeu ».
+The design is described in [docs/architecture.md](../docs/architecture.md), section "Game mods".
 
-Organisation prévue :
+Planned layout:
 
 ```
 mods/
-└── <nom-du-mod>/
-    ├── README.md       à quoi il sert, comment l'installer et le désinstaller
-    ├── src/            code C++
-    └── CMakeLists.txt  compilation (Windows 32 bits, compilable aussi depuis Linux avec MinGW)
+└── <mod-name>/
+    ├── README.md       purpose, installation, uninstallation
+    ├── src/            C++ source code
+    └── CMakeLists.txt  build (32-bit Windows, also buildable from Linux with MinGW)
 ```

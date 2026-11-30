@@ -1,87 +1,102 @@
 # Architecture
 
-## Vue d'ensemble
+## Overview
 
 ```
-                 ┌──────────────────────────── PC du joueur ───────────────────────────┐
+                 ┌───────────────────────────── Player PC ─────────────────────────────┐
                  │                                                                     │
                  │  Riff Racer (Game.exe)                                              │
-                 │   ├── ParseOctane.dll  ──── API du jeu (HTTP) ─────────┐            │
-                 │   └── mods/ (futur)    ──── API des mods (HTTP) ───────┤            │
+                 │   ├── ParseOctane.dll  ──── game API (HTTP) ───────────┐            │
+                 │   └── mods/ (planned)  ──── mod API (HTTP) ────────────┤            │
                  │                                                        │            │
                  └────────────────────────────────────────────────────────┼────────────┘
                                                                           ▼
                                                    ┌──────── server/ (Docker) ────────┐
-                 Navigateur ── page web ─────────► │  modules : parse, web, ...       │
+                 Browser ── website ─────────────► │  modules: parse, web, ...        │
                                                    └──────────────────────────────────┘
 ```
 
-| Dossier | Rôle | Langage |
+| Directory | Role | Language |
 |---|---|---|
-| `server/` | Le serveur à héberger : API du jeu, site web, et à terme les fonctionnalités des mods | TypeScript (Node 22, Fastify) |
-| `mods/` | Le code qui tourne **dans le jeu**, sur le PC du joueur (DLL) | C++ (le jeu est un exécutable Windows 32 bits) |
+| `server/` | Hosted server: game API, website, and the server side of mods | TypeScript (Node 22, Fastify) |
+| `mods/` | Code running **inside the game**, on the player PC (DLL) | C++ (the game is a 32-bit Windows executable) |
 | `docs/` | Documentation | Markdown |
 
-## Le serveur : un système de modules
+## Server modules
 
-Le serveur est découpé en **modules** (`server/src/<module>/index.ts`). Chaque module déclare ses routes et peut lire sa propre section de configuration.
+The server is split into **modules** (`server/src/<module>/index.ts`). Each module registers its routes and reads its own configuration section.
 
-| Module | Rôle |
+| Module | Role |
 |---|---|
-| `parse` | Répond au jeu à la place des anciens serveurs officiels (API Parse) |
-| `web` | Page pour générer son `ParseOctane.dll` |
+| `parse` | Answers the game in place of the official servers (Parse API) |
+| `web` | Website: project page (`/`) and `ParseOctane.dll` patcher (`/connect`) |
 
-### Ajouter un module
+### Adding a module
 
-1. Créer `server/src/<nom>/index.ts` :
+1. Create `server/src/<name>/index.ts`:
    ```ts
    import type { ServerModule } from "../module.js";
 
-   export const monModule: ServerModule = {
-     name: "mon-module",
-     enabled: (config) => Boolean(config.monModule.url), // optionnel
+   export const myModule: ServerModule = {
+     name: "my-module",
+     enabled: (config) => Boolean(config.myModule.url), // optional
      register(app, config) {
-       app.get("/mon-module/status", async () => ({ ok: true }));
+       app.get("/my-module/status", async () => ({ ok: true }));
      },
    };
    ```
-2. Ajouter sa configuration dans `server/src/config.ts` (lue depuis les variables d'environnement).
-3. L'ajouter à la liste de `server/src/modules.ts`.
-4. Documenter ses variables dans le README et `docker-compose.yml`.
-5. Ajouter des tests dans `server/test/`.
+2. Add its configuration section to `server/src/config.ts` (read from environment variables).
+3. Add it to the list in `server/src/modules.ts`.
+4. Document its variables in the README and in `docker-compose.yml`.
+5. Add tests in `server/test/`.
 
-Règle : **un module ne dépend jamais d'un autre module.** Ce qui est partagé va à la racine de `server/src/`.
+Rule: **a module never depends on another module.** Shared code goes to the root of `server/src/`.
 
-## Mods du jeu : sources de musique (prévu)
+## Website
 
-Objectif : choisir dans le jeu une musique qui ne se trouve pas sur le PC (bibliothèque Jellyfin, YouTube, etc.), sans rien installer d'autre que le mod.
+Static files in `server/src/web/public/`, served by the `web` module:
 
-### Principe retenu
+| File | Role |
+|---|---|
+| `index.html` | Project page |
+| `connect.html` | `ParseOctane.dll` patcher; the server injects `PUBLIC_URL` into it |
+| `style.css` | Shared styles |
+| `i18n.js` | Shared translation helper (English, French) |
+| `patch-dll.js` | Patch logic, shared by the page, the command-line script and the tests |
 
-Le jeu sait lister des dossiers et ouvrir des fichiers audio (MP3, OGG, FLAC, WAV) avec son propre explorateur. Un mod (DLL chargée par le jeu) ajoute un lecteur virtuel dans cet explorateur. Quand le joueur choisit un morceau, le mod le télécharge dans un cache local, puis le jeu l'analyse normalement.
+No build step and no external resource: the pages work on any self-hosted instance.
 
-Pour que chaque nouvelle source ne demande **pas** de toucher au C++, le travail est réparti ainsi :
+## Game mods: music sources (planned)
 
-- **Le mod (C++, `mods/`)** reste simple et générique. Il demande au serveur la liste des dossiers et des morceaux, télécharge le fichier choisi et le donne au jeu. Il ne sait pas d'où vient la musique.
-- **Le serveur (TypeScript)** fait le travail propre à chaque source : se connecter à Jellyfin, chercher sur YouTube, convertir en MP3... Chaque source est un module du serveur.
+Goal: selecting, in the game, a song that is not stored on the player PC (Jellyfin library, YouTube, etc.), with nothing to install except the mod.
+
+### Design
+
+The game lists folders and opens audio files (MP3, OGG, FLAC, WAV) with its own file browser. A mod (DLL loaded by the game) adds a virtual drive to this browser. When a song is selected, the mod downloads it to a local cache, and the game analyses it as usual.
+
+Each new music source must not require changes to the C++ code. Responsibilities are split as follows:
+
+- **The mod (C++, `mods/`)** is small and generic. It requests the list of folders and songs from the server, downloads the selected file and hands it to the game. It does not know where the music comes from.
+- **The server (TypeScript)** implements each source: Jellyfin connection, YouTube search, conversion to MP3... Each source is a server module.
 
 ```
-Jeu ─► mod (DLL) ─► GET /music/...  ─► serveur ─► module « jellyfin »
-                                              └─► module « youtube »
+Game ─► mod (DLL) ─► GET /music/...  ─► server ─► "jellyfin" module
+                                              └─► "youtube" module
                                               └─► ...
 ```
 
-Ajouter une source de musique revient donc à écrire un module TypeScript qui implémente une interface commune, à définir avec la première source :
-- lister le contenu d'un dossier (artistes, albums, playlists, résultats de recherche...) ;
-- fournir le fichier audio d'un morceau, dans un format que le jeu sait lire.
+Adding a music source therefore means writing a TypeScript module that implements a common interface, to be defined with the first source:
+- list the content of a folder (artists, albums, playlists, search results...);
+- provide the audio file of a song, in a format supported by the game.
 
-Points à garder en tête :
-- **Identifiants** : les accès aux services (clé d'API Jellyfin, etc.) restent sur le serveur et ne sont jamais envoyés au jeu.
-- **Droits** : une source doit respecter les conditions d'utilisation du service. Pour YouTube en particulier, c'est à vérifier avant d'implémenter quoi que ce soit.
-- **Chargement du mod** : le jeu charge `XINPUT1_3.dll` depuis son propre dossier en priorité. Une DLL de ce nom, posée à côté de `Game.exe`, sera donc chargée automatiquement et transmettra les appels manette à la vraie DLL de Windows. Une vérification des fichiers par Steam ne la supprime pas, puisqu'elle ne fait pas partie du jeu.
+Constraints:
+- **Credentials**: service credentials (Jellyfin API key, etc.) stay on the server and are never sent to the game.
+- **Terms of service**: each source must comply with the terms of the service it uses. For YouTube in particular, this must be checked before any implementation.
+- **Mod loading**: the game loads `XINPUT1_3.dll` from its own folder first. A DLL with this name placed next to `Game.exe` is therefore loaded automatically and forwards controller calls to the Windows DLL. Steam file verification does not remove it, since it is not part of the game.
 
-## Contraintes du jeu à connaître
+## Game constraints
 
-- **Adresse du serveur dans `ParseOctane.dll`** : 31 caractères maximum, en `http://`. Voir `server/src/web/public/patch-dll.js`.
-- **Client réseau du jeu** : .NET Framework 4.5 (2015). Il gère mal le HTTPS moderne : le serveur doit rester joignable en HTTP simple.
-- **Ne jamais versionner de fichiers du jeu** (`*.dll`, `Game.exe`...) : ils appartiennent à leur éditeur.
+- **Server address in `ParseOctane.dll`**: 31 characters maximum, `http://` only. See `server/src/web/public/patch-dll.js`.
+- **Game network client**: .NET Framework 4.5 (2015). Modern HTTPS is not supported: the server must be reachable over plain HTTP.
+- **In-game news panel**: plain text only, no accented characters.
+- **Game files** (`*.dll`, `Game.exe`...) belong to their publisher and must never be committed.

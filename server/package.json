@@ -1,11 +1,11 @@
 {
   "name": "@riffracer-reborn/server",
   "version": "0.1.0",
-  "description": "Serveur communautaire Riff Racer : API du jeu + site web",
+  "description": "Riff Racer community server: game API and website",
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc && cp src/web/public/index.html dist/web/public/",
+    "build": "tsc && cp src/web/public/*.html src/web/public/*.css dist/web/public/",
     "start": "node dist/server.js",
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",

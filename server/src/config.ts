@@ -1,17 +1,27 @@
 /**
- * Configuration du serveur, lue depuis les variables d'environnement.
- * Chaque module a sa propre section : un nouveau module ajoute la sienne ici.
+ * Server configuration, read from environment variables.
+ * Each module has its own section; a new module adds its section here.
  */
 
+/** Languages supported by the in-game news panel. */
+export const NEWS_LANGUAGES = ["en", "fr", "de", "es", "it", "ru"] as const;
+export type NewsLanguage = (typeof NEWS_LANGUAGES)[number];
+
+export interface LocalizedText {
+  default: string;
+  /** Per-language overrides (NEWS_TITLE_FR, NEWS_MESSAGE_DE...). */
+  overrides: Partial<Record<NewsLanguage, string>>;
+}
+
 export interface ParseConfig {
-  newsTitle: string;
-  newsMessage: string;
+  newsTitle: LocalizedText;
+  newsMessage: LocalizedText;
   username: string;
   trackConversionCost: number;
 }
 
 export interface WebConfig {
-  /** Adresse proposée par défaut sur la page web (sinon déduite du navigateur). */
+  /** Address suggested by the web page (derived from the browser when empty). */
   publicUrl?: string;
 }
 
@@ -19,10 +29,19 @@ export interface Config {
   port: number;
   host: string;
   logLevel: string;
-  /** Journalise le corps des requêtes du jeu (utile pour comprendre le protocole). */
+  /** Logs the body of game requests (useful to study the protocol). */
   logBodies: boolean;
   parse: ParseConfig;
   web: WebConfig;
+}
+
+function localized(env: NodeJS.ProcessEnv, name: string, fallback: string): LocalizedText {
+  const overrides: LocalizedText["overrides"] = {};
+  for (const lang of NEWS_LANGUAGES) {
+    const value = env[`${name}_${lang.toUpperCase()}`];
+    if (value) overrides[lang] = value;
+  }
+  return { default: env[name] ?? fallback, overrides };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -32,8 +51,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     logLevel: env.LOG_LEVEL ?? "info",
     logBodies: env.LOG_BODIES === "true",
     parse: {
-      newsTitle: env.NEWS_TITLE ?? "Riff Racer Reborn",
-      newsMessage: env.NEWS_MESSAGE ?? "Connecte au serveur Riff Racer Reborn.",
+      newsTitle: localized(env, "NEWS_TITLE", "Riff Racer Reborn"),
+      newsMessage: localized(env, "NEWS_MESSAGE", "Connected to the Riff Racer Reborn server."),
       username: env.PLAYER_NAME ?? "RiffRacerReborn",
       trackConversionCost: Number(env.TRACK_CONVERSION_COST ?? 300),
     },

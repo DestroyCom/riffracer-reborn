@@ -1,12 +1,12 @@
 // @ts-check
 /**
- * Fait pointer ParseOctane.dll (Riff Racer) vers un autre serveur.
+ * Points ParseOctane.dll (Riff Racer) to another server.
  *
- * JavaScript pur (sans dépendance, sans Buffer) : le même fichier est utilisé
- * par le serveur, le script en ligne de commande et la page web.
+ * Plain JavaScript with no dependencies and no Node Buffer: the same file is
+ * used by the server, the command-line script and the web page.
  *
- * L'adresse est une chaîne C stockée dans un emplacement fixe de 32 octets :
- * 31 caractères au maximum, sans chemin ni "/" final.
+ * The server address is a C string stored in a fixed 32-byte slot:
+ * 31 characters at most, with no path and no trailing "/".
  */
 
 export const MAX_URL_LENGTH = 31;
@@ -21,29 +21,53 @@ const MARKER_BEFORE = ascii("system\0\0");
 const MARKER_AFTER = ascii("User\0");
 
 /**
- * Vérifie une adresse et renvoie un message d'erreur, ou null si elle est valide.
- * @param {string} url
- * @returns {string | null}
+ * @typedef {"invalid-url" | "url-too-long" | "unknown-file" | "unexpected-structure"} PatchErrorCode
  */
-export function validateUrl(url) {
+
+/** Error raised by this module. `code` allows callers to show a translated message. */
+export class PatchError extends Error {
+  /**
+   * @param {PatchErrorCode} code
+   * @param {string} message
+   */
+  constructor(code, message) {
+    super(message);
+    this.name = "PatchError";
+    this.code = code;
+  }
+}
+
+/**
+ * Checks a server address.
+ * @param {string} url
+ * @returns {PatchError | null} the problem, or null when the address is valid
+ */
+export function checkUrl(url) {
   if (!/^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/.test(url)) {
-    return `Adresse invalide "${url}" : attendu http://hote ou http://hote:port, sans chemin ni "/" final`;
+    return new PatchError(
+      "invalid-url",
+      `Invalid address "${url}": expected http://host or http://host:port, with no path and no trailing "/"`,
+    );
   }
   if (url.length > MAX_URL_LENGTH) {
-    return `Adresse trop longue (${url.length} caractères, maximum ${MAX_URL_LENGTH})`;
+    return new PatchError(
+      "url-too-long",
+      `Address too long (${url.length} characters, maximum ${MAX_URL_LENGTH})`,
+    );
   }
   return null;
 }
 
 /**
- * Renvoie une copie du DLL pointant vers `url`. Lève une erreur si c'est impossible.
+ * Returns a copy of the DLL pointing to `url`.
  * @param {Uint8Array} dll
  * @param {string} url
  * @returns {Uint8Array}
+ * @throws {PatchError}
  */
 export function patchDll(dll, url) {
-  const error = validateUrl(url);
-  if (error) throw new Error(error);
+  const error = checkUrl(url);
+  if (error) throw error;
 
   const start = findSlot(dll);
   const out = new Uint8Array(dll);
@@ -53,9 +77,10 @@ export function patchDll(dll, url) {
 }
 
 /**
- * Lit l'adresse actuellement configurée dans le DLL.
+ * Reads the server address currently stored in the DLL.
  * @param {Uint8Array} dll
  * @returns {string}
+ * @throws {PatchError}
  */
 export function readDllUrl(dll) {
   const start = findSlot(dll);
@@ -70,20 +95,20 @@ function findSlot(dll) {
     const i = indexOf(dll, ascii(known + "\0"));
     if (i !== -1) return checkSlot(dll, i);
   }
-  // DLL déjà patché : on retrouve l'emplacement grâce aux chaînes voisines.
+  // Already patched DLL: the slot is located from the neighbouring strings.
   let before = indexOf(dll, MARKER_BEFORE);
   while (before !== -1) {
     const start = before + MARKER_BEFORE.length;
     if (startsWith(dll, ascii("http"), start)) return checkSlot(dll, start);
     before = indexOf(dll, MARKER_BEFORE, before + 1);
   }
-  throw new Error("Adresse du serveur introuvable : ce fichier n'est pas un ParseOctane.dll de Riff Racer");
+  throw new PatchError("unknown-file", "Server address not found: this file is not a Riff Racer ParseOctane.dll");
 }
 
 /** @param {Uint8Array} dll @param {number} start */
 function checkSlot(dll, start) {
   if (!startsWith(dll, MARKER_AFTER, start + SLOT_SIZE)) {
-    throw new Error("Structure du DLL inattendue autour de l'adresse du serveur, modification annulée");
+    throw new PatchError("unexpected-structure", "Unexpected DLL layout around the server address, patch cancelled");
   }
   return start;
 }

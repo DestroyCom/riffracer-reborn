@@ -3,27 +3,36 @@ import type { ServerModule } from "../module.js";
 
 const publicDir = new URL("./public/", import.meta.url);
 
-function renderIndex(publicUrl: string | undefined): string {
-  const html = readFileSync(new URL("index.html", publicDir), "utf8");
-  // JSON + échappement de "<" : la valeur ne peut pas sortir de la balise <script>.
+function read(file: string): string {
+  return readFileSync(new URL(file, publicDir), "utf8");
+}
+
+function renderConnectPage(publicUrl: string | undefined): string {
+  // JSON with "<" escaped: the value cannot break out of the <script> element.
   const value = JSON.stringify(publicUrl ?? "").replace(/</g, "\\u003c");
-  return html.replace('/*PUBLIC_URL*/""', value);
+  return read("connect.html").replace('/*PUBLIC_URL*/""', value);
 }
 
 /**
- * Site web : page pour générer son ParseOctane.dll.
- * La modification du DLL se fait dans le navigateur, jamais sur le serveur.
+ * Website:
+ * - `/`: project presentation;
+ * - `/connect`: tool that patches ParseOctane.dll. The DLL is patched in the
+ *   browser and never sent to the server.
  */
 export const webModule: ServerModule = {
   name: "web",
 
   register(app, config) {
-    const indexHtml = renderIndex(config.web.publicUrl);
-    const patchJs = readFileSync(new URL("patch-dll.js", publicDir), "utf8");
+    const pages: Record<string, { type: string; body: string }> = {
+      "/": { type: "text/html", body: read("index.html") },
+      "/connect": { type: "text/html", body: renderConnectPage(config.web.publicUrl) },
+      "/style.css": { type: "text/css", body: read("style.css") },
+      "/i18n.js": { type: "text/javascript", body: read("i18n.js") },
+      "/patch-dll.js": { type: "text/javascript", body: read("patch-dll.js") },
+    };
 
-    app.get("/", async (_req, reply) => reply.type("text/html; charset=utf-8").send(indexHtml));
-    app.get("/patch-dll.js", async (_req, reply) =>
-      reply.type("text/javascript; charset=utf-8").send(patchJs),
-    );
+    for (const [url, { type, body }] of Object.entries(pages)) {
+      app.get(url, async (_req, reply) => reply.type(`${type}; charset=utf-8`).send(body));
+    }
   },
 };

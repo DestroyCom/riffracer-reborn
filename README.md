@@ -1,53 +1,74 @@
 # Riff Racer Reborn
 
-Serveur communautaire pour [Riff Racer](https://store.steampowered.com/app/351990), à héberger sur ton propre serveur avec Docker.
+Community server and mods for [Riff Racer](https://store.steampowered.com/app/351990).
 
-Depuis la fermeture des serveurs officiels, le jeu refuse de convertir une musique en piste sans réponse du serveur. Ce serveur répond à la place de l'ancien backend Parse. Il reprend le comportement de [riffapi-local](https://github.com/rebane2001/riffapi-local) (rebane2001), réécrit en TypeScript pour pouvoir évoluer ensuite (classements, pistes partagées...).
+Riff Racer is a racing game released on PC in 2015 that generates tracks from the player's music. Its official servers have been shut down, and the game refuses to convert new songs into tracks without a server. This project provides a replacement server, distributed as a Docker image, and the tools required to connect the game to it.
 
-> L'analyse de la musique et la génération du circuit se font dans le jeu. Aucun fichier audio ne passe par ce serveur.
+The server reproduces the behaviour of [riffapi-local](https://github.com/rebane2001/riffapi-local) by rebane2001, rewritten in TypeScript so that it can be extended (leaderboards, shared tracks, music sources).
 
-Projet communautaire non officiel, sans lien avec l'éditeur de Riff Racer.
+Song analysis and track generation run inside the game. No audio file is sent to the server.
 
-## Organisation du dépôt
+Unofficial community project, not affiliated with the publisher of Riff Racer.
 
-| Dossier | Contenu |
+## Repository layout
+
+| Directory | Content |
 |---|---|
-| [`server/`](server) | Le serveur à héberger (TypeScript) : API du jeu et site web, découpés en modules |
-| [`mods/`](mods) | Les mods qui tournent dans le jeu (à venir : sources de musique comme Jellyfin) |
-| [`docs/`](docs) | [Architecture](docs/architecture.md) et comment ajouter un module ou un mod |
+| [`server/`](server) | Server (TypeScript): game API and website, split into modules |
+| [`mods/`](mods) | Mods running inside the game (planned: music sources such as Jellyfin and YouTube) |
+| [`docs/`](docs) | [Architecture](docs/architecture.md), extension guide, design brief |
 
-## Héberger le serveur
+## Features
 
-L'image est publiée automatiquement sur GitHub Container Registry, pour `amd64` et `arm64` (Raspberry Pi, serveurs ARM) :
+| Feature | Status |
+|---|---|
+| Game server: track conversion enabled | Available |
+| Website: project page and `ParseOctane.dll` patcher | Available |
+| Docker image (amd64, arm64) | Available |
+| Jellyfin library in game | Planned |
+| YouTube in game | Planned |
+| Leaderboards | Planned |
+| Shared tracks | Planned |
+| Player profiles | Planned |
+
+## Hosting
+
+The image is published on GitHub Container Registry for `amd64` and `arm64`:
 
 ```
 ghcr.io/destroycom/riffracer-reborn:latest
 ```
 
-Avec Docker Compose, il suffit du fichier [`docker-compose.yml`](docker-compose.yml) :
+With Docker Compose, using [`docker-compose.yml`](docker-compose.yml):
 
 ```bash
 curl -O https://raw.githubusercontent.com/DestroyCom/riffracer-reborn/main/docker-compose.yml
 docker compose up -d
 ```
 
-Ou sans Compose :
+Without Compose:
 
 ```bash
 docker run -d --name riffracer-reborn --restart unless-stopped -p 5144:5144 ghcr.io/destroycom/riffracer-reborn:latest
 ```
 
-Mise à jour : `docker compose pull && docker compose up -d`.
+Update: `docker compose pull && docker compose up -d`.
 
-### Tags disponibles
+Check:
 
-| Tag | Contenu |
+```bash
+curl http://localhost:5144/classes/Configuration
+```
+
+### Image tags
+
+| Tag | Content |
 |---|---|
-| `latest` | Dernière version de la branche `main` |
-| `1.2.3`, `1.2`, `1` | Versions publiées (tags git `v1.2.3`) |
-| `sha-xxxxxxx` | Un commit précis |
+| `latest` | Latest build of the `main` branch |
+| `1.2.3`, `1.2`, `1` | Releases (git tags `v1.2.3`) |
+| `sha-xxxxxxx` | A specific commit |
 
-### Construire l'image soi-même
+### Building from source
 
 ```bash
 git clone https://github.com/DestroyCom/riffracer-reborn
@@ -55,79 +76,77 @@ cd riffracer-reborn
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
-Vérification :
+### Environment variables
 
-```bash
-curl http://localhost:5144/classes/Configuration
-```
-
-### Variables d'environnement
-
-| Variable | Défaut | Rôle |
+| Variable | Default | Description |
 |---|---|---|
-| `PORT` | `5144` | Port d'écoute |
-| `NEWS_TITLE` | `Riff Racer Reborn` | Titre de l'actu affichée dans le menu |
-| `NEWS_MESSAGE` | `Connecte au serveur Riff Racer Reborn.` | Texte de l'actu (`\n` pour un retour à la ligne, éviter les accents) |
-| `PLAYER_NAME` | `RiffRacerReborn` | Nom du profil renvoyé au jeu |
-| `TRACK_CONVERSION_COST` | `300` | Coût en pièces d'une conversion |
+| `PORT` | `5144` | Listening port |
+| `NEWS_TITLE` | `Riff Racer Reborn` | Title of the in-game news panel |
+| `NEWS_MESSAGE` | `Connected to the Riff Racer Reborn server.` | Text of the in-game news panel. Plain text, `\n` for a line break, no accented characters |
+| `NEWS_TITLE_<LANG>`, `NEWS_MESSAGE_<LANG>` | *(unset)* | Per-language overrides, `<LANG>` among `EN`, `FR`, `DE`, `ES`, `IT`, `RU` |
+| `PLAYER_NAME` | `RiffRacerReborn` | Player profile name returned to the game |
+| `TRACK_CONVERSION_COST` | `300` | Coin cost of a track conversion |
+| `PUBLIC_URL` | *(empty)* | Address suggested by the `/connect` page. When empty, derived from the address used to open the page |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`... |
-| `LOG_BODIES` | `false` | `true` pour journaliser le contenu des requêtes du jeu |
-| `PUBLIC_URL` | *(vide)* | Adresse proposée par la page web pour le DLL (sinon, celle de la page) |
+| `LOG_BODIES` | `false` | `true` logs the body of game requests |
 
-Les requêtes que le serveur ne sait pas encore traiter sont journalisées (`route non gérée`). C'est utile pour découvrir ce que le jeu envoie.
+Requests that the server does not handle yet are logged as `unhandled route`. These logs document what the game expects.
 
-### Reverse proxy : rester en HTTP
+### Reverse proxy: plain HTTP required
 
-Le client réseau du jeu (.NET Framework 4.5, 2015) gère mal le TLS moderne. **Expose le serveur en HTTP simple**, sans redirection automatique vers HTTPS :
+The network client of the game (.NET Framework 4.5) does not support modern TLS. The server must be reachable over plain HTTP, without automatic redirection to HTTPS:
 
-- **Caddy** : `http://riff.example.com { reverse_proxy riffracer-reborn:5144 }` (le préfixe `http://` désactive le HTTPS automatique)
-- **Traefik** : un routeur sur l'entrypoint `web` (port 80), sans middleware `redirectscheme`
-- **Sans reverse proxy** : `http://ton-ip:5144` fonctionne directement
+- **Caddy**: `http://riff.example.com { reverse_proxy riffracer-reborn:5144 }` (the `http://` prefix disables automatic HTTPS)
+- **Traefik**: a router on the `web` entrypoint (port 80), without a `redirectscheme` middleware
+- **No reverse proxy**: `http://<ip>:5144`
 
-## Faire pointer le jeu vers ton serveur
+## Connecting the game
 
-Le jeu lit l'adresse du serveur dans `ParseOctane.dll`. Il faut donc que chaque joueur modifie ce fichier.
+The game reads the address of its server from `ParseOctane.dll`. Each player patches this file once.
 
-### Pour les joueurs : la page web
+### Website
 
-Ouvre l'adresse du serveur dans un navigateur (par exemple `http://riff.example.com`). La page explique où trouver `ParseOctane.dll`, et le joueur y dépose le sien pour récupérer la version modifiée. **La modification se fait dans le navigateur** : le fichier n'est jamais envoyé au serveur, et le site ne distribue aucun fichier du jeu.
+| Page | Content |
+|---|---|
+| `/` | Project presentation |
+| `/connect` | `ParseOctane.dll` patcher |
 
-L'adresse proposée est celle utilisée pour ouvrir la page, en `http://`. Pour en imposer une autre, renseigne `PUBLIC_URL` dans `docker-compose.yml`.
+The `/connect` page patches the file **in the browser**: the file is never uploaded, and the site distributes no game file. Both pages are available in English and French.
 
-### En ligne de commande
+### Command line
 
 ```bash
 npm install
-npm run patch-dll -- "C:/.../Riff Racer/ParseOctane.dll" http://riff.example.com
+npm run patch-dll -- "/path/to/Riff Racer/ParseOctane.dll" http://riff.example.com
 ```
 
-### Contraintes sur l'adresse
+### Address constraints
 
-- **31 caractères maximum**, `http://` compris (place disponible dans le DLL) ;
-- pas de chemin ni de `/` final : `http://hote` ou `http://hote:port`.
+- **31 characters maximum**, `http://` included (size of the slot in the DLL);
+- no path and no trailing `/`: `http://host` or `http://host:port`.
 
-Le DLL d'origine, les versions hobune et riffapi-local, ainsi qu'un DLL déjà modifié sont reconnus. Une vérification des fichiers par Steam remet le DLL d'origine : il faut alors refaire la manipulation.
+The original DLL, the hobune and riffapi-local versions, and already patched files are recognised. Steam file verification and game updates restore the original file; the procedure then has to be repeated.
 
-## Développement
+## Development
 
 ```bash
-npm install        # à la racine : installe tous les paquets (workspaces npm)
-npm run dev        # serveur avec rechargement automatique
-npm test           # tests (RIFF_DLL=/chemin/ParseOctane.dll pour tester aussi le vrai DLL)
+npm install        # at the repository root: installs every workspace
+npm run dev        # server with automatic reload
+npm test           # tests (RIFF_DLL=/path/ParseOctane.dll also tests the real DLL)
 npm run typecheck
 ```
 
-À chaque push sur `main`, GitHub Actions lance les tests puis publie l'image ([`.github/workflows/docker.yml`](.github/workflows/docker.yml)). Pour publier une version : `git tag v1.0.0 && git push --tags`.
+On every push to `main`, GitHub Actions runs the tests and publishes the image ([`.github/workflows/docker.yml`](.github/workflows/docker.yml)). Releases are published with `git tag v1.0.0 && git push --tags`.
 
-Pour ajouter une fonctionnalité au serveur ou un mod au jeu, voir [docs/architecture.md](docs/architecture.md).
+Adding a server feature or a game mod is described in [docs/architecture.md](docs/architecture.md).
 
-Ne versionne jamais les fichiers du jeu (`*.dll` est dans `.gitignore`).
+Game files must never be committed (`*.dll` is listed in `.gitignore`).
 
-## Licence
+## License
 
 [GPL-3.0](LICENSE).
 
-## Remerciements
+## Credits
 
-- [rebane2001/riffapi-local](https://github.com/rebane2001/riffapi-local) (domaine public) pour les réponses de base du protocole.
-- [riffapi.hobune.stream](https://riffapi.hobune.stream/) pour avoir maintenu le jeu en vie.
+- [rebane2001/riffapi-local](https://github.com/rebane2001/riffapi-local) (public domain): base responses of the protocol.
+- [riffapi.hobune.stream](https://riffapi.hobune.stream/): community server that kept the game online.

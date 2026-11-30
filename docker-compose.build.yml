@@ -1,4 +1,4 @@
-# Construit l'image depuis les sources au lieu de la télécharger.
+# Builds the image from source instead of pulling it.
 # docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 services:
   riffracer:

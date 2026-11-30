@@ -3,42 +3,55 @@ import assert from "node:assert/strict";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 
-const config = loadConfig({ NEWS_TITLE: "Titre", NEWS_MESSAGE: "Message", PLAYER_NAME: "Joueur" });
+const config = loadConfig({ NEWS_TITLE: "Title", NEWS_MESSAGE: "Message", PLAYER_NAME: "Player" });
 const app = await buildApp(config);
 
-test("Configuration renvoie le coût de conversion", async () => {
+test("Configuration returns the track conversion cost", async () => {
   const res = await app.inject({ method: "GET", url: "/classes/Configuration" });
   assert.equal(res.statusCode, 200);
   assert.equal(res.json().results[0].TrackConversionCost, 300);
 });
 
-test("les paramètres de requête Parse (where, limit...) sont ignorés", async () => {
+test("Parse query parameters (where, limit...) are ignored", async () => {
   const res = await app.inject({ method: "GET", url: '/classes/Version?where={"a":1}&limit=1' });
   assert.equal(res.json().results[0].Ver, 100);
 });
 
-test("News contient le message en français", async () => {
+test("News uses the default text for every language", async () => {
   const res = await app.inject({ method: "GET", url: "/classes/News" });
   const news = res.json().results[0];
-  assert.equal(news.fr, "Message");
-  assert.equal(news.frTitle, "Titre");
+  for (const lang of ["en", "fr", "de"]) {
+    assert.equal(news[lang], "Message");
+    assert.equal(news[`${lang}Title`], "Title");
+  }
 });
 
-test("Profile_Steam utilise le nom configuré", async () => {
+test("News uses per-language overrides when set", async () => {
+  const localized = await buildApp(
+    loadConfig({ NEWS_MESSAGE: "Connected", NEWS_MESSAGE_FR: "Connecte", NEWS_TITLE_DE: "Titel" }),
+  );
+  const news = (await localized.inject({ method: "GET", url: "/classes/News" })).json().results[0];
+  assert.equal(news.en, "Connected");
+  assert.equal(news.fr, "Connecte");
+  assert.equal(news.deTitle, "Titel");
+  assert.equal(news.enTitle, "Riff Racer Reborn");
+});
+
+test("Profile_Steam uses the configured player name", async () => {
   const res = await app.inject({ method: "GET", url: "/classes/Profile_Steam" });
-  assert.equal(res.json().results[0].Username, "Joueur");
+  assert.equal(res.json().results[0].Username, "Player");
 });
 
-test("une classe inconnue renvoie une liste vide", async () => {
+test("an unknown class returns an empty list", async () => {
   const res = await app.inject({ method: "GET", url: "/classes/Leaderboard" });
   assert.deepEqual(res.json(), { results: [] });
 });
 
-test("POST et PUT renvoient un objectId de 10 lettres, quel que soit le corps", async () => {
+test("POST and PUT return a 10-letter objectId whatever the body", async () => {
   for (const [method, headers, payload] of [
     ["POST", { "content-type": "application/json" }, '{"Score":12}'],
     ["PUT", { "content-type": "application/json" }, ""],
-    ["POST", { "content-type": "text/plain" }, "n'importe quoi"],
+    ["POST", { "content-type": "text/plain" }, "anything"],
   ] as const) {
     const res = await app.inject({ method, url: "/classes/Score", headers, payload });
     assert.equal(res.statusCode, 200, `${method} ${headers["content-type"]}`);
@@ -46,40 +59,52 @@ test("POST et PUT renvoient un objectId de 10 lettres, quel que soit le corps", 
   }
 });
 
-test("events et files répondent comme riffapi-local", async () => {
+test("events and files answer like riffapi-local", async () => {
   assert.deepEqual((await app.inject({ method: "POST", url: "/events/AppOpened" })).json(), {});
   const file = await app.inject({ method: "POST", url: "/files/track.bin", payload: "data" });
   assert.equal(file.json().name, "file.bin");
 });
 
-test("route inconnue : 404", async () => {
-  const res = await app.inject({ method: "GET", url: "/inconnu" });
+test("unknown route: 404", async () => {
+  const res = await app.inject({ method: "GET", url: "/unknown" });
   assert.equal(res.statusCode, 404);
 });
 
-test("la page web est servie avec l'adresse configurée, échappée", async () => {
+test("the connection page is served with the configured address, escaped", async () => {
   const withUrl = await buildApp(loadConfig({ PUBLIC_URL: "http://riff.example.com</script>" }));
-  const res = await withUrl.inject({ method: "GET", url: "/" });
+  const res = await withUrl.inject({ method: "GET", url: "/connect" });
   assert.equal(res.statusCode, 200);
   assert.match(res.headers["content-type"] as string, /text\/html/);
   assert.ok(res.body.includes('const configuredUrl = "http://riff.example.com\\u003c/script>"'));
   assert.ok(!res.body.includes("/*PUBLIC_URL*/"));
 });
 
-test("le module de patch est servi au navigateur", async () => {
+test("the project page and its assets are served", async () => {
+  for (const [url, type] of [
+    ["/", /text\/html/],
+    ["/style.css", /text\/css/],
+    ["/i18n.js", /javascript/],
+  ] as const) {
+    const res = await app.inject({ method: "GET", url });
+    assert.equal(res.statusCode, 200, url);
+    assert.match(res.headers["content-type"] as string, type, url);
+  }
+});
+
+test("the patch module is served to the browser", async () => {
   const res = await app.inject({ method: "GET", url: "/patch-dll.js" });
   assert.equal(res.statusCode, 200);
   assert.match(res.headers["content-type"] as string, /javascript/);
   assert.ok(res.body.includes("export function patchDll"));
 });
 
-test("un module désactivé n'est pas chargé", async () => {
+test("a disabled module is not loaded", async () => {
   const custom = await buildApp(config, {
     modules: [
-      { name: "actif", register: (a) => void a.get("/actif", async () => "ok") },
-      { name: "inactif", enabled: () => false, register: (a) => void a.get("/inactif", async () => "ok") },
+      { name: "on", register: (a) => void a.get("/on", async () => "ok") },
+      { name: "off", enabled: () => false, register: (a) => void a.get("/off", async () => "ok") },
     ],
   });
-  assert.equal((await custom.inject({ url: "/actif" })).statusCode, 200);
-  assert.equal((await custom.inject({ url: "/inactif" })).statusCode, 404);
+  assert.equal((await custom.inject({ url: "/on" })).statusCode, 200);
+  assert.equal((await custom.inject({ url: "/off" })).statusCode, 404);
 });

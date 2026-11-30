@@ -1,7 +1,7 @@
 {
   "name": "riffracer-reborn",
   "private": true,
-  "description": "Projet communautaire pour faire revivre Riff Racer",
+  "description": "Community project that brings Riff Racer back online",
   "license": "GPL-3.0-only",
   "workspaces": [
     "server"

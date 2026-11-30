@@ -2,9 +2,9 @@ import type { ServerModule } from "../module.js";
 import { buildClassResponses, EMPTY_RESULTS, randomObjectId } from "./responses.js";
 
 /**
- * API "Parse" appelée par le jeu (via ParseOctane.dll).
- * Reprend le comportement de riffapi-local : le jeu se croit en ligne
- * et débloque la conversion de musiques en circuits.
+ * "Parse" API called by the game (through ParseOctane.dll).
+ * Reproduces riffapi-local: the game considers itself online
+ * and enables the conversion of songs into tracks.
  */
 export const parseModule: ServerModule = {
   name: "parse",

@@ -2,17 +2,17 @@ import type { FastifyInstance } from "fastify";
 import type { Config } from "./config.js";
 
 /**
- * Un module ajoute une fonctionnalité au serveur : l'API du jeu, le site web,
- * et plus tard une source de musique (Jellyfin, YouTube...), les classements...
+ * A module adds a feature to the server: the game API, the website, and later
+ * music sources (Jellyfin, YouTube...), leaderboards...
  *
- * Pour en ajouter un : créer `src/<nom>/index.ts` qui exporte un ServerModule,
- * puis l'ajouter à la liste de `src/modules.ts`. Voir docs/architecture.md.
+ * Adding a module: create `src/<name>/index.ts` exporting a ServerModule,
+ * then add it to the list in `src/modules.ts`. See docs/architecture.md.
  */
 export interface ServerModule {
-  /** Identifiant court, utilisé dans les journaux. */
+  /** Short identifier, used in logs. */
   name: string;
-  /** Le module est-il actif avec cette configuration ? (par défaut : oui) */
+  /** Whether the module is enabled for this configuration (default: true). */
   enabled?(config: Config): boolean;
-  /** Déclare les routes du module. */
+  /** Registers the module routes. */
   register(app: FastifyInstance, config: Config): void | Promise<void>;
 }

@@ -1,144 +1,182 @@
-# Brief design : Riff Racer Reborn
+# Design brief: Riff Racer Reborn
 
-## Contexte du projet
+This brief describes every interface of the project: the website (project page and connection page), the text shown inside the game, and planned pages. The goal is a clean redesign built on a small, consistent design system.
 
-**Riff Racer** est un jeu de course sorti en 2015 sur PC (Steam). Son principe : tu choisis une musique de ton ordinateur, le jeu l'analyse et génère un circuit qui suit le rythme. Les virages, les sauts et la vitesse collent à la musique.
+## Project context
 
-Les serveurs officiels du jeu ont fermé, et le serveur communautaire qui avait pris le relais est en panne. Sans serveur, le jeu refuse de générer de nouveaux circuits : il est donc quasiment injouable.
+**Riff Racer** is a racing game released on PC (Steam) in 2015. The player selects a song from their computer; the game analyses it and generates a track that follows the music: curves, jumps and speed match the rhythm.
 
-**Riff Racer Reborn** est un projet communautaire, non officiel et open source, qui fait revivre le jeu :
-- un serveur que n'importe qui peut héberger (image Docker) et qui répond au jeu à la place des serveurs officiels ;
-- un site web, servi par ce même serveur, qui aide les joueurs à connecter leur jeu ;
-- à terme : un mod pour jouer avec sa bibliothèque musicale Jellyfin, puis des classements et des circuits partagés.
+The official servers have been shut down, and the community server that replaced them is offline. Without a server, the game refuses to generate new tracks and is nearly unplayable.
 
-**Public** : des joueurs PC qui retombent sur un jeu qu'ils aimaient, souvent via Steam ou un forum. Ils ne sont pas forcément techniques : ils ne savent pas ce qu'est un DLL ni un serveur. Ils sont francophones pour commencer (prévoir que les textes puissent être traduits en anglais plus tard).
+**Riff Racer Reborn** is an unofficial, open-source community project that brings the game back online:
+- a server that anyone can host (Docker image) and that answers the game in place of the official servers;
+- a website, served by the same server, that explains the project and helps players connect their game;
+- planned: mods that add music sources to the game (Jellyfin library, YouTube), leaderboards, shared tracks and player profiles.
 
-## Identité visuelle
+**Audience**: PC players returning to a game they used to play, often from Steam or a forum. Most of them are not technical: they do not know what a DLL or a server is. A second, smaller audience: people who self-host the server (technical).
 
-- **Ton** : chaleureux, direct, un peu fun. On tutoie. On parle à des joueurs, pas à des développeurs.
-- **Ambiance** : musique et vitesse. Le jeu tire ses circuits de la musique : ondes sonores, rythme, routes qui ondulent, néons de nuit sont de bonnes pistes, sans être obligatoires.
-- **À éviter absolument** : reprendre le logo, les visuels, les personnages ou la charte graphique officiels de Riff Racer. C'est un projet communautaire non officiel : il doit avoir sa propre identité et ne jamais laisser croire qu'il vient de l'éditeur du jeu. Le nom « Riff Racer » peut apparaître en texte, pas sous forme de logo imité.
-- **Mode clair et mode sombre** : les deux, selon la préférence du système.
-- **Mobile** : le site doit être utilisable sur téléphone (on peut lire les explications sur son téléphone et faire la manipulation sur son PC), mais l'action principale se fait sur PC.
+**Languages**: English is the primary language. French is supported. Every text must be translatable (no text baked into images).
 
-Je veux un design qui crée un petit **système** (couleurs, typographie, composants) réutilisable pour les pages futures listées plus bas.
+## Identity and tone
+
+- **Tone of the copy**: neutral, factual, purely informational. No direct address to the reader ("you", "tu"), no jokes, no marketing language. Short declarative sentences; imperative only for procedural steps if unavoidable. Example: "The file is patched in the browser and is never uploaded." rather than "Don't worry, your file stays with you!".
+- **Visual mood**: music and speed. The game builds tracks from music: waveforms, rhythm, roads following a signal, night lighting are possible directions, not requirements. The result must stay sober and readable.
+- **Forbidden**: reusing the logo, artwork, characters or visual identity of Riff Racer. The project is unofficial: it needs its own identity and must never look like an official publisher site. "Riff Racer" may appear as text, never as an imitation of the official logo.
+- **Light and dark themes**, following the system preference.
+- **Responsive**: usable from 375 px wide, without horizontal scrolling. The main action (patching a file) happens on a desktop computer, but the pages are often read on a phone.
+
+The deliverable includes a small **design system** (colour tokens, typography scale, spacing, components) reused by every page listed below.
 
 ---
 
-## Interface 1 : la page « Connecter mon jeu » (prioritaire, existe déjà)
+## Shared layout
 
-C'est la page d'accueil du serveur (`http://adresse-du-serveur/`). Elle a **un seul objectif** : que le joueur reparte avec un fichier `ParseOctane.dll` modifié, et sache quoi en faire.
+Every page has:
+- **Top bar**: project name (link to `/`), links "Connect the game" (`/connect`) and "GitHub" (https://github.com/DestroyCom/riffracer-reborn), language switch EN / FR (current language visibly selected, choice remembered between pages).
+- **Footer**: "Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site." and "Based on riffapi-local by rebane2001." (link to https://github.com/rebane2001/riffapi-local).
 
-### Ce qu'elle doit raconter
+---
 
-1. **Pourquoi** : les serveurs officiels sont fermés, et sans serveur le jeu ne crée plus de circuits. Ce serveur prend le relais.
-2. **Comment** : le jeu contient un fichier, `ParseOctane.dll`, qui indique à quel serveur se connecter. On modifie ce fichier pour qu'il pointe vers ce serveur.
-3. **Rassurer** :
-   - le fichier est modifié **directement dans le navigateur**, il n'est jamais envoyé sur Internet ;
-   - seule l'adresse du serveur change dans le fichier, rien d'autre ;
-   - on peut revenir en arrière en remettant l'ancien fichier, donc il faut en garder une copie.
-4. **L'état du serveur** : un indicateur « serveur en ligne » (la page est servie par le serveur, donc s'il s'affiche, le serveur marche).
+## Page 1: project page (`/`)
 
-### Le parcours, en 4 étapes
+Purpose: explain what the project is, why it exists, what is available and what is planned, and lead players to the connection page.
 
-1. **Trouver le fichier** : dans Steam, clic droit sur Riff Racer → *Gérer* → *Parcourir les fichiers locaux*. Le fichier s'appelle `ParseOctane.dll`. Conseil : en faire une copie avant de le remplacer.
-2. **Déposer le fichier** sur la page (glisser-déposer ou clic pour parcourir).
-3. **Vérifier l'adresse du serveur** : un champ prérempli avec la bonne adresse. La plupart des gens n'y toucheront pas. C'est une option avancée, qui peut être repliée ou discrète.
-4. **Télécharger** le fichier modifié, puis le mettre à la place de l'ancien dans le dossier du jeu et lancer le jeu.
+### Content, in order
 
-### Les états à designer
+1. **Hero**
+   - Name: Riff Racer Reborn.
+   - Tagline: "Community server and mods that bring Riff Racer back online."
+   - Primary action: "Connect the game" → `/connect`.
+   - Secondary action: "Source code" → GitHub repository.
+2. **Riff Racer**: "Riff Racer is a racing game released on PC in 2015. The game analyses a song from the player's library and generates a track that follows its rhythm: curves, jumps and speed match the music."
+3. **Why this project**: "The official servers have been shut down. Without a server, the game refuses to convert new songs into tracks, which makes it nearly unplayable." / "Riff Racer Reborn provides a replacement server that anyone can host, and tools to connect the game to it."
+4. **How it works**, three steps (a simple diagram is welcome: game → patched file → server):
+   1. The game reads the address of its server from `ParseOctane.dll`.
+   2. The connection page patches this file in the browser so that it points to a Riff Racer Reborn server.
+   3. The server answers the game in place of the official servers. Song analysis and track generation still run inside the game: no audio file is sent to the server.
+5. **Features**, each with a status (**Available** or **Planned**), title and one-line description:
 
-| Élément | États |
+   | Status | Title | Description |
+   |---|---|---|
+   | Available | Game server | Answers the game in place of the official servers and enables track conversion. |
+   | Available | Connection page | Patches ParseOctane.dll in the browser. The file is never uploaded. |
+   | Available | Docker image | Public image for amd64 and arm64, published on GitHub Container Registry. |
+   | Planned | Jellyfin library in game | Browse and play songs from a Jellyfin server directly from the in-game file browser. |
+   | Planned | YouTube in game | Play songs from YouTube directly in the game. |
+   | Planned | Leaderboards | Best times per track, shared between the players of a server. |
+   | Planned | Shared tracks | Tracks created by players, searchable by song or artist. |
+   | Planned | Player profiles | Favourite car and genre, level, created tracks and best scores. |
+
+   The list will grow and statuses will change: the component must handle any number of items and possibly a third status ("In progress").
+6. **Self-hosting** (secondary audience): "The server is distributed as a Docker image and requires no database.", a copyable command block:
+   ```
+   docker run -d --name riffracer-reborn --restart unless-stopped \
+     -p 5144:5144 ghcr.io/destroycom/riffracer-reborn:latest
+   ```
+   and "Configuration and reverse proxy setup are documented in the README." (link to the repository README).
+
+---
+
+## Page 2: connection page (`/connect`)
+
+Purpose: the player leaves with a patched `ParseOctane.dll` and knows what to do with it. One task, no distraction.
+
+### Content
+
+- **Introduction**: "The official Riff Racer servers are closed. Without a server, the game no longer converts songs into tracks. This page patches `ParseOctane.dll` so that the game connects to this server instead."
+- **Steps**:
+  1. **Locate the file**: "In Steam: right-click Riff Racer → Manage → Browse local files. The file is named `ParseOctane.dll`. Keeping a copy of the original file is recommended."
+  2. **Select the file** (drag and drop, or click to browse): "The file is patched in the browser and is never uploaded."
+  3. **Check the server address**: pre-filled field; most players never change it, so it may be visually secondary. "The suggested address is normally correct. Maximum 31 characters, `http://` only: the game does not support modern HTTPS."
+  4. **Download and replace**: "Replace the original `ParseOctane.dll` in the game folder with the downloaded file, then start the game."
+- **Questions** (collapsible):
+  - "The game connects to the old server again": "Steam file verification and game updates restore the original `ParseOctane.dll`. The procedure has to be repeated."
+  - "Reverting the change": "Restore the copy of the original file, or patch the file again with another address."
+
+### States to design
+
+| Element | States |
 |---|---|
-| Zone de dépôt | vide ; survol pendant un glisser-déposer ; fichier reconnu (nom du fichier + « pointe actuellement vers *adresse* ») ; fichier refusé (ce n'est pas le bon fichier) |
-| Champ adresse | valide, avec compteur « 23 / 31 caractères » ; invalide (« sans / final », « uniquement http://hote ou http://hote:port ») ; trop long (plus de 31 caractères) |
-| Bouton télécharger | désactivé (pas de fichier ou adresse invalide) ; actif ; succès (« C'est prêt : le jeu se connectera à *adresse* ») |
-| Message d'erreur | fichier non reconnu ; structure du fichier inattendue |
+| Drop zone | empty ("Click or drop ParseOctane.dll here" / "Original file, or a file already patched for another server"); drag hover; file recognised (file name + "Currently points to *address*"); file already pointing to this server ("Already points to this server: no change required."); file rejected |
+| Address field | valid, with counter "23 / 31 characters"; invalid ("Invalid address: expected http://host or http://host:port, with no path and no trailing "/"."); too long ("Address too long: 34 characters, maximum 31.") |
+| Download button | disabled (no file, or invalid address); enabled; success message ("Done. The game will connect to *address*.") |
+| Error messages | "This file is not a Riff Racer ParseOctane.dll."; "Unexpected file layout: the file was not modified." |
 
-Cas particulier à rendre lisible : si le fichier déposé **pointe déjà vers ce serveur**, le dire (« Ton jeu est déjà connecté à ce serveur, rien à faire »).
+---
 
-### Questions fréquentes (repliables)
+## In-game text: news panel
 
-- **Le jeu est revenu à l'ancien serveur ?** Une vérification des fichiers ou une mise à jour Steam remet le fichier d'origine. Il suffit de refaire la manipulation.
-- **Comment revenir en arrière ?** Remettre la copie de l'ancien fichier.
-- **C'est sans danger ?** Seule l'adresse du serveur est modifiée, et le fichier ne quitte pas l'ordinateur.
-- **L'option pour créer un circuit est grisée dans le jeu ?** Vérifier que le fichier modifié est bien à sa place et que le jeu a été relancé.
+The game main menu shows a news panel. The server sets its **title** and **message**, per language (English, French, German, Spanish, Italian, Russian). It is the only in-game content the project controls.
 
-### Pied de page
+Constraints: plain text only (no formatting, image or link), **no accented or special characters** (the game font may not render them), line breaks allowed, short (a few words for the title, two or three lines for the message).
 
-- « Projet communautaire non officiel, sans lien avec l'éditeur de Riff Racer. »
-- « Aucun fichier du jeu n'est distribué par ce site. »
-- Crédits : basé sur riffapi-local de rebane2001 ; lien vers le dépôt GitHub du projet.
+Expected: copy proposals (English and French, without accents) for:
+- the default message ("connected to the community server");
+- an announcement (example: the Jellyfin mod is available);
+- a maintenance notice.
 
-### Contraintes techniques (à respecter pour que je puisse intégrer le design)
+## In-game: Jellyfin and YouTube mods (planned)
 
-- **Un seul fichier HTML** autonome, avec CSS et JavaScript intégrés. Pas de framework, pas de build.
-- **Aucune ressource externe** : pas de CDN, pas de police Google, pas de traqueur. Le serveur peut être hébergé n'importe où et doit fonctionner seul. Utiliser des polices système, ou une police embarquée en SVG ou en base64 si vraiment nécessaire.
-- La logique existe déjà dans un module JavaScript à importer tel quel :
+The music source mod will add a **drive** to the game's built-in file browser, next to `C:` and `D:`. No custom interface can be created: the game only displays **folder and file names** in its own list. Names are the only design lever.
+
+Expected: a **naming convention** that reads well in a plain list:
+- drive name;
+- top-level folders per source (example: Jellyfin → Artists, Albums, Playlists, Recently added; YouTube → Search, Playlists);
+- song file name format (example: "Artist - Title"; track number and duration: yes or no);
+- how to signal a state through a folder or file name only, for example "Jellyfin server unreachable" or "configuration missing".
+
+A **"Mods" page** on the website is also planned: purpose of each mod, download, installation (copy one file into the game folder, fill a configuration file), uninstallation (delete the file).
+
+## Planned pages (outline only)
+
+No detailed mock-ups required, but the design system must support them:
+- **Leaderboards**: best times per track; a track corresponds to a song (title, artist, album cover when available).
+- **Shared tracks**: list of tracks created by players, search by song or artist.
+- **Player profile**: name, favourite car, favourite genre, level, created tracks, best scores.
+- **Administration** (server host only): server status, connected players, log of game requests not handled yet. Technical, dense.
+
+---
+
+## Technical constraints (required for integration)
+
+The website is made of static files in `server/src/web/public/`, served as-is by the server:
+
+| File | Role |
+|---|---|
+| `index.html` | Project page (`/`) |
+| `connect.html` | Connection page (`/connect`) |
+| `style.css` | Shared styles (design system) |
+| `i18n.js` | Translation helper, may be modified |
+| `patch-dll.js` | Patch logic, **must not be modified** |
+
+- **No framework, no build step.** Plain HTML, CSS and JavaScript modules.
+- **No external resource**: no CDN, no Google Fonts, no analytics. Any self-hosted instance must work offline from the internet. System fonts, or a font embedded in `style.css` (base64) if really required.
+- **Translations**: every visible text lives in a per-page `STRINGS = { en: {...}, fr: {...} }` object. Elements receive their text through `data-i18n="key"` (text) or `data-i18n-html="key"` (trusted HTML). The language is detected from the browser, can be switched with the EN / FR buttons, and is remembered between pages.
+- **Patch API** (connection page):
   ```js
-  import { patchDll, readDllUrl, validateUrl, MAX_URL_LENGTH } from "./patch-dll.js";
-  // validateUrl(url: string)                    → message d'erreur (string) ou null si valide
-  // readDllUrl(dll: Uint8Array)                 → adresse actuelle du fichier ; lève une erreur si fichier non reconnu
-  // patchDll(dll: Uint8Array, url: string)      → nouveau fichier (Uint8Array) ; lève une erreur en cas de problème
-  // MAX_URL_LENGTH                              → 31
+  import { patchDll, readDllUrl, checkUrl, MAX_URL_LENGTH } from "/patch-dll.js";
+  // checkUrl(url)            → null if valid, otherwise an error with a `code`:
+  //                            "invalid-url" | "url-too-long"
+  // readDllUrl(dll)          → current address stored in the file (Uint8Array input);
+  //                            throws an error with code "unknown-file" or "unexpected-structure"
+  // patchDll(dll, url)       → patched file (Uint8Array); throws the errors above
+  // MAX_URL_LENGTH           → 31
   ```
-- L'adresse par défaut est injectée par le serveur à cet endroit exact du script, qu'il faut garder tel quel :
+  Messages are chosen from the error `code`, in the current language.
+- **Default address**: the server injects it at this exact place in `connect.html`, which must be kept unchanged:
   ```js
   const configuredUrl = /*PUBLIC_URL*/"";
-  // si vide : utiliser `http://${location.host}`
+  // empty: use `http://${location.host}`
   ```
-- Le fichier téléchargé doit s'appeler exactement `ParseOctane.dll`.
-- Accessibilité : contrastes suffisants, navigation au clavier (la zone de dépôt doit être activable au clavier), messages d'état annoncés aux lecteurs d'écran.
-- Pas de défilement horizontal sur mobile (largeur 375 px minimum).
+- The downloaded file must be named exactly `ParseOctane.dll`.
+- **Accessibility**: sufficient contrast in both themes, full keyboard navigation (the drop zone must be operable with the keyboard), status messages announced to screen readers (`role="status"`), visible focus.
 
----
+## Expected deliverables
 
-## Interface 2 : l'actu affichée dans le menu du jeu
-
-Le jeu a un encart « actualités » dans son menu principal. Le serveur choisit son **titre** et son **texte**. C'est le seul endroit du jeu dont on contrôle le contenu.
-
-Contraintes :
-- **texte brut uniquement** : pas de mise en forme, pas d'image, pas de lien cliquable ;
-- **éviter les accents et caractères spéciaux** (la police du jeu ne les affiche peut-être pas) ;
-- retour à la ligne possible ;
-- **court** : un titre de quelques mots, et 2 ou 3 lignes de texte.
-
-Ce que j'attends : **des propositions de textes** (titre + message) pour :
-- le message par défaut : « tu es connecté au serveur communautaire » ;
-- une annonce de nouveauté (exemple : le mod Jellyfin est disponible) ;
-- un message de maintenance.
-
----
-
-## Interface 3 : le mod Jellyfin dans le jeu (futur)
-
-Le mod ajoutera un lecteur **« Jellyfin »** dans l'explorateur de fichiers intégré au jeu, à côté de `C:` et `D:`. On ne peut pas créer d'interface : le jeu affiche simplement des **noms de dossiers et de fichiers** dans sa propre liste. Le seul levier de design, ce sont donc ces noms.
-
-Ce que j'attends : **une convention de nommage** claire et agréable à parcourir dans une simple liste :
-- le nom du lecteur ;
-- les dossiers de premier niveau (par exemple : Artistes, Albums, Playlists, Ajouts récents...) ;
-- le format des noms de morceaux (par exemple « Artiste - Titre » ; faut-il le numéro de piste ou la durée ?) ;
-- comment signaler, par un simple nom de dossier ou de fichier, un état comme « serveur Jellyfin injoignable » ou « configuration manquante ».
-
-Il faut aussi une **page web « Mod Jellyfin »** sur le site : à quoi sert le mod, comment le télécharger et l'installer (déposer un fichier dans le dossier du jeu et remplir un fichier de configuration avec l'adresse du serveur Jellyfin et une clé d'API), et comment le désinstaller (supprimer le fichier).
-
----
-
-## Interfaces 4 : pages futures (à esquisser pour que le système de design tienne)
-
-Pas besoin de maquettes détaillées, mais le système de design doit pouvoir les accueillir :
-
-- **Classements** : meilleurs temps par circuit, un circuit correspondant à une musique (titre + artiste). Pochette d'album si disponible.
-- **Circuits** : la liste des circuits créés par les joueurs, avec recherche par musique ou artiste.
-- **Profil joueur** : pseudo, voiture favorite, genre musical favori, niveau, circuits créés, meilleurs scores.
-- **Page d'administration** (pour la personne qui héberge le serveur) : état du serveur, nombre de joueurs connectés, journal des requêtes du jeu que le serveur ne sait pas encore traiter. Plus technique, réservée à l'hébergeur.
-- **Navigation commune** entre ces pages, avec « Connecter mon jeu » toujours accessible en premier.
-
----
-
-## Ce que j'attends en sortie
-
-1. La page « Connecter mon jeu » complète, **avec tous ses états**, en clair et en sombre, sur ordinateur et mobile, dans un fichier HTML qui respecte les contraintes techniques ci-dessus.
-2. Les textes de l'actu du jeu (interface 2).
-3. La convention de nommage du mod Jellyfin et la page « Mod Jellyfin » (interface 3).
-4. Une esquisse du système de design (couleurs, typographie, composants) qui montre comment il s'appliquerait aux pages futures (interfaces 4).
+1. The design system: colour tokens (light and dark), typography scale, spacing, components (top bar, buttons, cards, status badges, steps, drop zone, text field, messages, code block, collapsible questions, footer).
+2. The project page (`/`), complete, desktop and mobile, light and dark.
+3. The connection page (`/connect`) with **every state** listed above, desktop and mobile, light and dark.
+4. `index.html`, `connect.html` and `style.css` that follow the technical constraints above.
+5. In-game news copy (English and French, no accents).
+6. The naming convention for the music source mod, and an outline of the "Mods" page.
+7. Outlines showing how the design system applies to the planned pages.

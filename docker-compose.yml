@@ -1,18 +1,20 @@
 services:
   riffracer:
-    # Image publiée par GitHub Actions (voir .github/workflows/docker.yml).
-    # Pour construire localement à la place : docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+    # Image published by GitHub Actions (see .github/workflows/docker.yml).
+    # Build from source instead: docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
     image: ghcr.io/destroycom/riffracer-reborn:latest
     container_name: riffracer-reborn
     restart: unless-stopped
     ports:
       - "5144:5144"
     environment:
+      # In-game news panel. Plain text, no accented characters.
+      # Per-language overrides: NEWS_TITLE_FR, NEWS_MESSAGE_DE... (en, fr, de, es, it, ru).
       NEWS_TITLE: "Riff Racer Reborn"
-      NEWS_MESSAGE: "Connecte au serveur Riff Racer Reborn."
+      NEWS_MESSAGE: "Connected to the Riff Racer Reborn server."
       PLAYER_NAME: "RiffRacerReborn"
-      # Adresse proposée sur la page web pour générer le DLL (31 caractères max, en http://).
-      # Vide : déduite de l'adresse utilisée pour ouvrir la page.
+      # Address suggested by the /connect page (31 characters max, http:// only).
+      # Empty: derived from the address used to open the page.
       PUBLIC_URL: ""
       TRACK_CONVERSION_COST: "300"
       LOG_LEVEL: "info"

@@ -1,4 +1,4 @@
-# Contexte de build : la racine du dépôt (voir docker-compose.yml).
+# Build context: repository root (see docker-compose.yml).
 
 # --- build ---
 FROM node:22-alpine AS build
