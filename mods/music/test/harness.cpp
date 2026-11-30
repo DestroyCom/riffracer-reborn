@@ -10,16 +10,20 @@
 #include <vector>
 
 static int g_failures = 0;
-// On GitHub Actions, failures are also reported as annotations.
+// On GitHub Actions, failed checks are summarised in a single annotation.
 static const bool g_ci = getenv("GITHUB_ACTIONS") != nullptr;
+static std::string g_failed;
 
 #define CHECK(cond, ...)                          \
   do {                                            \
     if (cond) {                                   \
       printf("ok   - ");                          \
     } else {                                      \
-      printf(g_ci ? "::error::FAIL - " : "FAIL - "); \
+      printf("FAIL - ");                          \
       ++g_failures;                               \
+      char msg_[256];                             \
+      snprintf(msg_, sizeof(msg_), __VA_ARGS__);  \
+      g_failed += std::string("%0A- ") + msg_;    \
     }                                             \
     printf(__VA_ARGS__);                          \
     printf("\n");                                 \
@@ -145,6 +149,7 @@ int main() {
   if (r) fclose(r);
   DeleteFileW(tmp.c_str());
 
-  printf(g_ci ? "::notice::%d failure(s)\n" : "%d failure(s)\n", g_failures);
+  printf("%d failure(s)\n", g_failures);
+  if (g_ci && g_failures) printf("::error title=%d failed check(s)::%s\n", g_failures, g_failed.c_str() + 3);
   return g_failures == 0 ? 0 : 1;
 }

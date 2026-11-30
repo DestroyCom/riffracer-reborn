@@ -88,9 +88,13 @@ jobs:
           for i in $(seq 1 100); do grep -q ready server.log && break; sleep 0.3; done
           status=0
           (cd work && ./harness.exe) || status=$?
-          log="$(cat work/riffracer-reborn.log 2>/dev/null || echo 'no log')"
-          echo "--- mod log ---"; echo "$log"
-          echo "::notice title=Mod log::${log//$'\n'/%0A}"
+          annotate() { # title file
+            local text; text="$(tr -d '\r' < "$2" 2>/dev/null | tail -c 3500 || echo 'missing')"
+            echo "--- $1 ---"; echo "$text"
+            text="${text//'%'/'%25'}"; echo "::notice title=$1::${text//$'\n'/'%0A'}"
+          }
+          annotate "Mod log" work/riffracer-reborn.log
+          annotate "Server log" server.log
           downloads="$(curl -s http://127.0.0.1:5200/downloads)"
           echo "::notice title=Downloads per track (expected t1=1, t3=1)::$downloads"
           [[ "$downloads" == '{"t1":1,"t3":1}' ]] || { echo "::error::unexpected downloads: $downloads"; status=1; }
