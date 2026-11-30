@@ -65,7 +65,7 @@ Static files in `server/src/web/public/`, served by the `web` module:
 | `i18n.js` | Shared translation helper (English, French) |
 | `patch-dll.js` | Patch logic, shared by the page, the command-line script and the tests |
 
-No build step and no external resource: the pages work on any self-hosted instance.
+No build step and no external resource: the pages work on any self-hosted instance. Tokens and components are described in [DESIGN.md](DESIGN.md).
 
 ## Game mods: music sources
 

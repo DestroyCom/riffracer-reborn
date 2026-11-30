@@ -3,176 +3,318 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>Riff Racer Reborn</title>
 <meta name="description" content="Community server and mods that bring Riff Racer back online.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%2314000C'/%3E%3Cpath d='M5 14h3l2-6 3 12 3-9 2 3h5' fill='none' stroke='%23FF3DFF' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="topbar">
-  <a class="brand" href="/">Riff Racer Reborn</a>
-  <nav class="links" aria-label="Site">
-    <a href="/connect" data-i18n="navConnect"></a>
-    <a href="https://github.com/DestroyCom/riffracer-reborn">GitHub</a>
-  </nav>
-  <nav class="lang" aria-label="Language">
-    <button type="button" data-lang="en">EN</button>
-    <button type="button" data-lang="fr">FR</button>
-  </nav>
-</div>
+<a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
 
-<main>
-  <header>
-    <span class="eyebrow" data-i18n="eyebrow"></span>
-    <h1>Riff Racer <span>Reborn</span></h1>
-    <p data-i18n="tagline"></p>
-    <div class="actions">
-      <a class="btn primary" href="/connect" data-i18n="ctaConnect"></a>
-      <a class="btn secondary" href="https://github.com/DestroyCom/riffracer-reborn" data-i18n="ctaSource"></a>
+<header class="topbar">
+  <div class="container topbar__inner">
+    <a class="brand" href="/">
+      <svg class="brand__mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect class="frame" x="0.5" y="0.5" width="27" height="27" rx="7"/><path class="wave" d="M5 14h3l2-6 3 12 3-9 2 3h5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Riff Racer Reborn</span>
+    </a>
+    <nav class="nav" data-i18n-attr="aria-label:nav.label" aria-label="Main">
+      <a class="nav__link" href="/connect" data-i18n="nav.connect">Connect the game</a>
+      <a class="nav__link" href="https://github.com/DestroyCom/riffracer-reborn">GitHub<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+      <div class="lang" role="group" data-i18n-attr="aria-label:nav.lang" aria-label="Language">
+        <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="container page">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero__text">
+      <p class="eyebrow" data-i18n="hero.eyebrow">Unofficial · open source</p>
+      <h1 class="hero__title" id="hero-title">Riff Racer Reborn</h1>
+      <p class="lead" data-i18n="hero.tagline">Community server and mods that bring Riff Racer back online.</p>
+      <div class="hero__actions">
+        <a class="btn btn--primary" href="/connect"><span data-i18n="hero.connect">Connect the game</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn btn--outline" href="https://github.com/DestroyCom/riffracer-reborn" data-i18n="hero.source">Source code</a>
+      </div>
     </div>
-  </header>
-
-  <section>
-    <h2 data-i18n="aboutTitle"></h2>
-    <p data-i18n="aboutText"></p>
+    <div class="hero__art" aria-hidden="true">
+      <svg viewBox="0 0 520 320" focusable="false">
+        <g class="bars"><rect x="16.0" y="237" width="6" height="63" rx="3"/><rect x="28.6" y="212" width="6" height="88" rx="3"/><rect x="41.2" y="220" width="6" height="80" rx="3"/><rect x="53.8" y="184" width="6" height="116" rx="3"/><rect x="66.4" y="153" width="6" height="147" rx="3"/><rect x="79.0" y="170" width="6" height="130" rx="3"/><rect x="91.6" y="199" width="6" height="101" rx="3"/><rect x="104.2" y="216" width="6" height="84" rx="3"/><rect x="116.8" y="191" width="6" height="109" rx="3"/><rect x="129.4" y="142" width="6" height="158" rx="3"/><rect x="142.0" y="115" width="6" height="185" rx="3"/><rect x="154.6" y="132" width="6" height="168" rx="3"/><rect x="167.2" y="166" width="6" height="134" rx="3"/><rect x="179.8" y="195" width="6" height="105" rx="3"/><rect x="192.4" y="208" width="6" height="92" rx="3"/><rect x="205.0" y="178" width="6" height="122" rx="3"/><rect x="217.6" y="149" width="6" height="151" rx="3"/><rect x="230.2" y="161" width="6" height="139" rx="3"/><rect x="242.8" y="195" width="6" height="105" rx="3"/><rect x="255.4" y="224" width="6" height="76" rx="3"/><rect x="268.0" y="237" width="6" height="63" rx="3"/><rect x="280.6" y="212" width="6" height="88" rx="3"/><rect x="293.2" y="174" width="6" height="126" rx="3"/><rect x="305.8" y="128" width="6" height="172" rx="3"/><rect x="318.4" y="100" width="6" height="200" rx="3"/><rect x="331.0" y="119" width="6" height="181" rx="3"/><rect x="343.6" y="153" width="6" height="147" rx="3"/><rect x="356.2" y="182" width="6" height="118" rx="3"/><rect x="368.8" y="203" width="6" height="97" rx="3"/><rect x="381.4" y="216" width="6" height="84" rx="3"/><rect x="394.0" y="199" width="6" height="101" rx="3"/><rect x="406.6" y="170" width="6" height="130" rx="3"/><rect x="419.2" y="145" width="6" height="155" rx="3"/><rect x="431.8" y="157" width="6" height="143" rx="3"/><rect x="444.4" y="187" width="6" height="113" rx="3"/><rect x="457.0" y="212" width="6" height="88" rx="3"/><rect x="469.6" y="229" width="6" height="71" rx="3"/><rect x="482.2" y="237" width="6" height="63" rx="3"/><rect x="494.8" y="224" width="6" height="76" rx="3"/><rect x="507.4" y="208" width="6" height="92" rx="3"/></g>
+        <path class="track-edge" d="M19.0 211.0 C25.3 211.0 25.3 185.8 31.6 185.8 C37.9 185.8 37.9 194.2 44.2 194.2 C50.5 194.2 50.5 158.5 56.8 158.5 C63.1 158.5 63.1 127.0 69.4 127.0 C75.7 127.0 75.7 143.8 82.0 143.8 C88.3 143.8 88.3 173.2 94.6 173.2 C100.9 173.2 100.9 190.0 107.2 190.0 C113.5 190.0 113.5 164.8 119.8 164.8 C126.1 164.8 126.1 116.5 132.4 116.5 C138.7 116.5 138.7 89.2 145.0 89.2 C151.3 89.2 151.3 106.0 157.6 106.0 C163.9 106.0 163.9 139.6 170.2 139.6 C176.5 139.6 176.5 169.0 182.8 169.0 C189.1 169.0 189.1 181.6 195.4 181.6 C201.7 181.6 201.7 152.2 208.0 152.2 C214.3 152.2 214.3 122.8 220.6 122.8 C226.9 122.8 226.9 135.4 233.2 135.4 C239.5 135.4 239.5 169.0 245.8 169.0 C252.1 169.0 252.1 198.4 258.4 198.4 C264.7 198.4 264.7 211.0 271.0 211.0 C277.3 211.0 277.3 185.8 283.6 185.8 C289.9 185.8 289.9 148.0 296.2 148.0 C302.5 148.0 302.5 101.8 308.8 101.8 C315.1 101.8 315.1 74.5 321.4 74.5 C327.7 74.5 327.7 93.4 334.0 93.4 C340.3 93.4 340.3 127.0 346.6 127.0 C352.9 127.0 352.9 156.4 359.2 156.4 C365.5 156.4 365.5 177.4 371.8 177.4 C378.1 177.4 378.1 190.0 384.4 190.0 C390.7 190.0 390.7 173.2 397.0 173.2 C403.3 173.2 403.3 143.8 409.6 143.8 C415.9 143.8 415.9 118.6 422.2 118.6 C428.5 118.6 428.5 131.2 434.8 131.2 C441.1 131.2 441.1 160.6 447.4 160.6 C453.7 160.6 453.7 185.8 460.0 185.8 C466.3 185.8 466.3 202.6 472.6 202.6 C478.9 202.6 478.9 211.0 485.2 211.0 C491.5 211.0 491.5 198.4 497.8 198.4 C504.1 198.4 504.1 181.6 510.4 181.6" fill="none" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="track-bed" d="M19.0 211.0 C25.3 211.0 25.3 185.8 31.6 185.8 C37.9 185.8 37.9 194.2 44.2 194.2 C50.5 194.2 50.5 158.5 56.8 158.5 C63.1 158.5 63.1 127.0 69.4 127.0 C75.7 127.0 75.7 143.8 82.0 143.8 C88.3 143.8 88.3 173.2 94.6 173.2 C100.9 173.2 100.9 190.0 107.2 190.0 C113.5 190.0 113.5 164.8 119.8 164.8 C126.1 164.8 126.1 116.5 132.4 116.5 C138.7 116.5 138.7 89.2 145.0 89.2 C151.3 89.2 151.3 106.0 157.6 106.0 C163.9 106.0 163.9 139.6 170.2 139.6 C176.5 139.6 176.5 169.0 182.8 169.0 C189.1 169.0 189.1 181.6 195.4 181.6 C201.7 181.6 201.7 152.2 208.0 152.2 C214.3 152.2 214.3 122.8 220.6 122.8 C226.9 122.8 226.9 135.4 233.2 135.4 C239.5 135.4 239.5 169.0 245.8 169.0 C252.1 169.0 252.1 198.4 258.4 198.4 C264.7 198.4 264.7 211.0 271.0 211.0 C277.3 211.0 277.3 185.8 283.6 185.8 C289.9 185.8 289.9 148.0 296.2 148.0 C302.5 148.0 302.5 101.8 308.8 101.8 C315.1 101.8 315.1 74.5 321.4 74.5 C327.7 74.5 327.7 93.4 334.0 93.4 C340.3 93.4 340.3 127.0 346.6 127.0 C352.9 127.0 352.9 156.4 359.2 156.4 C365.5 156.4 365.5 177.4 371.8 177.4 C378.1 177.4 378.1 190.0 384.4 190.0 C390.7 190.0 390.7 173.2 397.0 173.2 C403.3 173.2 403.3 143.8 409.6 143.8 C415.9 143.8 415.9 118.6 422.2 118.6 C428.5 118.6 428.5 131.2 434.8 131.2 C441.1 131.2 441.1 160.6 447.4 160.6 C453.7 160.6 453.7 185.8 460.0 185.8 C466.3 185.8 466.3 202.6 472.6 202.6 C478.9 202.6 478.9 211.0 485.2 211.0 C491.5 211.0 491.5 198.4 497.8 198.4 C504.1 198.4 504.1 181.6 510.4 181.6" fill="none" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="track-line" d="M19.0 211.0 C25.3 211.0 25.3 185.8 31.6 185.8 C37.9 185.8 37.9 194.2 44.2 194.2 C50.5 194.2 50.5 158.5 56.8 158.5 C63.1 158.5 63.1 127.0 69.4 127.0 C75.7 127.0 75.7 143.8 82.0 143.8 C88.3 143.8 88.3 173.2 94.6 173.2 C100.9 173.2 100.9 190.0 107.2 190.0 C113.5 190.0 113.5 164.8 119.8 164.8 C126.1 164.8 126.1 116.5 132.4 116.5 C138.7 116.5 138.7 89.2 145.0 89.2 C151.3 89.2 151.3 106.0 157.6 106.0 C163.9 106.0 163.9 139.6 170.2 139.6 C176.5 139.6 176.5 169.0 182.8 169.0 C189.1 169.0 189.1 181.6 195.4 181.6 C201.7 181.6 201.7 152.2 208.0 152.2 C214.3 152.2 214.3 122.8 220.6 122.8 C226.9 122.8 226.9 135.4 233.2 135.4 C239.5 135.4 239.5 169.0 245.8 169.0 C252.1 169.0 252.1 198.4 258.4 198.4 C264.7 198.4 264.7 211.0 271.0 211.0 C277.3 211.0 277.3 185.8 283.6 185.8 C289.9 185.8 289.9 148.0 296.2 148.0 C302.5 148.0 302.5 101.8 308.8 101.8 C315.1 101.8 315.1 74.5 321.4 74.5 C327.7 74.5 327.7 93.4 334.0 93.4 C340.3 93.4 340.3 127.0 346.6 127.0 C352.9 127.0 352.9 156.4 359.2 156.4 C365.5 156.4 365.5 177.4 371.8 177.4 C378.1 177.4 378.1 190.0 384.4 190.0 C390.7 190.0 390.7 173.2 397.0 173.2 C403.3 173.2 403.3 143.8 409.6 143.8 C415.9 143.8 415.9 118.6 422.2 118.6 C428.5 118.6 428.5 131.2 434.8 131.2 C441.1 131.2 441.1 160.6 447.4 160.6 C453.7 160.6 453.7 185.8 460.0 185.8 C466.3 185.8 466.3 202.6 472.6 202.6 C478.9 202.6 478.9 211.0 485.2 211.0 C491.5 211.0 491.5 198.4 497.8 198.4 C504.1 198.4 504.1 181.6 510.4 181.6" fill="none" stroke-width="1.5" stroke-dasharray="6 8" stroke-linecap="round"/>
+        <circle class="car" cx="321.4" cy="74.5" r="7"/>
+        <circle class="car-halo" cx="321.4" cy="74.5" r="13" fill="none" stroke-opacity="0.45" stroke-width="2"/>
+      </svg>
+    </div>
   </section>
 
-  <section>
-    <h2 data-i18n="problemTitle"></h2>
-    <p data-i18n="problemText1"></p>
-    <p data-i18n="problemText2"></p>
+  <section class="columns">
+    <div>
+      <h2 class="section-title" data-i18n="about.title">Riff Racer</h2>
+      <p class="prose" data-i18n="about.text">Riff Racer is a racing game released on PC in 2015. The game analyses a song from the player’s library and generates a track that follows its rhythm: curves, jumps and speed match the music.</p>
+    </div>
+    <div>
+      <h2 class="section-title" data-i18n="why.title">Why this project</h2>
+      <p class="prose" data-i18n="why.p1">The official servers have been shut down. Without a server, the game refuses to convert new songs into tracks, which makes it nearly unplayable.</p>
+      <p class="prose" data-i18n="why.p2">Riff Racer Reborn provides a replacement server that anyone can host, and tools to connect the game to it.</p>
+    </div>
   </section>
 
-  <section>
-    <h2 data-i18n="howTitle"></h2>
+  <section class="section" aria-labelledby="how-title">
+    <h2 class="section-title" id="how-title" data-i18n="how.title">How it works</h2>
     <ol class="flow">
-      <li data-i18n-html="how1"></li>
-      <li data-i18n-html="how2"></li>
-      <li data-i18n-html="how3"></li>
+      <li class="flow__step card">
+        <div class="flow__head"><span class="num" aria-hidden="true">1</span><span data-i18n="how.s1.title">Game</span></div>
+        <p class="flow__text" data-i18n-html="how.s1.text">The game reads the address of its server from <code>ParseOctane.dll</code>.</p>
+      </li>
+      <li class="flow__arrow" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></li>
+      <li class="flow__step card">
+        <div class="flow__head"><span class="num" aria-hidden="true">2</span><span class="flow__head--mono">ParseOctane.dll</span></div>
+        <p class="flow__text" data-i18n="how.s2.text">The connection page patches this file in the browser so that it points to a Riff Racer Reborn server.</p>
+      </li>
+      <li class="flow__arrow" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></li>
+      <li class="flow__step card">
+        <div class="flow__head"><span class="num" aria-hidden="true">3</span><span data-i18n="how.s3.title">Server</span></div>
+        <p class="flow__text" data-i18n="how.s3.text">The server answers the game in place of the official servers. Song analysis and track generation still run inside the game: no audio file is sent to the server.</p>
+      </li>
     </ol>
   </section>
 
-  <section>
-    <h2 data-i18n="featuresTitle"></h2>
-    <ul class="features" id="features"></ul>
+  <section class="section" aria-labelledby="features-title">
+    <h2 class="section-title" id="features-title" data-i18n="features.title">Features</h2>
+    <!-- One <li> per feature. Status: feature--planned + badge--planned, badge--available or badge--progress. -->
+    <ul class="features">
+      <li class="feature">
+        <span class="badge badge--available" data-i18n="status.available">Available</span>
+        <h3 class="feature__title" data-i18n="f.server.title">Game server</h3>
+        <p class="feature__text" data-i18n="f.server.text">Answers the game in place of the official servers and enables track conversion.</p>
+      </li>
+      <li class="feature">
+        <span class="badge badge--available" data-i18n="status.available">Available</span>
+        <h3 class="feature__title" data-i18n="f.connect.title">Connection page</h3>
+        <p class="feature__text" data-i18n="f.connect.text">Patches ParseOctane.dll in the browser. The file is never uploaded.</p>
+      </li>
+      <li class="feature">
+        <span class="badge badge--available" data-i18n="status.available">Available</span>
+        <h3 class="feature__title" data-i18n="f.docker.title">Docker image</h3>
+        <p class="feature__text" data-i18n="f.docker.text">Public image for amd64 and arm64, published on GitHub Container Registry.</p>
+      </li>
+      <li class="feature feature--planned">
+        <span class="badge badge--planned" data-i18n="status.planned">Planned</span>
+        <h3 class="feature__title" data-i18n="f.jellyfin.title">Jellyfin library in game</h3>
+        <p class="feature__text" data-i18n="f.jellyfin.text">Browse and play songs from a Jellyfin server directly from the in-game file browser.</p>
+      </li>
+      <li class="feature feature--planned">
+        <span class="badge badge--planned" data-i18n="status.planned">Planned</span>
+        <h3 class="feature__title" data-i18n="f.youtube.title">YouTube in game</h3>
+        <p class="feature__text" data-i18n="f.youtube.text">Play songs from YouTube directly in the game.</p>
+      </li>
+      <li class="feature feature--planned">
+        <span class="badge badge--planned" data-i18n="status.planned">Planned</span>
+        <h3 class="feature__title" data-i18n="f.leaderboards.title">Leaderboards</h3>
+        <p class="feature__text" data-i18n="f.leaderboards.text">Best times per track, shared between the players of a server.</p>
+      </li>
+      <li class="feature feature--planned">
+        <span class="badge badge--planned" data-i18n="status.planned">Planned</span>
+        <h3 class="feature__title" data-i18n="f.tracks.title">Shared tracks</h3>
+        <p class="feature__text" data-i18n="f.tracks.text">Tracks created by players, searchable by song or artist.</p>
+      </li>
+      <li class="feature feature--planned">
+        <span class="badge badge--planned" data-i18n="status.planned">Planned</span>
+        <h3 class="feature__title" data-i18n="f.profiles.title">Player profiles</h3>
+        <p class="feature__text" data-i18n="f.profiles.text">Favourite car and genre, level, created tracks and best scores.</p>
+      </li>
+    </ul>
   </section>
 
-  <section>
-    <h2 data-i18n="hostTitle"></h2>
-    <p data-i18n="hostText"></p>
-    <pre><code>docker run -d --name riffracer-reborn --restart unless-stopped \
+  <section class="section" aria-labelledby="self-title">
+    <h2 class="section-title" id="self-title" data-i18n="self.title">Self-hosting</h2>
+    <p class="prose" data-i18n="self.text">The server is distributed as a Docker image and requires no database.</p>
+    <div class="code">
+      <div class="code__bar">
+        <span class="eyebrow" data-i18n="self.shell">Shell</span>
+        <button type="button" class="btn btn--outline btn--sm" id="copy-btn" aria-describedby="docker-cmd">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+          <span id="copy-label" data-i18n="copy">Copy</span>
+        </button>
+      </div>
+      <pre id="docker-cmd"><code>docker run -d --name riffracer-reborn --restart unless-stopped \
   -p 5144:5144 ghcr.io/destroycom/riffracer-reborn:latest</code></pre>
-    <p data-i18n-html="hostMore"></p>
+    </div>
+    <p class="small" data-i18n-html="self.readme">Configuration and reverse proxy setup are documented in the <a href="https://github.com/DestroyCom/riffracer-reborn#readme">README</a>.</p>
+    <p class="sr-only" role="status" id="copy-status"></p>
   </section>
-
-  <footer>
-    <span data-i18n="footerUnofficial"></span>
-    <span data-i18n-html="footerCredits"></span>
-  </footer>
 </main>
 
+<footer class="footer">
+  <div class="container footer__inner">
+    <p data-i18n="footer.disclaimer">Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.</p>
+    <p data-i18n-html="footer.based">Based on <a href="https://github.com/rebane2001/riffapi-local">riffapi-local</a> by rebane2001.</p>
+  </div>
+</footer>
+
 <script type="module">
-  import { initI18n } from "/i18n.js";
+import { setupI18n } from "/i18n.js";
 
-  const FEATURES = [
-    { status: "available", key: "server" },
-    { status: "available", key: "patcher" },
-    { status: "available", key: "docker" },
-    { status: "experimental", key: "jellyfin" },
-    { status: "planned", key: "youtube" },
-    { status: "planned", key: "leaderboards" },
-    { status: "planned", key: "tracks" },
-    { status: "planned", key: "profiles" },
-  ];
+const STRINGS = {
+  en: {
+    "page.title": "Riff Racer Reborn",
+    "skip": "Skip to content",
+    "nav.label": "Main",
+    "nav.connect": "Connect the game",
+    "nav.lang": "Language",
+    "hero.eyebrow": "Unofficial · open source",
+    "hero.tagline": "Community server and mods that bring Riff Racer back online.",
+    "hero.connect": "Connect the game",
+    "hero.source": "Source code",
+    "about.title": "Riff Racer",
+    "about.text": "Riff Racer is a racing game released on PC in 2015. The game analyses a song from the player’s library and generates a track that follows its rhythm: curves, jumps and speed match the music.",
+    "why.title": "Why this project",
+    "why.p1": "The official servers have been shut down. Without a server, the game refuses to convert new songs into tracks, which makes it nearly unplayable.",
+    "why.p2": "Riff Racer Reborn provides a replacement server that anyone can host, and tools to connect the game to it.",
+    "how.title": "How it works",
+    "how.s1.title": "Game",
+    "how.s1.text": "The game reads the address of its server from <code>ParseOctane.dll</code>.",
+    "how.s2.text": "The connection page patches this file in the browser so that it points to a Riff Racer Reborn server.",
+    "how.s3.title": "Server",
+    "how.s3.text": "The server answers the game in place of the official servers. Song analysis and track generation still run inside the game: no audio file is sent to the server.",
+    "features.title": "Features",
+    "status.available": "Available",
+    "status.progress": "In progress",
+    "status.planned": "Planned",
+    "f.server.title": "Game server",
+    "f.server.text": "Answers the game in place of the official servers and enables track conversion.",
+    "f.connect.title": "Connection page",
+    "f.connect.text": "Patches ParseOctane.dll in the browser. The file is never uploaded.",
+    "f.docker.title": "Docker image",
+    "f.docker.text": "Public image for amd64 and arm64, published on GitHub Container Registry.",
+    "f.jellyfin.title": "Jellyfin library in game",
+    "f.jellyfin.text": "Browse and play songs from a Jellyfin server directly from the in-game file browser.",
+    "f.youtube.title": "YouTube in game",
+    "f.youtube.text": "Play songs from YouTube directly in the game.",
+    "f.leaderboards.title": "Leaderboards",
+    "f.leaderboards.text": "Best times per track, shared between the players of a server.",
+    "f.tracks.title": "Shared tracks",
+    "f.tracks.text": "Tracks created by players, searchable by song or artist.",
+    "f.profiles.title": "Player profiles",
+    "f.profiles.text": "Favourite car and genre, level, created tracks and best scores.",
+    "self.title": "Self-hosting",
+    "self.text": "The server is distributed as a Docker image and requires no database.",
+    "self.shell": "Shell",
+    "self.readme": "Configuration and reverse proxy setup are documented in the <a href=\"https://github.com/DestroyCom/riffracer-reborn#readme\">README</a>.",
+    "copy": "Copy",
+    "copy.done": "Copied",
+    "copy.announce": "Command copied to the clipboard.",
+    "copy.failed": "Copy unavailable: select the command manually.",
+    "footer.disclaimer": "Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.",
+    "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001."
+  },
+  fr: {
+    "page.title": "Riff Racer Reborn",
+    "skip": "Aller au contenu",
+    "nav.label": "Navigation principale",
+    "nav.connect": "Connecter le jeu",
+    "nav.lang": "Langue",
+    "hero.eyebrow": "Non officiel · open source",
+    "hero.tagline": "Serveur communautaire et mods qui remettent Riff Racer en ligne.",
+    "hero.connect": "Connecter le jeu",
+    "hero.source": "Code source",
+    "about.title": "Riff Racer",
+    "about.text": "Riff Racer est un jeu de course sorti sur PC en 2015. Le jeu analyse un morceau de la bibliothèque du joueur et génère une piste qui suit son rythme : virages, sauts et vitesse suivent la musique.",
+    "why.title": "Pourquoi ce projet",
+    "why.p1": "Les serveurs officiels ont été fermés. Sans serveur, le jeu refuse de convertir de nouveaux morceaux en pistes, ce qui le rend presque injouable.",
+    "why.p2": "Riff Racer Reborn fournit un serveur de remplacement que chacun peut héberger, ainsi que des outils pour y connecter le jeu.",
+    "how.title": "Fonctionnement",
+    "how.s1.title": "Jeu",
+    "how.s1.text": "Le jeu lit l’adresse de son serveur dans <code>ParseOctane.dll</code>.",
+    "how.s2.text": "La page de connexion modifie ce fichier dans le navigateur pour qu’il pointe vers un serveur Riff Racer Reborn.",
+    "how.s3.title": "Serveur",
+    "how.s3.text": "Le serveur répond au jeu à la place des serveurs officiels. L’analyse des morceaux et la génération des pistes restent dans le jeu : aucun fichier audio n’est envoyé au serveur.",
+    "features.title": "Fonctionnalités",
+    "status.available": "Disponible",
+    "status.progress": "En cours",
+    "status.planned": "Prévu",
+    "f.server.title": "Serveur de jeu",
+    "f.server.text": "Répond au jeu à la place des serveurs officiels et rétablit la conversion des pistes.",
+    "f.connect.title": "Page de connexion",
+    "f.connect.text": "Modifie ParseOctane.dll dans le navigateur. Le fichier n’est jamais envoyé.",
+    "f.docker.title": "Image Docker",
+    "f.docker.text": "Image publique pour amd64 et arm64, publiée sur GitHub Container Registry.",
+    "f.jellyfin.title": "Bibliothèque Jellyfin dans le jeu",
+    "f.jellyfin.text": "Parcourir et lire les morceaux d’un serveur Jellyfin depuis le navigateur de fichiers du jeu.",
+    "f.youtube.title": "YouTube dans le jeu",
+    "f.youtube.text": "Lire des morceaux YouTube directement dans le jeu.",
+    "f.leaderboards.title": "Classements",
+    "f.leaderboards.text": "Meilleurs temps par piste, partagés entre les joueurs d’un serveur.",
+    "f.tracks.title": "Pistes partagées",
+    "f.tracks.text": "Pistes créées par les joueurs, recherche par morceau ou artiste.",
+    "f.profiles.title": "Profils de joueur",
+    "f.profiles.text": "Voiture et genre préférés, niveau, pistes créées et meilleurs scores.",
+    "self.title": "Auto-hébergement",
+    "self.text": "Le serveur est distribué sous forme d’image Docker et ne nécessite aucune base de données.",
+    "self.shell": "Terminal",
+    "self.readme": "La configuration et la mise en place d’un reverse proxy sont documentées dans le <a href=\"https://github.com/DestroyCom/riffracer-reborn#readme\">README</a>.",
+    "copy": "Copier",
+    "copy.done": "Copié",
+    "copy.announce": "Commande copiée dans le presse-papiers.",
+    "copy.failed": "Copie indisponible : sélectionner la commande manuellement.",
+    "footer.disclaimer": "Projet communautaire non officiel, sans lien avec l’éditeur de Riff Racer. Aucun fichier du jeu n’est distribué par ce site.",
+    "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001."
+  }
+};
 
-  const STRINGS = {
-    en: {
-      pageTitle: "Riff Racer Reborn",
-      navConnect: "Connect the game",
-      eyebrow: "Community project",
-      tagline: "Community server and mods that bring Riff Racer back online.",
-      ctaConnect: "Connect the game",
-      ctaSource: "Source code",
-      aboutTitle: "Riff Racer",
-      aboutText: "Riff Racer is a racing game released on PC in 2015. The game analyses a song from the player's library and generates a track that follows its rhythm: curves, jumps and speed match the music.",
-      problemTitle: "Why this project",
-      problemText1: "The official servers have been shut down. Without a server, the game refuses to convert new songs into tracks, which makes it nearly unplayable.",
-      problemText2: "Riff Racer Reborn provides a replacement server that anyone can host, and tools to connect the game to it.",
-      howTitle: "How it works",
-      how1: "<strong>The game</strong> reads the address of its server from <code>ParseOctane.dll</code>.",
-      how2: "<strong>The connection page</strong> patches this file in the browser so that it points to a Riff Racer Reborn server.",
-      how3: "<strong>The server</strong> answers the game in place of the official servers. Song analysis and track generation still run inside the game: no audio file is sent to the server.",
-      featuresTitle: "Features",
-      status: { available: "Available", experimental: "Experimental", planned: "Planned" },
-      features: {
-        server: ["Game server", "Answers the game in place of the official servers and enables track conversion."],
-        patcher: ["Connection page", "Patches ParseOctane.dll in the browser. The file is never uploaded."],
-        docker: ["Docker image", "Public image for amd64 and arm64, published on GitHub Container Registry."],
-        jellyfin: ["Jellyfin library in game", "Browse and play songs from a Jellyfin server directly from the in-game file browser."],
-        youtube: ["YouTube in game", "Play songs from YouTube directly in the game."],
-        leaderboards: ["Leaderboards", "Best times per track, shared between the players of a server."],
-        tracks: ["Shared tracks", "Tracks created by players, searchable by song or artist."],
-        profiles: ["Player profiles", "Favourite car and genre, level, created tracks and best scores."],
-      },
-      hostTitle: "Self-hosting",
-      hostText: "The server is distributed as a Docker image and requires no database.",
-      hostMore: "Configuration and reverse proxy setup are documented in the <a href=\"https://github.com/DestroyCom/riffracer-reborn#readme\">README</a>.",
-      footerUnofficial: "Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.",
-      footerCredits: "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001.",
-    },
-    fr: {
-      pageTitle: "Riff Racer Reborn",
-      navConnect: "Connecter le jeu",
-      eyebrow: "Projet communautaire",
-      tagline: "Serveur communautaire et mods pour remettre Riff Racer en ligne.",
-      ctaConnect: "Connecter le jeu",
-      ctaSource: "Code source",
-      aboutTitle: "Riff Racer",
-      aboutText: "Riff Racer est un jeu de course sorti sur PC en 2015. Le jeu analyse une musique de la bibliothèque du joueur et génère un circuit qui suit son rythme : virages, sauts et vitesse suivent la musique.",
-      problemTitle: "Raison d'être du projet",
-      problemText1: "Les serveurs officiels ont été fermés. Sans serveur, le jeu refuse de convertir de nouvelles musiques en circuits, ce qui le rend presque injouable.",
-      problemText2: "Riff Racer Reborn fournit un serveur de remplacement que chacun peut héberger, ainsi que les outils pour y connecter le jeu.",
-      howTitle: "Fonctionnement",
-      how1: "<strong>Le jeu</strong> lit l'adresse de son serveur dans <code>ParseOctane.dll</code>.",
-      how2: "<strong>La page de connexion</strong> modifie ce fichier dans le navigateur pour qu'il pointe vers un serveur Riff Racer Reborn.",
-      how3: "<strong>Le serveur</strong> répond au jeu à la place des serveurs officiels. L'analyse des musiques et la génération des circuits restent dans le jeu : aucun fichier audio n'est envoyé au serveur.",
-      featuresTitle: "Fonctionnalités",
-      status: { available: "Disponible", experimental: "Expérimental", planned: "Prévu" },
-      features: {
-        server: ["Serveur de jeu", "Répond au jeu à la place des serveurs officiels et active la conversion des circuits."],
-        patcher: ["Page de connexion", "Modifie ParseOctane.dll dans le navigateur. Le fichier n'est jamais envoyé."],
-        docker: ["Image Docker", "Image publique pour amd64 et arm64, publiée sur GitHub Container Registry."],
-        jellyfin: ["Bibliothèque Jellyfin dans le jeu", "Parcourir et jouer les musiques d'un serveur Jellyfin directement depuis l'explorateur du jeu."],
-        youtube: ["YouTube dans le jeu", "Jouer des musiques YouTube directement dans le jeu."],
-        leaderboards: ["Classements", "Meilleurs temps par circuit, partagés entre les joueurs d'un serveur."],
-        tracks: ["Circuits partagés", "Circuits créés par les joueurs, recherchables par musique ou artiste."],
-        profiles: ["Profils joueurs", "Voiture et genre favoris, niveau, circuits créés et meilleurs scores."],
-      },
-      hostTitle: "Hébergement",
-      hostText: "Le serveur est distribué sous forme d'image Docker et ne nécessite aucune base de données.",
-      hostMore: "La configuration et la mise en place d'un reverse proxy sont documentées dans le <a href=\"https://github.com/DestroyCom/riffracer-reborn#readme\">README</a> (en anglais).",
-      footerUnofficial: "Projet communautaire non officiel, sans lien avec l'éditeur de Riff Racer. Aucun fichier du jeu n'est distribué par ce site.",
-      footerCredits: "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> de rebane2001.",
-    },
-  };
+const copyBtn = document.getElementById("copy-btn");
+const copyLabel = document.getElementById("copy-label");
+const copyStatus = document.getElementById("copy-status");
+let copyTimer = 0;
 
-  const list = document.getElementById("features");
-  initI18n(STRINGS, (s) => {
-    list.replaceChildren(
-      ...FEATURES.map(({ status, key }) => {
-        const [title, text] = s.features[key];
-        const li = document.createElement("li");
-        li.className = "feature";
-        const badge = Object.assign(document.createElement("span"), {
-          className: `badge ${status}`,
-          textContent: s.status[status],
-        });
-        const h3 = Object.assign(document.createElement("h3"), { textContent: title });
-        const p = Object.assign(document.createElement("p"), { textContent: text });
-        li.append(badge, h3, p);
-        return li;
-      }),
-    );
-  });
+// Re-applying the strings resets the button label; drop any pending reset.
+const i18n = setupI18n(STRINGS, { onChange: () => clearTimeout(copyTimer) });
+
+// navigator.clipboard only exists in secure contexts; a self-hosted instance is
+// often served over plain http, so fall back to execCommand.
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // fall through
+    }
+  }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.append(area);
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  return ok;
+}
+
+copyBtn.addEventListener("click", async () => {
+  const text = document.getElementById("docker-cmd").textContent;
+  const ok = await copyText(text);
+  clearTimeout(copyTimer);
+  copyStatus.textContent = i18n.t(ok ? "copy.announce" : "copy.failed");
+  if (ok) {
+    copyLabel.textContent = i18n.t("copy.done");
+    copyTimer = setTimeout(() => {
+      copyLabel.textContent = i18n.t("copy");
+    }, 2000);
+  }
+});
 </script>
 </body>
 </html>
