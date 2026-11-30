@@ -1,7 +1,0 @@
-{
-  "name": "riffracer-http",
-  "private": true,
-  "description": "Cloudflare Worker: HTTP to HTTPS bridge for the game",
-  "type": "module",
-  "license": "GPL-3.0-only"
-}

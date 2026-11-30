@@ -1,6 +1,6 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import worker from "../../deploy/cloudflare-worker/src/index.js";
+import worker from "../../deploy/cloudflare-worker/src/index.mjs";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {

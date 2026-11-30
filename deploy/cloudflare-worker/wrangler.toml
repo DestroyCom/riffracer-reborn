@@ -2,7 +2,7 @@
 # Routes are set in the Cloudflare dashboard (Settings > Domains & Routes), not here,
 # so that this file contains no domain.
 name = "riffracer-http"
-main = "src/index.js"
+main = "src/index.mjs"
 compatibility_date = "2025-01-01"
 workers_dev = false
 preview_urls = false

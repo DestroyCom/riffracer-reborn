@@ -31,7 +31,7 @@ Every push to the production branch redeploys the Worker. Routes set in the dash
 
 ## Manual deployment
 
-Copy `src/index.js` into a Worker created in the dashboard, then add the route as above.
+Copy `src/index.mjs` into a Worker created in the dashboard, then add the route as above.
 
 ## Limits
 
