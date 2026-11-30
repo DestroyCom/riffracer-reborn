@@ -16,7 +16,7 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 |---|---|
 | [`server/`](server) | Server (TypeScript): game API and website, split into modules |
 | [`mods/`](mods) | Mods running inside the game: [music mod](mods/music) (Jellyfin; YouTube planned) |
-| [`docs/`](docs) | [Architecture](docs/architecture.md), extension guide, design brief |
+| [`docs/`](docs) | [Architecture](docs/architecture.md), [design system](docs/DESIGN.md), [in-game texts and mod naming](docs/IN-GAME.md), design brief |
 
 ## Features
 
