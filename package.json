@@ -1,0 +1,19 @@
+{
+  "name": "riffracer-reborn",
+  "private": true,
+  "description": "Projet communautaire pour faire revivre Riff Racer",
+  "license": "GPL-3.0-only",
+  "workspaces": [
+    "server"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w server",
+    "build": "npm run build -w server",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "patch-dll": "npm run patch-dll -w server --"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riff Racer Reborn</title>
+<meta name="description" content="Connecte Riff Racer au serveur communautaire Riff Racer Reborn.">
+<style>
+  :root {
+    --bg: #0d0b14;
+    --panel: #17131f;
+    --line: #2c2538;
+    --text: #ece8f4;
+    --muted: #9a92ab;
+    --accent: #ff3d7f;
+    --accent-2: #ffb02e;
+    --ok: #3ddc97;
+    --err: #ff6b6b;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(900px 400px at 85% -10%, rgba(255, 61, 127, .18), transparent 60%),
+      radial-gradient(700px 360px at -10% 10%, rgba(255, 176, 46, .10), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 16px 64px; }
+  header { margin-bottom: 32px; }
+  .eyebrow {
+    display: inline-block; font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--accent-2); margin-bottom: 8px;
+  }
+  h1 { margin: 0 0 12px; font-size: clamp(32px, 7vw, 48px); line-height: 1.05; letter-spacing: -.02em; }
+  h1 span {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  header p { margin: 0; color: var(--muted); max-width: 560px; }
+
+  .status {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 16px;
+    font-size: 14px; color: var(--muted);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+
+  ol.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; counter-reset: step; }
+  .step {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 20px; counter-increment: step;
+  }
+  .step h2 { margin: 0 0 6px; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+  .step h2::before {
+    content: counter(step); flex: none; display: grid; place-items: center;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #160a10;
+    font-size: 14px; font-weight: 700;
+  }
+  .step p { margin: 0 0 12px; color: var(--muted); }
+  .step p:last-child { margin-bottom: 0; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; color: var(--text);
+         background: #221c2d; padding: 1px 6px; border-radius: 6px; }
+
+  .drop {
+    display: block; border: 2px dashed var(--line); border-radius: var(--radius);
+    padding: 28px 16px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: rgba(255, 61, 127, .06); }
+  .drop strong { display: block; margin-bottom: 4px; }
+  .drop small { color: var(--muted); }
+  .drop input { display: none; }
+
+  .field { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+  .field input {
+    flex: 1 1 240px; min-width: 0; padding: 12px 14px; border-radius: 10px;
+    border: 1px solid var(--line); background: #0f0c16; color: var(--text);
+    font: 15px ui-monospace, Consolas, monospace;
+  }
+  .field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .counter { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .counter.bad { color: var(--err); }
+
+  button {
+    width: 100%; padding: 14px 18px; border: 0; border-radius: 10px; cursor: pointer;
+    font: 600 16px system-ui, sans-serif; color: #160a10;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+
+  .msg { margin-top: 12px; font-size: 14px; }
+  .msg.ok { color: var(--ok); }
+  .msg.err { color: var(--err); }
+  .msg:empty { display: none; }
+
+  details { margin-top: 24px; color: var(--muted); font-size: 14px; }
+  summary { cursor: pointer; color: var(--text); }
+  footer { margin-top: 40px; font-size: 13px; color: var(--muted); }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="eyebrow">Serveur communautaire</span>
+    <h1>Riff Racer <span>Reborn</span></h1>
+    <p>Les serveurs officiels de Riff Racer sont fermés : sans eux, le jeu ne peut plus transformer tes musiques en circuits. Cette page modifie ton fichier <code>ParseOctane.dll</code> pour que le jeu se connecte à ce serveur à la place.</p>
+    <div class="status"><span class="dot"></span>Serveur en ligne</div>
+  </header>
+
+  <ol class="steps">
+    <li class="step">
+      <h2>Trouve le fichier dans le dossier du jeu</h2>
+      <p>Dans Steam : clic droit sur Riff Racer → <em>Gérer</em> → <em>Parcourir les fichiers locaux</em>. Le fichier s'appelle <code>ParseOctane.dll</code>. Garde une copie de côté avant de le remplacer.</p>
+    </li>
+
+    <li class="step">
+      <h2>Dépose-le ici</h2>
+      <p>Le fichier est modifié dans ton navigateur : il n'est jamais envoyé sur Internet.</p>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept=".dll">
+        <strong id="drop-title">Clique ou glisse ParseOctane.dll ici</strong>
+        <small id="drop-info">Fichier d'origine, ou déjà modifié pour un autre serveur</small>
+      </label>
+    </li>
+
+    <li class="step">
+      <h2>Vérifie l'adresse du serveur</h2>
+      <p>Normalement, celle proposée est la bonne. 31 caractères maximum, en <code>http://</code> : le jeu ne gère pas le HTTPS moderne.</p>
+      <div class="field">
+        <input id="url" spellcheck="false" autocomplete="off" aria-label="Adresse du serveur">
+      </div>
+      <div class="counter" id="counter"></div>
+    </li>
+
+    <li class="step">
+      <h2>Télécharge et remplace</h2>
+      <p>Mets le fichier téléchargé à la place de l'ancien <code>ParseOctane.dll</code>, puis lance le jeu.</p>
+      <button id="download" disabled>Télécharger ParseOctane.dll</button>
+      <div class="msg" id="msg" role="status"></div>
+    </li>
+  </ol>
+
+  <details>
+    <summary>Le jeu est revenu à l'ancien serveur ?</summary>
+    <p>Une vérification des fichiers par Steam (ou une mise à jour) remet le <code>ParseOctane.dll</code> d'origine. Il suffit de refaire ces étapes.</p>
+  </details>
+  <details>
+    <summary>Comment revenir en arrière ?</summary>
+    <p>Remets ta copie de l'ancien fichier, ou dépose le fichier modifié ici avec une autre adresse.</p>
+  </details>
+
+  <footer>
+    Basé sur <a href="https://github.com/rebane2001/riffapi-local">riffapi-local</a> de rebane2001.
+    Aucun fichier du jeu n'est distribué par ce site.
+  </footer>
+</main>
+
+<script type="module">
+  import { patchDll, readDllUrl, validateUrl, MAX_URL_LENGTH } from "./patch-dll.js";
+
+  const configuredUrl = /*PUBLIC_URL*/"";
+  const $ = (id) => document.getElementById(id);
+  const urlInput = $("url"), fileInput = $("file"), drop = $("drop");
+  const button = $("download"), msg = $("msg"), counter = $("counter");
+
+  urlInput.value = configuredUrl || `http://${location.host}`;
+  let dll = null;
+
+  function setMsg(text, kind = "") {
+    msg.textContent = text;
+    msg.className = `msg ${kind}`;
+  }
+
+  function refresh() {
+    const url = urlInput.value.trim();
+    const error = validateUrl(url);
+    counter.textContent = error ?? `${url.length} / ${MAX_URL_LENGTH} caractères`;
+    counter.classList.toggle("bad", Boolean(error));
+    button.disabled = !dll || Boolean(error);
+  }
+
+  async function loadFile(file) {
+    if (!file) return;
+    setMsg("");
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const current = readDllUrl(bytes);
+      dll = bytes;
+      $("drop-title").textContent = file.name;
+      $("drop-info").textContent = `Pointe actuellement vers ${current}`;
+    } catch (err) {
+      dll = null;
+      $("drop-title").textContent = "Clique ou glisse ParseOctane.dll ici";
+      $("drop-info").textContent = "Fichier d'origine, ou déjà modifié pour un autre serveur";
+      setMsg(err.message, "err");
+    }
+    refresh();
+  }
+
+  fileInput.addEventListener("change", () => loadFile(fileInput.files[0]));
+  urlInput.addEventListener("input", refresh);
+  for (const type of ["dragenter", "dragover"]) {
+    drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add("over"); });
+  }
+  for (const type of ["dragleave", "drop"]) {
+    drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.remove("over"); });
+  }
+  drop.addEventListener("drop", (e) => loadFile(e.dataTransfer.files[0]));
+
+  button.addEventListener("click", () => {
+    const url = urlInput.value.trim();
+    try {
+      const out = patchDll(dll, url);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([out], { type: "application/octet-stream" }));
+      link.download = "ParseOctane.dll";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      setMsg(`C'est prêt : le jeu se connectera à ${url}.`, "ok");
+    } catch (err) {
+      setMsg(err.message, "err");
+    }
+  });
+
+  refresh();
+</script>
+</body>
+</html>

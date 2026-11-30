@@ -1,0 +1,28 @@
+{
+  "name": "@riffracer-reborn/server",
+  "version": "0.1.0",
+  "description": "Serveur communautaire Riff Racer : API du jeu + site web",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc && cp src/web/public/index.html dist/web/public/",
+    "start": "node dist/server.js",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "patch-dll": "tsx scripts/patch-dll.ts"
+  },
+  "license": "GPL-3.0-only",
+  "dependencies": {
+    "fastify": "^5.12.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  }
+}

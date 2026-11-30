@@ -1,0 +1,20 @@
+services:
+  riffracer:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    image: riffracer-reborn
+    container_name: riffracer-reborn
+    restart: unless-stopped
+    ports:
+      - "5144:5144"
+    environment:
+      NEWS_TITLE: "Riff Racer Reborn"
+      NEWS_MESSAGE: "Connecte au serveur Riff Racer Reborn."
+      PLAYER_NAME: "RiffRacerReborn"
+      # Adresse proposée sur la page web pour générer le DLL (31 caractères max, en http://).
+      # Vide : déduite de l'adresse utilisée pour ouvrir la page.
+      PUBLIC_URL: ""
+      TRACK_CONVERSION_COST: "300"
+      LOG_LEVEL: "info"
+      LOG_BODIES: "false"
