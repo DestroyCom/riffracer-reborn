@@ -7,13 +7,15 @@ services:
     restart: unless-stopped
     ports:
       - "5144:5144"
+    volumes:
+      # Scores, profiles and ghosts (SQLite database and uploaded files).
+      - riffracer-data:/app/server/data
     environment:
       # In-game news panel: built-in English and French texts (docs/IN-GAME.md).
       # Custom text: plain ASCII, "\n" between lines (3 lines of 40 characters at most).
       # NEWS_TITLE / NEWS_MESSAGE apply to every language; NEWS_TITLE_FR, NEWS_MESSAGE_DE... to one.
       # NEWS_TITLE: "Community server"
       # NEWS_MESSAGE: "Connected to a Riff Racer Reborn server."
-      PLAYER_NAME: "RiffRacerReborn"
       # Address suggested by the /connect page (31 characters max, http:// only).
       # Empty: derived from the address used to open the page.
       PUBLIC_URL: ""
@@ -25,3 +27,6 @@ services:
       # JELLYFIN_URL: "http://jellyfin:8096"
       # JELLYFIN_API_KEY: ""
       # JELLYFIN_USER: ""
+
+volumes:
+  riffracer-data:

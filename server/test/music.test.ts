@@ -2,7 +2,7 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import Fastify from "fastify";
 import { buildApp } from "../src/app.js";
-import { loadConfig } from "../src/config.js";
+import { testConfig } from "./helpers.js";
 import { sanitizeName, uniqueNames } from "../src/music/tree.js";
 
 // --- Fake Jellyfin server -------------------------------------------------
@@ -72,7 +72,7 @@ after(() => jellyfin.close());
 
 const TOKEN = "secret-token";
 const app = await buildApp(
-  loadConfig({ MUSIC_TOKEN: TOKEN, JELLYFIN_URL: jellyfinUrl, JELLYFIN_API_KEY: API_KEY, JELLYFIN_USER: "player" }),
+  testConfig({ MUSIC_TOKEN: TOKEN, JELLYFIN_URL: jellyfinUrl, JELLYFIN_API_KEY: API_KEY, JELLYFIN_USER: "player" }),
 );
 const auth = { authorization: `Bearer ${TOKEN}` };
 const list = async (path: string) => {
@@ -151,13 +151,13 @@ test("listings are cached", async () => {
 
 test("music sources without MUSIC_TOKEN are refused at startup", async () => {
   await assert.rejects(
-    buildApp(loadConfig({ JELLYFIN_URL: jellyfinUrl, JELLYFIN_API_KEY: API_KEY, JELLYFIN_USER: "player" })),
+    buildApp(testConfig({ JELLYFIN_URL: jellyfinUrl, JELLYFIN_API_KEY: API_KEY, JELLYFIN_USER: "player" })),
     /MUSIC_TOKEN/,
   );
-  assert.throws(() => loadConfig({ JELLYFIN_URL: jellyfinUrl }), /must be set together/);
+  assert.throws(() => testConfig({ JELLYFIN_URL: jellyfinUrl }), /must be set together/);
 });
 
 test("the music module is disabled without a source", async () => {
-  const plain = await buildApp(loadConfig({}));
+  const plain = await buildApp(testConfig({}));
   assert.equal((await plain.inject({ url: "/music/list?path=" })).statusCode, 404);
 });

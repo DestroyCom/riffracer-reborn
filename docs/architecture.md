@@ -28,7 +28,7 @@ The server is split into **modules** (`server/src/<module>/index.ts`). Each modu
 
 | Module | Role |
 |---|---|
-| `parse` | Answers the game in place of the official servers (Parse API) |
+| `parse` | Parse-compatible API used by the game: objects stored in SQLite (`DATA_DIR/parse.sqlite`), files (ghosts) in `DATA_DIR/files`; Configuration, Version and News answered by the server |
 | `web` | Website: project page (`/`) and `ParseOctane.dll` patcher (`/connect`) |
 | `music` | Music sources for the music mod (`/music/list`, `/music/file`) |
 

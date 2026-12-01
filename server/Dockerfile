@@ -37,7 +37,10 @@ COPY --from=build /app/server/package.json ./server/
 COPY --from=build /app/server/dist ./server/dist
 COPY --from=mod /riffracer-reborn-music-mod.zip ./server/downloads/
 WORKDIR /app/server
+# Database and uploaded files (ghosts): mount a volume here to keep them across updates.
+RUN mkdir -p /app/server/data && chown node:node /app/server/data
+ENV DATA_DIR=/app/server/data
 USER node
 EXPOSE 5144
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:5144/health || exit 1
-CMD ["node", "dist/server.js"]
+CMD ["node", "--disable-warning=ExperimentalWarning", "dist/server.js"]

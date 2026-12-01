@@ -43,22 +43,6 @@ export function buildClassResponses(cfg: ParseConfig): Record<string, unknown> {
       ],
     },
     News: { results: [news] },
-    Profile_Steam: {
-      results: [
-        {
-          objectId: `${cfg.username}Profile`,
-          SystemID: "1",
-          FavouriteCar: 1,
-          FavouriteSong: "null",
-          FavouriteGenre: "pop",
-          DriverLevel: 0,
-          Platform: "PC",
-          Username: cfg.username,
-          createdAt: FIXED_DATE,
-          updatedAt: FIXED_DATE,
-        },
-      ],
-    },
     Version: {
       results: [
         {
@@ -69,15 +53,6 @@ export function buildClassResponses(cfg: ParseConfig): Record<string, unknown> {
         },
       ],
     },
-    _Installation: { opens: 1, updatedAt: FIXED_DATE },
   };
 }
 
-export const EMPTY_RESULTS = { results: [] };
-
-export function randomObjectId(): string {
-  const letters = "abcdefghijklmnopqrstuvwxyz";
-  let id = "";
-  for (let i = 0; i < 10; i++) id += letters[Math.floor(Math.random() * letters.length)];
-  return id;
-}

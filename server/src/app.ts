@@ -9,14 +9,19 @@ export async function buildApp(
 ): Promise<FastifyInstance> {
   const app = Fastify({ logger: options.logger ?? false });
 
-  // The game's Parse client sometimes sends empty bodies or unexpected content
-  // types: every body is accepted as plain text so the server never answers 400/415.
+  // The game's Parse client sometimes sends empty bodies or unexpected content types,
+  // and uploads binary files (ghosts): every body is kept as a Buffer and decoded by
+  // the route, so the server never answers 400/415.
   app.removeAllContentTypeParsers();
-  app.addContentTypeParser("*", { parseAs: "string" }, (_req, body, done) => done(null, body));
+  app.addContentTypeParser("*", { parseAs: "buffer", bodyLimit: 20 * 1024 * 1024 }, (_req, body, done) =>
+    done(null, body),
+  );
 
   if (config.logBodies) {
     app.addHook("preHandler", async (req) => {
-      if (req.body) req.log.info({ body: req.body }, "request body");
+      if (Buffer.isBuffer(req.body) && req.body.length) {
+        req.log.info({ body: req.body.toString("utf8", 0, 4096) }, "request body");
+      }
     });
   }
 

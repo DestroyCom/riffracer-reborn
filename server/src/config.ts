@@ -16,8 +16,9 @@ export interface LocalizedText {
 export interface ParseConfig {
   newsTitle: LocalizedText;
   newsMessage: LocalizedText;
-  username: string;
   trackConversionCost: number;
+  /** Directory of the database (parse.sqlite) and of the uploaded files (ghosts). */
+  dataDir: string;
 }
 
 export interface WebConfig {
@@ -81,8 +82,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     parse: {
       newsTitle: localized(env, "NEWS_TITLE", DEFAULT_NEWS.title),
       newsMessage: localized(env, "NEWS_MESSAGE", DEFAULT_NEWS.message),
-      username: env.PLAYER_NAME ?? "RiffRacerReborn",
       trackConversionCost: Number(env.TRACK_CONVERSION_COST ?? 300),
+      dataDir: env.DATA_DIR ?? "data",
     },
     web: {
       publicUrl: env.PUBLIC_URL || undefined,

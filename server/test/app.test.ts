@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildApp } from "../src/app.js";
-import { loadConfig } from "../src/config.js";
+import { testConfig } from "./helpers.js";
 
-const config = loadConfig({ NEWS_TITLE: "Title", NEWS_MESSAGE: "Message", PLAYER_NAME: "Player" });
+const config = testConfig({ NEWS_TITLE: "Title", NEWS_MESSAGE: "Message" });
 const app = await buildApp(config);
 
 test("Configuration returns the track conversion cost", async () => {
@@ -27,7 +27,7 @@ test("News uses the default text for every language", async () => {
 });
 
 test("News defaults: English and French texts, English for the other languages", async () => {
-  const defaults = await buildApp(loadConfig({}));
+  const defaults = await buildApp(testConfig({}));
   const news = (await defaults.inject({ method: "GET", url: "/classes/News" })).json().results[0];
   assert.equal(news.enTitle, "Community server");
   assert.equal(news.frTitle, "Serveur communautaire");
@@ -42,7 +42,7 @@ test("News defaults: English and French texts, English for the other languages",
 
 test("News uses per-language overrides when set", async () => {
   const localized = await buildApp(
-    loadConfig({ NEWS_MESSAGE: "Connected", NEWS_MESSAGE_FR: "Connecte", NEWS_TITLE_DE: "Titel" }),
+    testConfig({ NEWS_MESSAGE: "Connected", NEWS_MESSAGE_FR: "Connecte", NEWS_TITLE_DE: "Titel" }),
   );
   const news = (await localized.inject({ method: "GET", url: "/classes/News" })).json().results[0];
   assert.equal(news.en, "Connected");
@@ -51,41 +51,13 @@ test("News uses per-language overrides when set", async () => {
   assert.equal(news.enTitle, "Community server");
 });
 
-test("Profile_Steam uses the configured player name", async () => {
-  const res = await app.inject({ method: "GET", url: "/classes/Profile_Steam" });
-  assert.equal(res.json().results[0].Username, "Player");
-});
-
-test("an unknown class returns an empty list", async () => {
-  const res = await app.inject({ method: "GET", url: "/classes/Leaderboard" });
-  assert.deepEqual(res.json(), { results: [] });
-});
-
-test("POST and PUT return a 10-letter objectId whatever the body", async () => {
-  for (const [method, headers, payload] of [
-    ["POST", { "content-type": "application/json" }, '{"Score":12}'],
-    ["PUT", { "content-type": "application/json" }, ""],
-    ["POST", { "content-type": "text/plain" }, "anything"],
-  ] as const) {
-    const res = await app.inject({ method, url: "/classes/Score", headers, payload });
-    assert.equal(res.statusCode, 200, `${method} ${headers["content-type"]}`);
-    assert.match(res.json().objectId, /^[a-z]{10}$/);
-  }
-});
-
-test("events and files answer like riffapi-local", async () => {
-  assert.deepEqual((await app.inject({ method: "POST", url: "/events/AppOpened" })).json(), {});
-  const file = await app.inject({ method: "POST", url: "/files/track.bin", payload: "data" });
-  assert.equal(file.json().name, "file.bin");
-});
-
 test("unknown route: 404", async () => {
   const res = await app.inject({ method: "GET", url: "/unknown" });
   assert.equal(res.statusCode, 404);
 });
 
 test("the connection page is served with the configured address, escaped", async () => {
-  const withUrl = await buildApp(loadConfig({ PUBLIC_URL: "http://riff.example.com</script>" }));
+  const withUrl = await buildApp(testConfig({ PUBLIC_URL: "http://riff.example.com</script>" }));
   const res = await withUrl.inject({ method: "GET", url: "/connect" });
   assert.equal(res.statusCode, 200);
   assert.match(res.headers["content-type"] as string, /text\/html/);
@@ -142,7 +114,7 @@ test("pages reference versioned assets and are not cached; assets are cached", a
 
 test("the mods page receives the server information", async () => {
   const withMusic = await buildApp(
-    loadConfig({
+    testConfig({
       PUBLIC_URL: "http://riff.example.com",
       MUSIC_TOKEN: "t",
       JELLYFIN_URL: "http://jellyfin:8096",
@@ -159,7 +131,7 @@ test("the mods page receives the server information", async () => {
   assert.equal(typeof info.modAvailable, "boolean");
   assert.ok(!res.body.includes("/*SERVER_INFO*/"));
 
-  const plain = await (await buildApp(loadConfig({}))).inject({ method: "GET", url: "/mods" });
+  const plain = await (await buildApp(testConfig({}))).inject({ method: "GET", url: "/mods" });
   const plainInfo = JSON.parse(plain.body.match(/const SERVER = (\{.*?\}) \?\?/)![1]);
   assert.deepEqual(plainInfo.musicSources, []);
 });
@@ -174,7 +146,7 @@ test("the music mod archive is served when present", async () => {
     writeFileSync(file, "PK-test");
   }
   try {
-    const withArchive = await buildApp(loadConfig({}));
+    const withArchive = await buildApp(testConfig({}));
     const page = await withArchive.inject({ method: "GET", url: "/mods" });
     assert.match(page.body, /"modAvailable":true/);
     const zip = await withArchive.inject({ method: "GET", url: "/downloads/riffracer-reborn-music-mod.zip" });
@@ -184,6 +156,6 @@ test("the music mod archive is served when present", async () => {
   } finally {
     if (!existed) rmSync(dir, { recursive: true, force: true });
   }
-  const without = await buildApp(loadConfig({}));
+  const without = await buildApp(testConfig({}));
   assert.equal((await without.inject({ url: "/downloads/riffracer-reborn-music-mod.zip" })).statusCode, 404);
 });

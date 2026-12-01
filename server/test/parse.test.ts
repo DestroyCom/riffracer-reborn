@@ -1,0 +1,213 @@
+// Parse REST API as used by the game (Parse .NET SDK through ParseOctane.dll):
+// queries are sent as GET with where/order/limit/skip/count, writes as POST/PUT JSON.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildApp } from "../src/app.js";
+import { testConfig } from "./helpers.js";
+
+const config = testConfig();
+const app = await buildApp(config);
+
+const json = { "content-type": "application/json" };
+const create = async (cls: string, body: object, headers: object = {}) => {
+  const res = await app.inject({ method: "POST", url: `/classes/${cls}`, headers: { ...json, ...headers }, payload: JSON.stringify(body) });
+  assert.equal(res.statusCode, 201, res.body);
+  return res.json() as { objectId: string; createdAt: string };
+};
+const query = async (cls: string, params: Record<string, unknown>) => {
+  const qs = new URLSearchParams(
+    Object.entries(params).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]),
+  );
+  const res = await app.inject({ method: "GET", url: `/classes/${cls}?${qs}` });
+  assert.equal(res.statusCode, 200, res.body);
+  return res.json() as { results: Record<string, unknown>[]; count?: number };
+};
+
+test("objects are stored and returned by id", async () => {
+  const { objectId, createdAt } = await create("Track", { SongName: "Song", ArtistName: "Artist", Plays: 0 });
+  assert.match(objectId, /^[A-Za-z0-9]{10}$/);
+  assert.ok(!Number.isNaN(Date.parse(createdAt)));
+  const res = await app.inject({ url: `/classes/Track/${objectId}` });
+  assert.equal(res.json().SongName, "Song");
+  assert.equal(res.json().objectId, objectId);
+  assert.equal((await app.inject({ url: "/classes/Track/nope" })).statusCode, 404);
+});
+
+test("leaderboard: where + descending order + limit, rank by count", async () => {
+  for (const [player, score] of [["ana", 900], ["bob", 1500], ["cid", 1200], ["dan", 300]] as const) {
+    await create("Score", { SongID: "song-1", PlayerID: player, Score: score });
+  }
+  await create("Score", { SongID: "song-2", PlayerID: "ana", Score: 9999 });
+
+  const top = await query("Score", { where: { SongID: "song-1" }, order: "-Score", limit: 3 });
+  assert.deepEqual(top.results.map((r) => r.PlayerID), ["bob", "cid", "ana"]);
+
+  const better = await query("Score", { where: { SongID: "song-1", Score: { $gt: 900 } }, count: 1, limit: 0 });
+  assert.equal(better.count, 2, "ana is 3rd: two better scores");
+  assert.deepEqual(better.results, []);
+
+  const page2 = await query("Score", { where: { SongID: "song-1" }, order: "-Score", limit: 2, skip: 2 });
+  assert.deepEqual(page2.results.map((r) => r.PlayerID), ["ana", "dan"]);
+});
+
+test("friends: $in on a field", async () => {
+  const res = await query("Score", { where: { SongID: "song-1", PlayerID: { $in: ["ana", "dan"] } }, order: "-Score" });
+  assert.deepEqual(res.results.map((r) => r.PlayerID), ["ana", "dan"]);
+});
+
+test("daily and weekly charts: ranges on dates", async () => {
+  const past = { __type: "Date", iso: new Date(Date.now() - 86_400_000).toISOString() };
+  const future = { __type: "Date", iso: new Date(Date.now() + 86_400_000).toISOString() };
+  const today = await query("Score", { where: { createdAt: { $gte: past, $lte: future } }, count: 1, limit: 0 });
+  assert.equal(today.count, 5);
+  const none = await query("Score", { where: { createdAt: { $gte: future } }, count: 1, limit: 0 });
+  assert.equal(none.count, 0);
+});
+
+test("atomic increment returns the new value", async () => {
+  const { objectId } = await create("Track", { SongName: "Counted", Plays: 1 });
+  const inc = { Plays: { __op: "Increment", amount: 1 }, PlaysDaily: { __op: "Increment", amount: 1 } };
+  for (let i = 0; i < 3; i++) {
+    const res = await app.inject({ method: "PUT", url: `/classes/Track/${objectId}`, headers: json, payload: JSON.stringify(inc) });
+    assert.equal(res.statusCode, 200);
+  }
+  const object = (await app.inject({ url: `/classes/Track/${objectId}` })).json();
+  assert.equal(object.Plays, 4);
+  assert.equal(object.PlaysDaily, 3);
+});
+
+test("updates: plain values, Delete and AddUnique", async () => {
+  const { objectId } = await create("Profile_Steam", { SystemID: "765", Username: "Player", Friends: ["a"] });
+  const res = await app.inject({
+    method: "PUT",
+    url: `/classes/Profile_Steam/${objectId}`,
+    headers: json,
+    payload: JSON.stringify({ DriverLevel: 3, Username: { __op: "Delete" }, Friends: { __op: "AddUnique", objects: ["a", "b"] } }),
+  });
+  assert.ok(res.json().updatedAt);
+  const object = (await app.inject({ url: `/classes/Profile_Steam/${objectId}` })).json();
+  assert.equal(object.DriverLevel, 3);
+  assert.equal(object.Username, undefined);
+  assert.deepEqual(object.Friends, ["a", "b"]);
+});
+
+test("objects can be deleted", async () => {
+  const { objectId } = await create("Challenge", { a: 1 });
+  assert.equal((await app.inject({ method: "DELETE", url: `/classes/Challenge/${objectId}` })).statusCode, 200);
+  assert.equal((await app.inject({ url: `/classes/Challenge/${objectId}` })).statusCode, 404);
+});
+
+test("queries sent as POST with _method GET", async () => {
+  const res = await app.inject({
+    method: "POST",
+    url: "/classes/Score",
+    headers: json,
+    payload: JSON.stringify({ _method: "GET", where: { SongID: "song-2" } }),
+  });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json().results[0].Score, 9999);
+});
+
+test("batch operations", async () => {
+  const res = await app.inject({
+    method: "POST",
+    url: "/batch",
+    headers: json,
+    payload: JSON.stringify({
+      requests: [
+        { method: "POST", path: "/1/classes/Finishes", body: { SongID: "s" } },
+        { method: "PUT", path: "/classes/Finishes/nope", body: { a: 1 } },
+      ],
+    }),
+  });
+  const [ok, ko] = res.json();
+  assert.ok(ok.success.objectId);
+  assert.equal(ko.error.code, 101);
+});
+
+test("configuration classes stay fixed", async () => {
+  await create("Configuration", { TrackConversionCost: 1 });
+  const res = await query("Configuration", {});
+  assert.equal(res.results.length, 1);
+  assert.equal(res.results[0].TrackConversionCost, 300);
+});
+
+test("invalid where returns a Parse error", async () => {
+  const res = await app.inject({ url: "/classes/Score?where=%7Bnot-json" });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().code, 102);
+});
+
+test("users: signup, login, session, duplicate, wrong password", async () => {
+  const signup = await app.inject({
+    method: "POST",
+    url: "/users",
+    headers: json,
+    payload: JSON.stringify({ username: "steam_765", password: "pw", PlayerAlias: "Player" }),
+  });
+  assert.equal(signup.statusCode, 201);
+  const { objectId, sessionToken } = signup.json();
+  assert.match(sessionToken, /^r:/);
+
+  const dup = await app.inject({ method: "POST", url: "/users", headers: json, payload: JSON.stringify({ username: "steam_765", password: "x" }) });
+  assert.equal(dup.json().code, 202);
+
+  const login = await app.inject({ url: "/login?username=steam_765&password=pw" });
+  assert.equal(login.statusCode, 200);
+  assert.equal(login.json().objectId, objectId);
+  assert.equal(login.json().PlayerAlias, "Player");
+  assert.equal(login.json()._hashed_password, undefined, "password hash never sent");
+
+  const wrong = await app.inject({ url: "/login?username=steam_765&password=bad" });
+  assert.equal(wrong.statusCode, 404);
+  assert.equal(wrong.json().code, 101);
+
+  const me = await app.inject({ url: "/users/me", headers: { "x-parse-session-token": sessionToken } });
+  assert.equal(me.json().username, "steam_765");
+
+  const forbidden = await app.inject({ method: "PUT", url: `/users/${objectId}`, headers: json, payload: JSON.stringify({ PlayerAlias: "Hacker" }) });
+  assert.equal(forbidden.statusCode, 403);
+  const allowed = await app.inject({
+    method: "PUT",
+    url: `/users/${objectId}`,
+    headers: { ...json, "x-parse-session-token": sessionToken },
+    payload: JSON.stringify({ PlayerAlias: "Renamed" }),
+  });
+  assert.equal(allowed.statusCode, 200);
+  const users = await app.inject({ url: "/classes/_User?where=" + encodeURIComponent(JSON.stringify({ username: "steam_765" })) });
+  assert.equal(users.json().results[0].PlayerAlias, "Renamed");
+  assert.equal(users.json().results[0]._sessions, undefined);
+});
+
+test("files: upload then download (ghosts)", async () => {
+  const data = Buffer.from([0, 1, 2, 250, 255, 10, 13]);
+  const up = await app.inject({
+    method: "POST",
+    url: "/files/race.ghost",
+    headers: { "content-type": "application/octet-stream", host: "riff.example.com" },
+    payload: data,
+  });
+  assert.equal(up.statusCode, 201);
+  const { url, name } = up.json();
+  assert.match(name, /_race\.ghost$/);
+  assert.equal(url, `http://riff.example.com/files/data/${name}`);
+  const down = await app.inject({ url: new URL(url).pathname });
+  assert.equal(down.statusCode, 200);
+  assert.deepEqual(down.rawPayload, data);
+  assert.equal((await app.inject({ url: "/files/data/..%2Fparse.sqlite" })).statusCode, 404);
+});
+
+test("data survives a restart", async () => {
+  const persistent = testConfig();
+  const first = await buildApp(persistent);
+  await first.inject({ method: "POST", url: "/classes/Score", headers: json, payload: JSON.stringify({ Score: 42 }) });
+  await first.close();
+  const second = await buildApp(persistent);
+  const res = await second.inject({ url: "/classes/Score" });
+  assert.equal(res.json().results[0].Score, 42);
+  await second.close();
+});
+
+test("events are accepted", async () => {
+  assert.deepEqual((await app.inject({ method: "POST", url: "/events/AppOpened" })).json(), {});
+});

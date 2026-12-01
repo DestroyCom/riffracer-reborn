@@ -4,7 +4,7 @@ Community server and mods for [Riff Racer](https://store.steampowered.com/app/35
 
 Riff Racer is a racing game released on PC in 2015 that generates tracks from the player's music. Its official servers have been shut down, and the game refuses to convert new songs into tracks without a server. This project provides a replacement server, distributed as a Docker image, and the tools required to connect the game to it.
 
-The server reproduces the behaviour of [riffapi-local](https://github.com/rebane2001/riffapi-local) by rebane2001, rewritten in TypeScript so that it can be extended (leaderboards, shared tracks, music sources).
+The server started from [riffapi-local](https://github.com/rebane2001/riffapi-local) by rebane2001 and implements the Parse API used by the game: objects sent by the game (scores, profiles, play counters, ghosts) are stored in SQLite and returned by its queries, so the in-game leaderboards work again.
 
 Song analysis and track generation run inside the game. No audio file is sent to the server.
 
@@ -27,7 +27,7 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 | Docker image (amd64, arm64) | Available |
 | Jellyfin library in game ([music mod](mods/music)) | Experimental |
 | YouTube in game | Planned |
-| Leaderboards | Planned |
+| Leaderboards (stored scores, in-game charts) | Experimental |
 | Shared tracks | Planned |
 | Player profiles | Planned |
 
@@ -52,7 +52,7 @@ Without Compose:
 docker run -d --name riffracer-reborn --restart unless-stopped -p 5144:5144 ghcr.io/destroycom/riffracer-reborn:latest
 ```
 
-Update: `docker compose pull && docker compose up -d`.
+Update: `docker compose pull && docker compose up -d`. Scores and ghosts are kept in the `riffracer-data` volume.
 
 Check:
 
@@ -84,8 +84,8 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | `NEWS_TITLE` | *(built-in)* | Title of the in-game news panel, for every language. Built-in: English and French texts of [IN-GAME.md](docs/IN-GAME.md#default-message), English for the other languages |
 | `NEWS_MESSAGE` | *(built-in)* | Text of the in-game news panel, for every language. ASCII only, `\n` between lines, 3 lines of 40 characters at most |
 | `NEWS_TITLE_<LANG>`, `NEWS_MESSAGE_<LANG>` | *(unset)* | Per-language overrides, `<LANG>` among `EN`, `FR`, `DE`, `ES`, `IT`, `RU` |
-| `PLAYER_NAME` | `RiffRacerReborn` | Player profile name returned to the game |
 | `TRACK_CONVERSION_COST` | `300` | Coin cost of a track conversion |
+| `DATA_DIR` | `/app/server/data` in the image, `data` otherwise | Database (`parse.sqlite`) and uploaded files (ghosts). Mount a volume on it |
 | `PUBLIC_URL` | *(empty)* | Address suggested by the `/connect` page. When empty, derived from the address used to open the page |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`... |
 | `LOG_BODIES` | `false` | `true` logs the body of game requests |
