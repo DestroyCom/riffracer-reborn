@@ -80,8 +80,10 @@ static DWORD WINAPI fillSettings(void* param) {
   using namespace mod::settings;
   auto* run = static_cast<SettingsRun*>(param);
   HWND w = nullptr;
+  // Found once shown: FindWindow also sees the window while its controls are being created.
   for (int i = 0; i < 200 && !w; ++i) {
     w = FindWindowW(nullptr, kWindowTitle);
+    if (w && !IsWindowVisible(w)) w = nullptr;
     if (!w) Sleep(50);
   }
   if (!w) return 0;
