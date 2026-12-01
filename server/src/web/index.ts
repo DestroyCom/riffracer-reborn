@@ -61,6 +61,7 @@ function renderModsPage(html: string, info: { publicUrl: string; musicSources: s
  *   browser and never sent to the server;
  * - `/mods`: mods and their installation; `/downloads/<archive>` serves the music mod
  *   when the archive is present (Docker image);
+ * - `/tracks`: tracks converted by the players;
  * - `/leaderboards`: leaderboards, loaded from the leaderboards module API.
  */
 export const webModule: ServerModule = {
@@ -82,6 +83,7 @@ export const webModule: ServerModule = {
         musicSources,
         modAvailable,
       }),
+      "/tracks": versionAssets(read("tracks.html"), versions),
       "/leaderboards": versionAssets(read("leaderboards.html"), versions),
     };
 

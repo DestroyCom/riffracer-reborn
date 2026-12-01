@@ -21,6 +21,7 @@
     <nav class="nav" data-i18n-attr="aria-label:nav.label" aria-label="Main">
       <a class="nav__link" href="/connect" data-i18n="nav.connect">Connect the game</a>
       <a class="nav__link" href="/mods" data-i18n="nav.mods">Mods</a>
+      <a class="nav__link" href="/tracks" data-i18n="nav.tracks">Tracks</a>
       <a class="nav__link" href="/leaderboards" data-i18n="nav.leaderboards">Leaderboards</a>
       <a class="nav__link" href="https://github.com/DestroyCom/riffracer-reborn">GitHub<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
       <div class="lang" role="group" data-i18n-attr="aria-label:nav.lang" aria-label="Language">
@@ -120,10 +121,10 @@
         <h3 class="feature__title" data-i18n-html="f.leaderboards.title"><a href="/leaderboards">Leaderboards</a></h3>
         <p class="feature__text" data-i18n="f.leaderboards.text">Best scores per track and player rankings, shared between the players of a server, on the game and on this site.</p>
       </li>
-      <li class="feature feature--planned">
-        <span class="badge badge--planned" data-i18n="status.planned">Planned</span>
-        <h3 class="feature__title" data-i18n="f.tracks.title">Shared tracks</h3>
-        <p class="feature__text" data-i18n="f.tracks.text">Tracks created by players, searchable by song or artist.</p>
+      <li class="feature">
+        <span class="badge badge--progress" data-i18n="status.experimental">Experimental</span>
+        <h3 class="feature__title" data-i18n-html="f.tracks.title"><a href="/tracks">Shared tracks</a></h3>
+        <p class="feature__text" data-i18n="f.tracks.text">Tracks converted by players are reused by everyone, and listed on this site by song, artist and genre.</p>
       </li>
       <li class="feature feature--planned">
         <span class="badge badge--planned" data-i18n="status.planned">Planned</span>
@@ -169,6 +170,7 @@ const STRINGS = {
     "nav.label": "Main",
     "nav.connect": "Connect the game",
     "nav.mods": "Mods",
+    "nav.tracks": "Tracks",
     "nav.leaderboards": "Leaderboards",
     "nav.lang": "Language",
     "hero.eyebrow": "Unofficial · open source",
@@ -203,8 +205,8 @@ const STRINGS = {
     "f.youtube.text": "Play songs from YouTube directly in the game.",
     "f.leaderboards.title": "<a href=\"/leaderboards\">Leaderboards</a>",
     "f.leaderboards.text": "Best scores per track and player rankings, shared between the players of a server, on the game and on this site.",
-    "f.tracks.title": "Shared tracks",
-    "f.tracks.text": "Tracks created by players, searchable by song or artist.",
+    "f.tracks.title": "<a href=\"/tracks\">Shared tracks</a>",
+    "f.tracks.text": "Tracks converted by players are reused by everyone, and listed on this site by song, artist and genre.",
     "f.profiles.title": "Player profiles",
     "f.profiles.text": "Favourite car and genre, level, created tracks and best scores.",
     "self.title": "Self-hosting",
@@ -224,6 +226,7 @@ const STRINGS = {
     "nav.label": "Navigation principale",
     "nav.connect": "Connecter le jeu",
     "nav.mods": "Mods",
+    "nav.tracks": "Pistes",
     "nav.leaderboards": "Classements",
     "nav.lang": "Langue",
     "hero.eyebrow": "Non officiel · open source",
@@ -258,8 +261,8 @@ const STRINGS = {
     "f.youtube.text": "Lire des morceaux YouTube directement dans le jeu.",
     "f.leaderboards.title": "<a href=\"/leaderboards\">Classements</a>",
     "f.leaderboards.text": "Meilleurs scores par piste et classement des joueurs, partagés entre les joueurs d’un serveur, dans le jeu et sur ce site.",
-    "f.tracks.title": "Pistes partagées",
-    "f.tracks.text": "Pistes créées par les joueurs, recherche par morceau ou artiste.",
+    "f.tracks.title": "<a href=\"/tracks\">Pistes partagées</a>",
+    "f.tracks.text": "Les pistes converties par les joueurs sont réutilisées par tous, et listées sur ce site par morceau, artiste et genre.",
     "f.profiles.title": "Profils de joueur",
     "f.profiles.text": "Voiture et genre préférés, niveau, pistes créées et meilleurs scores.",
     "self.title": "Auto-hébergement",

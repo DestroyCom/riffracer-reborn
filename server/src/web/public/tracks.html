@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Tracks · Riff Racer Reborn</title>
+<meta name="description" content="Tracks converted by the players of this Riff Racer server, searchable by song, artist and genre.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%2314000C'/%3E%3Cpath d='M5 14h3l2-6 3 12 3-9 2 3h5' fill='none' stroke='%23FF3DFF' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+
+<header class="topbar">
+  <div class="container topbar__inner">
+    <a class="brand" href="/">
+      <svg class="brand__mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect class="frame" x="0.5" y="0.5" width="27" height="27" rx="7"/><path class="wave" d="M5 14h3l2-6 3 12 3-9 2 3h5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Riff Racer Reborn</span>
+    </a>
+    <nav class="nav" data-i18n-attr="aria-label:nav.label" aria-label="Main">
+      <a class="nav__link" href="/connect" data-i18n="nav.connect">Connect the game</a>
+      <a class="nav__link" href="/mods" data-i18n="nav.mods">Mods</a>
+      <a class="nav__link" href="/tracks" aria-current="page" data-i18n="nav.tracks">Tracks</a>
+      <a class="nav__link" href="/leaderboards" data-i18n="nav.leaderboards">Leaderboards</a>
+      <a class="nav__link" href="https://github.com/DestroyCom/riffracer-reborn">GitHub<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+      <div class="lang" role="group" data-i18n-attr="aria-label:nav.lang" aria-label="Language">
+        <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="container connect">
+  <header class="connect__intro">
+    <h1 class="connect__title" data-i18n="intro.title">Tracks</h1>
+    <p class="prose" data-i18n="intro.text">Tracks converted by the players of this server. A song already converted by someone is not converted again: the game downloads the existing track, so every player races on the same track.</p>
+  </header>
+
+  <section class="section" aria-labelledby="list-title">
+    <h2 class="sr-only" id="list-title" data-i18n="list.title">Track list</h2>
+    <div class="board-tools">
+      <input class="field__input" type="search" id="search" data-i18n-attr="placeholder:search;aria-label:search">
+      <div class="board-tools__filters">
+        <select class="field__input" id="genre" data-i18n-attr="aria-label:genre.label"></select>
+        <select class="field__input" id="sort" data-i18n-attr="aria-label:sort.label"></select>
+      </div>
+    </div>
+    <p class="small" id="count" aria-live="polite"></p>
+    <div id="list"></div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container footer__inner">
+    <p data-i18n="footer.disclaimer">Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.</p>
+    <p data-i18n-html="footer.based">Based on <a href="https://github.com/rebane2001/riffapi-local">riffapi-local</a> by rebane2001.</p>
+  </div>
+</footer>
+
+<script type="module">
+import { setupI18n } from "/i18n.js";
+
+const STRINGS = {
+  en: {
+    "page.title": "Tracks · Riff Racer Reborn",
+    "skip": "Skip to content",
+    "nav.label": "Main",
+    "nav.connect": "Connect the game",
+    "nav.mods": "Mods",
+    "nav.tracks": "Tracks",
+    "nav.leaderboards": "Leaderboards",
+    "nav.lang": "Language",
+    "intro.title": "Tracks",
+    "intro.text": "Tracks converted by the players of this server. A song already converted by someone is not converted again: the game downloads the existing track, so every player races on the same track.",
+    "list.title": "Track list",
+    "search": "Search a song or an artist",
+    "genre.label": "Genre",
+    "genre.all": "All genres",
+    "sort.label": "Sort",
+    "sort.popular": "Most played",
+    "sort.recent": "Recently added",
+    "sort.title": "Title (A–Z)",
+    "sort.artist": "Artist (A–Z)",
+    "count": "{count} tracks",
+    "count.one": "1 track",
+    "col.song": "Song",
+    "col.genre": "Genre",
+    "col.duration": "Length",
+    "col.tempo": "BPM",
+    "col.plays": "Plays",
+    "col.best": "Best score",
+    "col.uploader": "Converted by",
+    "col.added": "Added",
+    "empty": "No track yet. Tracks appear here once a player has converted a song in the game.",
+    "empty.search": "No track matches this search.",
+    "loading": "Loading…",
+    "error": "The tracks could not be loaded.",
+    "unknown": "Unknown",
+    "footer.disclaimer": "Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.",
+    "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001."
+  },
+  fr: {
+    "page.title": "Pistes · Riff Racer Reborn",
+    "skip": "Aller au contenu",
+    "nav.label": "Navigation principale",
+    "nav.connect": "Connecter le jeu",
+    "nav.mods": "Mods",
+    "nav.tracks": "Pistes",
+    "nav.leaderboards": "Classements",
+    "nav.lang": "Langue",
+    "intro.title": "Pistes",
+    "intro.text": "Pistes converties par les joueurs de ce serveur. Un morceau déjà converti par quelqu’un n’est pas reconverti : le jeu télécharge la piste existante, et tous les joueurs courent sur la même piste.",
+    "list.title": "Liste des pistes",
+    "search": "Rechercher un morceau ou un artiste",
+    "genre.label": "Genre",
+    "genre.all": "Tous les genres",
+    "sort.label": "Tri",
+    "sort.popular": "Les plus jouées",
+    "sort.recent": "Ajoutées récemment",
+    "sort.title": "Titre (A–Z)",
+    "sort.artist": "Artiste (A–Z)",
+    "count": "{count} pistes",
+    "count.one": "1 piste",
+    "col.song": "Morceau",
+    "col.genre": "Genre",
+    "col.duration": "Durée",
+    "col.tempo": "BPM",
+    "col.plays": "Parties",
+    "col.best": "Meilleur score",
+    "col.uploader": "Convertie par",
+    "col.added": "Ajoutée le",
+    "empty": "Aucune piste pour l’instant. Les pistes apparaissent ici dès qu’un joueur a converti un morceau dans le jeu.",
+    "empty.search": "Aucune piste ne correspond à cette recherche.",
+    "loading": "Chargement…",
+    "error": "Les pistes n’ont pas pu être chargées.",
+    "unknown": "Inconnu",
+    "footer.disclaimer": "Projet communautaire non officiel, sans lien avec l’éditeur de Riff Racer. Aucun fichier du jeu n’est distribué par ce site.",
+    "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001."
+  }
+};
+
+const list = document.getElementById("list");
+const count = document.getElementById("count");
+const search = document.getElementById("search");
+const genreSelect = document.getElementById("genre");
+const sortSelect = document.getElementById("sort");
+
+// Data entered by players (titles, names) is only ever inserted as text.
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else node.setAttribute(k, String(v));
+  }
+  for (const child of children.flat()) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+let t = (k) => k;
+let lang = "en";
+let tracks = null;
+let failed = false;
+const fmt = (n) => new Intl.NumberFormat(lang).format(n);
+const date = (iso) => (iso ? new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(iso)) : "");
+const length = (s) => (s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "—");
+
+const SORTS = {
+  popular: (a, b) => b.plays - a.plays || b.createdAt.localeCompare(a.createdAt),
+  recent: (a, b) => b.createdAt.localeCompare(a.createdAt),
+  title: (a, b) => a.title.localeCompare(b.title, lang, { sensitivity: "base" }),
+  artist: (a, b) => a.artist.localeCompare(b.artist, lang, { sensitivity: "base" }) || a.title.localeCompare(b.title, lang),
+};
+
+function fillSelects() {
+  const genre = genreSelect.value;
+  const genres = [...new Set((tracks ?? []).map((tr) => tr.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, lang));
+  genreSelect.replaceChildren(el("option", { value: "", text: t("genre.all") }), ...genres.map((g) => el("option", { value: g, text: g })));
+  genreSelect.value = genres.includes(genre) ? genre : "";
+  const sort = sortSelect.value || "popular";
+  sortSelect.replaceChildren(...Object.keys(SORTS).map((k) => el("option", { value: k, text: t(`sort.${k}`) })));
+  sortSelect.value = sort;
+}
+
+function render() {
+  if (failed) {
+    count.textContent = "";
+    list.replaceChildren(el("div", { class: "msg msg--error", role: "alert" }, t("error")));
+    return;
+  }
+  if (!tracks) {
+    list.replaceChildren(el("p", { class: "prose", text: t("loading") }));
+    return;
+  }
+  if (!tracks.length) {
+    count.textContent = "";
+    list.replaceChildren(el("p", { class: "prose", text: t("empty") }));
+    return;
+  }
+  const query = search.value.trim().toLowerCase();
+  const genre = genreSelect.value;
+  const shown = tracks
+    .filter((tr) => (!genre || tr.genre === genre) && (!query || `${tr.title} ${tr.artist}`.toLowerCase().includes(query)))
+    .sort(SORTS[sortSelect.value] ?? SORTS.popular);
+  count.textContent = shown.length === 1 ? t("count.one") : t("count", { count: fmt(shown.length) });
+  if (!shown.length) {
+    list.replaceChildren(el("p", { class: "prose", text: t("empty.search") }));
+    return;
+  }
+  const head = [["col.song"], ["col.genre", "hide-sm"], ["col.duration", "num-col"], ["col.tempo", "num-col hide-sm"], ["col.plays", "num-col"], ["col.best", "hide-sm"], ["col.uploader", "hide-sm"], ["col.added", "num-col hide-sm"]];
+  list.replaceChildren(
+    el(
+      "div",
+      { class: "board-wrap" },
+      el(
+        "table",
+        { class: "board" },
+        el("thead", {}, el("tr", {}, head.map(([key, cls]) => el("th", { class: cls, scope: "col", text: t(key) })))),
+        el(
+          "tbody",
+          {},
+          shown.map((tr) =>
+            el(
+              "tr",
+              {},
+              el("td", {}, el("a", { href: `/leaderboards#track/${encodeURIComponent(tr.id)}`, text: tr.title || t("unknown") }), tr.artist ? el("span", { class: "sub", text: tr.artist }) : null),
+              el("td", { class: "hide-sm", text: tr.genre || "—" }),
+              el("td", { class: "num-col", text: length(tr.duration) }),
+              el("td", { class: "num-col hide-sm", text: tr.tempo ? fmt(tr.tempo) : "—" }),
+              el("td", { class: "num-col", text: fmt(tr.plays) }),
+              el("td", { class: "hide-sm" }, tr.best ? [el("a", { href: `/leaderboards#player/${encodeURIComponent(tr.best.playerId)}`, text: tr.best.player }), el("span", { class: "sub", text: fmt(tr.best.score) })] : "—"),
+              el("td", { class: "hide-sm", text: tr.uploader || "—" }),
+              el("td", { class: "num-col hide-sm", text: date(tr.createdAt) }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+for (const input of [search, genreSelect, sortSelect]) input.addEventListener("input", render);
+
+setupI18n(STRINGS, {
+  onChange(next, translate) {
+    lang = next;
+    t = translate;
+    fillSelects();
+    render();
+  },
+});
+
+try {
+  const res = await fetch("/api/leaderboards", { headers: { accept: "application/json" } });
+  if (!res.ok) throw new Error(String(res.status));
+  tracks = (await res.json()).tracks;
+} catch {
+  failed = true;
+}
+fillSelects();
+render();
+</script>
+</body>
+</html>

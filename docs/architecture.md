@@ -30,7 +30,7 @@ The server is split into **modules** (`server/src/<module>/index.ts`). Each modu
 |---|---|
 | `parse` | Parse-compatible API used by the game: objects stored in SQLite (`DATA_DIR/parse.sqlite`, see `store.ts`), files (tracks, ghosts) in `DATA_DIR/files`; Configuration, Version and News answered by the server; daily and weekly play counters reset at the end of each UTC day and week |
 | `leaderboards` | Read-only JSON API for the website (`/api/leaderboards`), computed from the stored scores and tracks |
-| `web` | Website: project page (`/`), `ParseOctane.dll` patcher (`/connect`), mods (`/mods`), leaderboards (`/leaderboards`) |
+| `web` | Website: project page (`/`), `ParseOctane.dll` patcher (`/connect`), mods (`/mods`), tracks (`/tracks`), leaderboards (`/leaderboards`) |
 | `music` | Music sources for the music mod (`/music/list`, `/music/file`) |
 
 ### Adding a module
@@ -63,6 +63,7 @@ Static files in `server/src/web/public/`, served by the `web` module:
 | `index.html` | Project page |
 | `connect.html` | `ParseOctane.dll` patcher; the server injects `PUBLIC_URL` into it |
 | `mods.html` | Mods page; the server injects its address, music sources and the availability of the mod archive (`/*SERVER_INFO*/null`) |
+| `tracks.html` | Tracks converted by the players, with search, genre filter and sort, loaded from `/api/leaderboards` |
 | `leaderboards.html` | Leaderboards: tracks, players, ranking of a track (`#track/<id>`) and scores of a player (`#player/<id>`), loaded from `/api/leaderboards` |
 | `style.css` | Shared styles |
 | `i18n.js` | Shared translation helper (English, French) |

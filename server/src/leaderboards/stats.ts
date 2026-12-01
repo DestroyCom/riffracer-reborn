@@ -21,6 +21,10 @@ export interface TrackSummary {
   artist: string;
   genre: string;
   uploader: string;
+  /** Song length in seconds. */
+  duration: number;
+  /** Beats per minute. */
+  tempo: number;
   plays: number;
   playsWeekly: number;
   playsDaily: number;
@@ -123,6 +127,8 @@ export class Leaderboards {
       artist: text(t.Artist),
       genre: text(t.Genre),
       uploader: text(t.Uploader),
+      duration: Math.round(num(t.Span)),
+      tempo: Math.round(num(t.Tempo)),
       plays: num(t.Plays),
       playsWeekly: num(t.PlaysWeekly),
       playsDaily: num(t.PlaysDaily),

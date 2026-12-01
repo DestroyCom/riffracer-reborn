@@ -96,7 +96,7 @@ test("a disabled module is not loaded", async () => {
 });
 
 test("pages reference versioned assets and are not cached; assets are cached", async () => {
-  for (const url of ["/", "/connect", "/mods", "/leaderboards"]) {
+  for (const url of ["/", "/connect", "/mods", "/tracks", "/leaderboards"]) {
     const page = await app.inject({ method: "GET", url });
     assert.equal(page.headers["cache-control"], "no-cache", url);
     assert.ok(!page.body.includes('"/style.css"'), `${url}: unversioned style.css`);

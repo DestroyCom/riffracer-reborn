@@ -61,6 +61,8 @@ test("overview: tracks by plays, players by first places", async () => {
   assert.equal(a.entries, 2);
   assert.equal(a.best.player, "Bob");
   assert.equal(a.best.score, 80000);
+  assert.equal(a.duration, 201);
+  assert.equal(a.tempo, 120);
   assert.equal(body.tracks[2].best, null);
 
   assert.deepEqual(
