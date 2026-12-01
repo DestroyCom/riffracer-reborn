@@ -47,6 +47,7 @@ R:\Jellyfin\                      your Jellyfin server
 ├── Playlists\<playlist>\<artist - title>.<ext>
 └── Recently added\<artist - title>.<ext>
 R:\Jellyfin (server)\             library shared by the server, same layout (optional)
+R:\Settings\                      opens the settings window (always present)
 ```
 
 MP3, FLAC, WAV and Ogg Vorbis files are served unchanged. Other formats (AAC, Opus...) are transcoded to MP3 by Jellyfin.
@@ -55,14 +56,25 @@ MP3, FLAC, WAV and Ogg Vorbis files are served unchanged. Other formats (AAC, Op
 
 1. Download `riffracer-reborn-music-mod.zip` from the `/mods` page of the server (same version as the server), or from the [latest release](https://github.com/DestroyCom/riffracer-reborn/releases/latest/download/riffracer-reborn-music-mod.zip).
 2. Copy `xinput1_3.dll` into the game folder, next to `Game.exe`.
-3. Copy `riffracer-reborn.ini.example` next to it as `riffracer-reborn.ini` and fill in the `[jellyfin]` section (and `[server]` to use the music shared by a server).
-4. Start the game. The music drive appears in the file browser.
+3. Start the game. The music drive appears in the file browser. Open `R:\Settings` to fill in your Jellyfin server (see below).
+
+Instead of step 3, `riffracer-reborn.ini.example` can be copied next to the DLL as `riffracer-reborn.ini` and filled in by hand.
 
 **Linux / Steam Deck (Proton):** add `WINEDLLOVERRIDES="xinput1_3=n,b" %command%` to the launch options of the game, otherwise Proton uses its built-in `xinput1_3.dll`.
 
+## Settings window
+
+Opening the `Settings` folder of the drive in the game's file browser shows a settings window:
+
+- Jellyfin address, user, password or API key;
+- address and music token of a Riff Racer Reborn server (optional);
+- **Test** checks the connection, **Save** writes `riffracer-reborn.ini` and applies the settings without restarting the game.
+
+The game waits while the window is open, as with a message box. In exclusive fullscreen the game is minimised while the window is shown, as with Alt+Tab. The window is in French when Windows is in French, in English otherwise.
+
 ## Configuration
 
-`riffracer-reborn.ini`, next to the DLL:
+`riffracer-reborn.ini`, next to the DLL (written by the settings window, or by hand):
 
 | Section | Key | Default | Description |
 |---|---|---|---|
@@ -75,7 +87,7 @@ MP3, FLAC, WAV and Ogg Vorbis files are served unchanged. Other formats (AAC, Op
 | `drive` | `letter` | `R` | Drive letter. Must not be used by a real drive |
 | `cache` | `max_size_mb` | `2048` | Maximum size of the cache; the least recently played songs are removed first |
 
-At least one source is required (`[jellyfin]` with `url` and `user`, or `[server]` with `url` and `token`); otherwise the drive is disabled and the DLL only forwards controller calls.
+A source is used when it is complete (`[jellyfin]` with `url` and `user`, `[server]` with `url` and `token`). Without any source the drive only contains `Settings`.
 
 ## Troubleshooting
 
@@ -84,7 +96,7 @@ At least one source is required (`[jellyfin]` with `url` and `user`, or `[server
 | Symptom | Check |
 |---|---|
 | No log file | The DLL is not loaded: file name, folder, Proton launch option |
-| `no music source` | `riffracer-reborn.ini` missing or incomplete |
+| `no music source yet` | Nothing configured: open `R:\Settings` in the game, or fill `riffracer-reborn.ini` |
 | `Jellyfin: wrong user name or password` | `user` and `password` in `[jellyfin]` |
 | `Jellyfin user "..." not found` | `user` does not exist on the server (API key mode) |
 | `Jellyfin ...: HTTP 401` | API key revoked or wrong |

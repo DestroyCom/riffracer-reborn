@@ -18,18 +18,8 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
   const mod::Config& cfg = mod::config();
   mod::log(L"Riff Racer Reborn music mod %hs loaded", MOD_VERSION);
 
-  if (!cfg.enabled()) {
-    mod::log(L"riffracer-reborn.ini: no music source ([jellyfin] url and user, or [server] url and token), "
-             L"music drive disabled");
-    return TRUE;
-  }
-  // Credentials (password, API key, token) are never written to the log.
-  if (cfg.jellyfinEnabled()) {
-    mod::log(L"Jellyfin: %ls, user \"%ls\", %ls", cfg.jellyfinUrl.c_str(), cfg.jellyfinUser.c_str(),
-             cfg.jellyfinApiKey.empty() ? L"password" : L"API key");
-  }
-  if (cfg.serverEnabled()) mod::log(L"server music: %ls", cfg.serverUrl.c_str());
-
+  // The drive is always there: its "Settings" folder opens the settings window,
+  // even before any music source is configured.
   mod::vfs::init();
   if (mod::hooks::install()) {
     mod::log(L"music drive %lc: ready", cfg.driveLetter);

@@ -83,11 +83,8 @@ jobs:
       - name: End-to-end test
         shell: bash
         run: |
+          # No [jellyfin] section: the harness fills it through the settings window (R:\Settings).
           cat > work/riffracer-reborn.ini <<'EOF'
-          [jellyfin]
-          url=http://127.0.0.1:5200
-          user=Player
-          password=s3cret "quoted"
           [server]
           url=http://127.0.0.1:5199
           token=test-token
@@ -105,8 +102,9 @@ jobs:
           }
           annotate "Mod log" work/riffracer-reborn.log
           annotate "Server log" server.log
-          # Each song downloaded once (the second opening uses the cache), one password login.
-          expected='{"downloads":{"t1":1,"t2":1,"t3":1,"t4":1},"logins":1}'
+          # Each song downloaded once (the second opening uses the cache); two password logins:
+          # the Test button of the settings window, then the music source.
+          expected='{"downloads":{"t1":1,"t2":1,"t3":1,"t4":1},"logins":2}'
           downloads="$(curl -s http://127.0.0.1:5200/downloads)"
           echo "::notice title=Jellyfin downloads and logins::$downloads"
           [[ "$downloads" == "$expected" ]] || { echo "::error::expected $expected, got $downloads"; status=1; }

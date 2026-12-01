@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "common.h"
 #include "http.h"
 
 namespace mod::sources {
@@ -30,8 +31,9 @@ class Source {
   virtual http::Result download(const std::string& key, const std::wstring& file) = 0;
 };
 
-// Sources configured in riffracer-reborn.ini (null when not configured).
-std::unique_ptr<Source> createJellyfin();
-std::unique_ptr<Source> createServer();
+// Sources for the given settings (null when that source is not configured).
+// A source keeps its own copy of the settings: new settings mean new sources.
+std::shared_ptr<Source> createJellyfin(const SourceSettings& settings);
+std::shared_ptr<Source> createServer(const SourceSettings& settings);
 
 }  // namespace mod::sources

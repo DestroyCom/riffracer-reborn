@@ -1,6 +1,7 @@
 ; Riff Racer Reborn music mod configuration.
-; Copy this file next to Game.exe as riffracer-reborn.ini and fill it in.
-; At least one music source is required: [jellyfin], [server], or both.
+; Written by the settings window (folder R:\Settings in the game's file browser),
+; or copy this file next to Game.exe as riffracer-reborn.ini and fill it in.
+; Music sources: [jellyfin], [server], or both.
 
 [jellyfin]
 ; Your Jellyfin server, as reachable from this computer (local network address is fine).

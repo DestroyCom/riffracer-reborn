@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "../src/settings_dialog.h"
+
 static int g_failures = 0;
 // On GitHub Actions, failed checks are summarised in a single annotation.
 static const bool g_ci = getenv("GITHUB_ACTIONS") != nullptr;
@@ -56,6 +58,65 @@ static std::string readAll(FILE* f) {
   return out;
 }
 
+static std::wstring windowText(HWND w) {
+  wchar_t buffer[512] = {};
+  GetWindowTextW(w, buffer, 512);
+  return buffer;
+}
+
+static std::string narrow(const std::wstring& s) {
+  std::string out;
+  for (wchar_t c : s) out += c < 128 ? static_cast<char>(c) : '?';
+  return out;
+}
+
+// Plays the player in the settings window: fills the Jellyfin fields, tests, then saves.
+struct SettingsRun {
+  bool found = false;
+  std::wstring status;  // status line after the test
+};
+
+static DWORD WINAPI fillSettings(void* param) {
+  using namespace mod::settings;
+  auto* run = static_cast<SettingsRun*>(param);
+  HWND w = nullptr;
+  for (int i = 0; i < 200 && !w; ++i) {
+    w = FindWindowW(nullptr, kWindowTitle);
+    if (!w) Sleep(50);
+  }
+  if (!w) return 0;
+  run->found = true;
+  SetDlgItemTextW(w, kJellyfinUrl, L"http://127.0.0.1:5200");
+  SetDlgItemTextW(w, kJellyfinUser, L"Player");
+  SetDlgItemTextW(w, kJellyfinPassword, L"s3cret \"quoted\"");
+  PostMessageW(w, WM_COMMAND, MAKEWPARAM(kTest, BN_CLICKED), 0);
+  // The test runs on a thread of the mod; its result replaces "Testing...".
+  for (int i = 0; i < 300; ++i) {
+    Sleep(50);
+    std::wstring status = windowText(GetDlgItem(w, kStatus));
+    if (!status.empty() && IsWindowEnabled(GetDlgItem(w, kSave))) {
+      run->status = status;
+      break;
+    }
+  }
+  PostMessageW(w, WM_COMMAND, MAKEWPARAM(kSave, BN_CLICKED), 0);
+  return 0;
+}
+
+// Closes the settings window if it shows up within two seconds (it should not).
+static DWORD WINAPI closeIfShown(void* param) {
+  for (int i = 0; i < 40; ++i) {
+    HWND w = FindWindowW(nullptr, mod::settings::kWindowTitle);
+    if (w) {
+      *static_cast<bool*>(param) = true;
+      PostMessageW(w, WM_COMMAND, MAKEWPARAM(mod::settings::kCancel, BN_CLICKED), 0);
+      return 0;
+    }
+    Sleep(50);
+  }
+  return 0;
+}
+
 int main() {
   wchar_t exe[MAX_PATH];
   GetModuleFileNameW(nullptr, exe, MAX_PATH);
@@ -76,11 +137,39 @@ int main() {
   // Drive list.
   CHECK(GetLogicalDrives() & (1u << ('R' - 'A')), "drive R: listed by GetLogicalDrives");
 
-  // Browsing.
-  // Root: the player's Jellyfin, then the music shared by the server (renamed, same name).
+  // Before any Jellyfin setting: the folder shared by the server, then Settings.
+  auto initial = listDir(L"R:\\*");
+  CHECK(initial.size() == 2 && contains(initial, L"Jellyfin") && contains(initial, L"Settings"),
+        "R:\\ contains the server's Jellyfin and Settings (got %u entries)", static_cast<unsigned>(initial.size()));
+
+  // Opening R:\Settings shows the settings window; the call returns once it is closed.
+  SettingsRun run;
+  HANDLE filler = CreateThread(nullptr, 0, fillSettings, &run, 0, nullptr);
+  auto settingsDir = listDir(L"R:\\Settings\\*");
+  WaitForSingleObject(filler, 30000);
+  CloseHandle(filler);
+  CHECK(run.found, "settings window shown when listing R:\\Settings");
+  CHECK(run.status.rfind(L"Jellyfin: OK", 0) == 0, "Test button reaches Jellyfin (\"%s\")", narrow(run.status).c_str());
+  CHECK(settingsDir.size() == 2, "R:\\Settings is an empty folder (%u entries)", static_cast<unsigned>(settingsDir.size()));
+  CHECK(FindWindowW(nullptr, mod::settings::kWindowTitle) == nullptr, "settings window closed after saving");
+
+  wchar_t saved[256] = {};
+  GetPrivateProfileStringW(L"jellyfin", L"user", L"", saved, 256, (dir + L"riffracer-reborn.ini").c_str());
+  CHECK(std::wstring(saved) == L"Player", "settings written to riffracer-reborn.ini");
+  // Listing it again right away (the game does) does not reopen the window.
+  bool reopened = false;
+  HANDLE closer = CreateThread(nullptr, 0, closeIfShown, &reopened, 0, nullptr);
+  listDir(L"R:\\Settings\\*");
+  WaitForSingleObject(closer, 10000);
+  CloseHandle(closer);
+  CHECK(!reopened, "settings window not reopened at once");
+
+  // Browsing, with the new settings applied.
+  // Root: the player's Jellyfin, then the music shared by the server (renamed, same name), then Settings.
   auto root = listDir(L"R:\\*");
-  CHECK(root.size() == 2 && contains(root, L"Jellyfin") && contains(root, L"Jellyfin (server)"),
-        "R:\\ contains Jellyfin and \"Jellyfin (server)\" (got %u entries)", static_cast<unsigned>(root.size()));
+  CHECK(root.size() == 3 && contains(root, L"Jellyfin") && contains(root, L"Jellyfin (server)") &&
+            root.back() == L"Settings",
+        "R:\\ contains Jellyfin, \"Jellyfin (server)\" and Settings (got %u entries)", static_cast<unsigned>(root.size()));
 
   auto jf = listDir(L"R:\\Jellyfin\\*.*");
   CHECK(contains(jf, L".") && contains(jf, L"..") && contains(jf, L"Artists") && contains(jf, L"Albums") &&

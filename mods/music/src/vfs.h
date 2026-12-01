@@ -18,6 +18,9 @@ struct Entry {
 
 void init();
 
+// Creates the sources again from the current settings (after the settings window saved them).
+void reload();
+
 // If `path` is on the virtual drive, returns its path on the drive ("" for the root,
 // "Jellyfin/Albums/..." otherwise). Accepts "R:\x", "R:/x", "\\?\R:\x".
 std::optional<std::wstring> toServerPath(const std::wstring& path);

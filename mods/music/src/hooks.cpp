@@ -53,7 +53,7 @@ bool isFind(HANDLE h) {
 }
 
 std::optional<std::wstring> virtualPath(const wchar_t* path) {
-  if (!path || ReentryGuard::active() || !config().enabled()) return std::nullopt;
+  if (!path || ReentryGuard::active()) return std::nullopt;
   return vfs::toServerPath(path);
 }
 
@@ -152,7 +152,7 @@ T lowest(T (&originals)[2]) {
 template <int M>
 DWORD WINAPI hGetLogicalDrives() {
   DWORD drives = oGetLogicalDrives[M]();
-  if (config().enabled() && !ReentryGuard::active()) drives |= 1u << (config().driveLetter - L'A');
+  if (!ReentryGuard::active()) drives |= 1u << (config().driveLetter - L'A');
   return drives;
 }
 

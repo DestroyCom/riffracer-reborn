@@ -10,6 +10,8 @@ namespace {
 
 class ServerSource : public Source {
  public:
+  explicit ServerSource(const SourceSettings& settings) : url_(settings.serverUrl), token_(settings.token) {}
+
   bool list(const std::string& key, std::vector<Item>& items, std::string& error) override {
     std::string body;
     http::Result r = http::fetch(request(L"list", key), body);
@@ -49,19 +51,22 @@ class ServerSource : public Source {
   }
 
  private:
-  static http::Request request(const wchar_t* route, const std::string& path) {
+  const std::wstring url_;
+  const std::wstring token_;
+
+  http::Request request(const wchar_t* route, const std::string& path) const {
     http::Request req;
-    req.url = config().serverUrl + L"/music/" + route + L"?path=" + http::encode(fromUtf8(path));
-    req.headers = L"Authorization: Bearer " + config().token + L"\r\n";
+    req.url = url_ + L"/music/" + route + L"?path=" + http::encode(fromUtf8(path));
+    req.headers = L"Authorization: Bearer " + token_ + L"\r\n";
     return req;
   }
 };
 
 }  // namespace
 
-std::unique_ptr<Source> createServer() {
-  if (!config().serverEnabled()) return nullptr;
-  return std::make_unique<ServerSource>();
+std::shared_ptr<Source> createServer(const SourceSettings& settings) {
+  if (!settings.serverEnabled()) return nullptr;
+  return std::make_shared<ServerSource>(settings);
 }
 
 }  // namespace mod::sources

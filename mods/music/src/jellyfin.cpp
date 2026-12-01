@@ -40,7 +40,7 @@ std::wstring w(const std::string& utf8) { return fromUtf8(utf8); }
 
 class JellyfinSource : public Source {
  public:
-  JellyfinSource() {
+  explicit JellyfinSource(const SourceSettings& settings) : settings_(settings) {
     InitializeCriticalSection(&lock_);
     // Stable device id per computer, so that Jellyfin shows one device for the game.
     wchar_t computer[MAX_COMPUTERNAME_LENGTH + 1] = {};
@@ -161,6 +161,7 @@ class JellyfinSource : public Source {
   }
 
  private:
+  const SourceSettings settings_;
   CRITICAL_SECTION lock_;
   std::wstring deviceId_;
   std::wstring token_;   // API key or access token
@@ -235,7 +236,7 @@ class JellyfinSource : public Source {
       token = token_;
     }
     http::Request req;
-    req.url = config().jellyfinUrl + path;
+    req.url = settings_.jellyfinUrl + path;
     char separator = '?';
     for (const auto& p : params) {
       req.url += static_cast<wchar_t>(separator);
@@ -256,7 +257,7 @@ class JellyfinSource : public Source {
   bool authenticate(std::string& error) {
     Lock lock(lock_);
     if (!userId_.empty()) return true;
-    const Config& cfg = config();
+    const SourceSettings& cfg = settings_;
 
     if (!cfg.jellyfinApiKey.empty()) {
       token_ = cfg.jellyfinApiKey;
@@ -345,9 +346,9 @@ class JellyfinSource : public Source {
 
 }  // namespace
 
-std::unique_ptr<Source> createJellyfin() {
-  if (!config().jellyfinEnabled()) return nullptr;
-  return std::make_unique<JellyfinSource>();
+std::shared_ptr<Source> createJellyfin(const SourceSettings& settings) {
+  if (!settings.jellyfinEnabled()) return nullptr;
+  return std::make_shared<JellyfinSource>(settings);
 }
 
 }  // namespace mod::sources

@@ -7,6 +7,7 @@
 
 #include "common.h"
 #include "names.h"
+#include "settings_dialog.h"
 #include "sources.h"
 
 namespace mod::vfs {
@@ -18,20 +19,27 @@ constexpr DWORD kListingTtlMs = 60 * 1000;
 // A folder or file of the drive, with the source that serves it.
 struct Node {
   Entry entry;
-  sources::Source* source = nullptr;  // null for the drive root
-  std::string key;                    // key of the entry in its source
+  std::shared_ptr<sources::Source> source;  // null for the drive root and the settings folder
+  std::string key;                          // key of the entry in its source
 };
+
+// Key of the settings folder: listing it in the game opens the settings window.
+const char* const kSettingsKey = "@settings";
+const wchar_t* const kSettingsName = L"Settings";
+
+bool isSettings(const Node& n) { return !n.source && n.key == kSettingsKey; }
 
 struct Listing {
   DWORD at = 0;
   std::vector<Node> children;
 };
 
-CRITICAL_SECTION g_lock;          // protects g_listings
+CRITICAL_SECTION g_lock;          // protects g_listings, g_jellyfin, g_server, g_generation
 CRITICAL_SECTION g_downloadLock;  // one download at a time
 std::map<std::pair<sources::Source*, std::string>, Listing> g_listings;
-std::unique_ptr<sources::Source> g_jellyfin;
-std::unique_ptr<sources::Source> g_server;
+std::shared_ptr<sources::Source> g_jellyfin;
+std::shared_ptr<sources::Source> g_server;
+unsigned g_generation = 0;  // incremented when the sources change
 
 uint64_t fnv1a(const std::wstring& s) {
   uint64_t h = 1469598103934665603ull;
@@ -46,7 +54,12 @@ uint64_t fnv1a(const std::wstring& s) {
 // and the folders shared by the Riff Racer Reborn server; a server folder whose name
 // is already taken gets " (server)" appended.
 bool children(const Node& parent, std::vector<Node>& out, const std::wstring& path) {
-  const auto cacheKey = std::make_pair(parent.source, parent.key);
+  out.clear();
+  if (isSettings(parent)) return true;
+
+  const auto cacheKey = std::make_pair(parent.source.get(), parent.key);
+  std::shared_ptr<sources::Source> jellyfin, server;
+  unsigned generation;
   {
     Lock lock(g_lock);
     auto it = g_listings.find(cacheKey);
@@ -54,25 +67,29 @@ bool children(const Node& parent, std::vector<Node>& out, const std::wstring& pa
       out = it->second.children;
       return true;
     }
+    jellyfin = g_jellyfin;
+    server = g_server;
+    generation = g_generation;
   }
 
-  out.clear();
   std::string error;
   if (!parent.source) {
-    if (g_jellyfin) out.push_back({Entry{L"Jellyfin", true, 0}, g_jellyfin.get(), ""});
+    if (jellyfin) out.push_back({Entry{L"Jellyfin", true, 0}, jellyfin, ""});
     std::vector<sources::Item> items;
-    if (g_server && !g_server->list("", items, error)) {
+    if (server && !server->list("", items, error)) {
       log(L"server music unavailable: %hs", error.c_str());
     }
     for (auto& item : items) {
       std::wstring name = item.name;
       auto taken = [&](const std::wstring& n) {
-        return std::any_of(out.begin(), out.end(), [&](const Node& c) { return lower(c.entry.name) == lower(n); });
+        return lower(n) == lower(kSettingsName) ||
+               std::any_of(out.begin(), out.end(), [&](const Node& c) { return lower(c.entry.name) == lower(n); });
       };
       if (taken(name)) name += L" (server)";
       if (taken(name)) continue;
-      out.push_back({Entry{name, item.directory, item.size}, g_server.get(), item.key});
+      out.push_back({Entry{name, item.directory, item.size}, server, item.key});
     }
+    out.push_back({Entry{kSettingsName, true, 0}, nullptr, kSettingsKey});
   } else {
     std::vector<sources::Item> items;
     if (!parent.source->list(parent.key, items, error)) {
@@ -93,8 +110,22 @@ bool children(const Node& parent, std::vector<Node>& out, const std::wstring& pa
   log(L"list \"%ls\": %u entries", path.c_str(), static_cast<unsigned>(out.size()));
 
   Lock lock(g_lock);
-  g_listings[cacheKey] = {GetTickCount(), out};
+  // Listings made with sources replaced in the meantime are not kept.
+  if (generation == g_generation) g_listings[cacheKey] = {GetTickCount(), out};
   return true;
+}
+
+// Logs the configured sources. Credentials (password, API key, token) are never written to the log.
+void logSources(const SourceSettings& s) {
+  if (s.jellyfinEnabled()) {
+    log(L"Jellyfin: %ls, user \"%ls\", %ls", s.jellyfinUrl.c_str(), s.jellyfinUser.c_str(),
+        s.jellyfinApiKey.empty() ? L"password" : L"API key");
+  }
+  if (s.serverEnabled()) log(L"server music: %ls", s.serverUrl.c_str());
+  if (!s.jellyfinEnabled() && !s.serverEnabled()) {
+    log(L"no music source yet: open %lc:\\%ls in the game, or fill riffracer-reborn.ini", config().driveLetter,
+        kSettingsName);
+  }
 }
 
 // Finds the node of a drive path ("" is the root).
@@ -157,8 +188,10 @@ void trimCache(const std::wstring& keep = L"") {
 }  // namespace
 
 void init() {
-  g_jellyfin = sources::createJellyfin();
-  g_server = sources::createServer();
+  const SourceSettings settings = sourceSettings();
+  logSources(settings);
+  g_jellyfin = sources::createJellyfin(settings);
+  g_server = sources::createServer(settings);
   InitializeCriticalSection(&g_lock);
   InitializeCriticalSection(&g_downloadLock);
   ReentryGuard guard;
@@ -202,9 +235,26 @@ std::optional<std::wstring> toServerPath(const std::wstring& input) {
   return normalized;
 }
 
+void reload() {
+  const SourceSettings settings = sourceSettings();
+  logSources(settings);
+  auto jellyfin = sources::createJellyfin(settings);
+  auto server = sources::createServer(settings);
+  Lock lock(g_lock);
+  g_jellyfin = std::move(jellyfin);
+  g_server = std::move(server);
+  ++g_generation;
+  g_listings.clear();
+}
+
 bool list(const std::wstring& serverPath, std::vector<Entry>& entries) {
   std::optional<Node> node = resolve(serverPath);
   if (!node || !node->entry.directory) return false;
+  if (isSettings(*node)) {
+    entries.clear();
+    if (settings::show()) reload();
+    return true;
+  }
   std::vector<Node> list;
   if (!children(*node, list, serverPath)) return false;
   entries.clear();

@@ -9,6 +9,8 @@ namespace mod {
 
 namespace {
 Config g_config;
+SourceSettings g_settings;
+CRITICAL_SECTION g_settingsLock;
 CRITICAL_SECTION g_logLock;
 bool g_logReady = false;
 thread_local bool t_reentry = false;
@@ -34,6 +36,7 @@ const Config& config() { return g_config; }
 
 void loadConfig(HMODULE self) {
   InitializeCriticalSection(&g_logLock);
+  InitializeCriticalSection(&g_settingsLock);
   g_logReady = true;
 
   wchar_t path[MAX_PATH];
@@ -43,17 +46,18 @@ void loadConfig(HMODULE self) {
   g_config.modDir = dir;
 
   const std::wstring ini = dir + L"riffracer-reborn.ini";
+  g_config.iniPath = ini;
   auto url = [&](const wchar_t* section) {
     std::wstring value = trim(readIni(ini, section, L"url", L""));
     while (!value.empty() && value.back() == L'/') value.pop_back();
     return value;
   };
-  g_config.jellyfinUrl = url(L"jellyfin");
-  g_config.jellyfinUser = trim(readIni(ini, L"jellyfin", L"user", L""));
-  g_config.jellyfinPassword = trim(readIni(ini, L"jellyfin", L"password", L""), true);
-  g_config.jellyfinApiKey = trim(readIni(ini, L"jellyfin", L"api_key", L""));
-  g_config.serverUrl = url(L"server");
-  g_config.token = trim(readIni(ini, L"server", L"token", L""));
+  g_settings.jellyfinUrl = url(L"jellyfin");
+  g_settings.jellyfinUser = trim(readIni(ini, L"jellyfin", L"user", L""));
+  g_settings.jellyfinPassword = trim(readIni(ini, L"jellyfin", L"password", L""), true);
+  g_settings.jellyfinApiKey = trim(readIni(ini, L"jellyfin", L"api_key", L""));
+  g_settings.serverUrl = url(L"server");
+  g_settings.token = trim(readIni(ini, L"server", L"token", L""));
 
   std::wstring letter = trim(readIni(ini, L"drive", L"letter", L"R"));
   if (!letter.empty() && iswalpha(letter[0])) g_config.driveLetter = towupper(letter[0]);
@@ -63,6 +67,50 @@ void loadConfig(HMODULE self) {
   if (mb > 0) g_config.cacheMaxBytes = mb * 1024 * 1024;
 
   g_config.cacheDir = dir + L"riffracer-reborn-cache\\";
+}
+
+SourceSettings sourceSettings() {
+  Lock lock(g_settingsLock);
+  return g_settings;
+}
+
+bool saveSourceSettings(const SourceSettings& input) {
+  SourceSettings settings = input;
+  for (std::wstring* url : {&settings.jellyfinUrl, &settings.serverUrl}) {
+    *url = trim(*url);
+    while (!url->empty() && url->back() == L'/') url->pop_back();
+  }
+  settings.jellyfinUser = trim(settings.jellyfinUser);
+  settings.jellyfinApiKey = trim(settings.jellyfinApiKey);
+  settings.token = trim(settings.token);
+
+  ReentryGuard guard;
+  const std::wstring& ini = g_config.iniPath;
+  // A new file is created in UTF-16 so that non-ASCII values (accented user names) are kept.
+  if (GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES) {
+    HANDLE f = CreateFileW(ini.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f != INVALID_HANDLE_VALUE) {
+      const unsigned char bom[] = {0xFF, 0xFE};
+      DWORD written;
+      WriteFile(f, bom, sizeof(bom), &written, nullptr);
+      CloseHandle(f);
+    }
+  }
+  const struct {
+    const wchar_t* section;
+    const wchar_t* key;
+    const std::wstring& value;
+  } values[] = {
+      {L"jellyfin", L"url", settings.jellyfinUrl},   {L"jellyfin", L"user", settings.jellyfinUser},
+      {L"jellyfin", L"password", settings.jellyfinPassword}, {L"jellyfin", L"api_key", settings.jellyfinApiKey},
+      {L"server", L"url", settings.serverUrl},       {L"server", L"token", settings.token},
+  };
+  for (const auto& v : values) {
+    if (!WritePrivateProfileStringW(v.section, v.key, v.value.c_str(), ini.c_str())) return false;
+  }
+  Lock lock(g_settingsLock);
+  g_settings = settings;
+  return true;
 }
 
 void log(const wchar_t* format, ...) {

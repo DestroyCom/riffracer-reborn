@@ -8,8 +8,9 @@
 
 namespace mod {
 
-// Mod configuration, read from riffracer-reborn.ini next to the DLL.
-struct Config {
+// Music sources configured in riffracer-reborn.ini. They can be changed while the
+// game runs (settings window): read them with sourceSettings(), which returns a copy.
+struct SourceSettings {
   // [jellyfin]: Jellyfin server of the player.
   std::wstring jellyfinUrl;       // e.g. http://192.168.1.20:8096
   std::wstring jellyfinUser;
@@ -18,18 +19,26 @@ struct Config {
   // [server]: music shared by a Riff Racer Reborn server (optional).
   std::wstring serverUrl;  // e.g. http://riff.example.com
   std::wstring token;      // MUSIC_TOKEN of the server
+
+  bool jellyfinEnabled() const { return !jellyfinUrl.empty() && !jellyfinUser.empty(); }
+  bool serverEnabled() const { return !serverUrl.empty() && !token.empty(); }
+};
+
+// Fixed part of the configuration, read once when the game starts.
+struct Config {
   wchar_t driveLetter = L'R';
   uint64_t cacheMaxBytes = 2048ull * 1024 * 1024;
   std::wstring modDir;     // directory of the DLL, with trailing backslash
   std::wstring cacheDir;   // with trailing backslash
-
-  bool jellyfinEnabled() const { return !jellyfinUrl.empty() && !jellyfinUser.empty(); }
-  bool serverEnabled() const { return !serverUrl.empty() && !token.empty(); }
-  bool enabled() const { return jellyfinEnabled() || serverEnabled(); }
+  std::wstring iniPath;    // riffracer-reborn.ini next to the DLL
 };
 
 const Config& config();
 void loadConfig(HMODULE self);
+
+SourceSettings sourceSettings();
+// Writes the settings to riffracer-reborn.ini and applies them. Returns false if the file cannot be written.
+bool saveSourceSettings(const SourceSettings& settings);
 
 void log(const wchar_t* format, ...);
 
