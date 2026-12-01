@@ -40,7 +40,10 @@ jellyfin.addHook("onRequest", async (req, reply) => {
   if (!TOKENS.includes(token)) return reply.code(401).send();
 });
 jellyfin.post<{ Body: { Username?: string; Pw?: string } }>("/Users/AuthenticateByName", async (req, reply) => {
-  if (req.body?.Username !== "player" || req.body?.Pw !== "s3cret \"quoted\"") return reply.code(401).send();
+  // Like Jellyfin: user names are case-insensitive, passwords are not.
+  if (req.body?.Username?.toLowerCase() !== "player" || req.body?.Pw !== "s3cret \"quoted\"") {
+    return reply.code(401).send();
+  }
   logins++;
   return { AccessToken: "user-token", User: { Id: "u1", Name: "player" } };
 });
