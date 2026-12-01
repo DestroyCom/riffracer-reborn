@@ -61,9 +61,12 @@ Static files in `server/src/web/public/`, served by the `web` module:
 |---|---|
 | `index.html` | Project page |
 | `connect.html` | `ParseOctane.dll` patcher; the server injects `PUBLIC_URL` into it |
+| `mods.html` | Mods page; the server injects its address, music sources and the availability of the mod archive (`/*SERVER_INFO*/null`) |
 | `style.css` | Shared styles |
 | `i18n.js` | Shared translation helper (English, French) |
 | `patch-dll.js` | Patch logic, shared by the page, the command-line script and the tests |
+
+Pages reference assets with a content hash (`/style.css?v=<hash>`) and are sent with `Cache-Control: no-cache`, so that a CDN never mixes versions. The Docker image builds the music mod and serves it at `/downloads/riffracer-reborn-music-mod.zip`.
 
 No build step and no external resource: the pages work on any self-hosted instance. Tokens and components are described in [DESIGN.md](DESIGN.md).
 

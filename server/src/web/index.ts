@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import type { ServerModule } from "../module.js";
 
 const publicDir = new URL("./public/", import.meta.url);
+/** Files offered for download (the music mod archive is built into the Docker image). */
+const downloadsDir = new URL("../../downloads/", import.meta.url);
+export const MUSIC_MOD_ARCHIVE = "riffracer-reborn-music-mod.zip";
 
 function read(file: string): string {
   return readFileSync(new URL(file, publicDir), "utf8");
@@ -38,17 +41,26 @@ function versionAssets(html: string, versions: Record<string, string>): string {
   return out;
 }
 
+/** JSON with "<" escaped: the value cannot break out of the <script> element. */
+function scriptValue(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, "\\u003c");
+}
+
 function renderConnectPage(html: string, publicUrl: string | undefined): string {
-  // JSON with "<" escaped: the value cannot break out of the <script> element.
-  const value = JSON.stringify(publicUrl ?? "").replace(/</g, "\\u003c");
-  return html.replace('/*PUBLIC_URL*/""', value);
+  return html.replace('/*PUBLIC_URL*/""', scriptValue(publicUrl ?? ""));
+}
+
+function renderModsPage(html: string, info: { publicUrl: string; musicSources: string[]; modAvailable: boolean }) {
+  return html.replace("/*SERVER_INFO*/null", scriptValue(info));
 }
 
 /**
  * Website:
  * - `/`: project presentation;
  * - `/connect`: tool that patches ParseOctane.dll. The DLL is patched in the
- *   browser and never sent to the server.
+ *   browser and never sent to the server;
+ * - `/mods`: mods and their installation; `/downloads/<archive>` serves the music mod
+ *   when the archive is present (Docker image).
  */
 export const webModule: ServerModule = {
   name: "web",
@@ -57,9 +69,18 @@ export const webModule: ServerModule = {
     const assets = Object.entries(ASSETS).map(([path, type]) => ({ path, type, body: read(path.slice(1)) }));
     const versions = Object.fromEntries(assets.map((a) => [a.path, hash(a.body)]));
 
+    const modArchive = new URL(MUSIC_MOD_ARCHIVE, downloadsDir);
+    const modAvailable = existsSync(modArchive);
+    const musicSources = config.music.jellyfin ? ["Jellyfin"] : [];
+
     const pages: Record<string, string> = {
       "/": versionAssets(read("index.html"), versions),
       "/connect": renderConnectPage(versionAssets(read("connect.html"), versions), config.web.publicUrl),
+      "/mods": renderModsPage(versionAssets(read("mods.html"), versions), {
+        publicUrl: config.web.publicUrl ?? "",
+        musicSources,
+        modAvailable,
+      }),
     };
 
     for (const [url, body] of Object.entries(pages)) {
@@ -67,6 +88,17 @@ export const webModule: ServerModule = {
         reply.type("text/html; charset=utf-8").header("cache-control", PAGE_CACHE).send(body),
       );
     }
+    if (modAvailable) {
+      const archive = readFileSync(modArchive);
+      app.get(`/downloads/${MUSIC_MOD_ARCHIVE}`, async (_req, reply) =>
+        reply
+          .type("application/zip")
+          .header("content-disposition", `attachment; filename="${MUSIC_MOD_ARCHIVE}"`)
+          .header("cache-control", PAGE_CACHE)
+          .send(archive),
+      );
+    }
+
     for (const { path, type, body } of assets) {
       app.get(path, async (_req, reply) =>
         reply.type(`${type}; charset=utf-8`).header("cache-control", ASSET_CACHE).send(body),

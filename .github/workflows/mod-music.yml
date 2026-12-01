@@ -1,7 +1,8 @@
 name: Music mod
 
 # Builds the music mod (xinput1_3.dll) and tests it on Windows against a fake
-# Jellyfin server. On a git tag v*.*.*, the mod is attached to the GitHub release.
+# Jellyfin server. On a git tag v*.*.*, a GitHub release is created with the mod
+# archive and download links (publish a version: git tag v1.2.3 && git push origin v1.2.3).
 
 on:
   push:
@@ -111,12 +112,35 @@ jobs:
         with:
           name: riffracer-reborn-music-mod
           path: dist
-      - name: Attach to the release
+      - name: Create or update the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          zip_name="riffracer-reborn-music-mod-${GITHUB_REF_NAME}.zip"
-          (cd dist && zip -r "../$zip_name" .)
-          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" "$zip_name" -R "$GITHUB_REPOSITORY" --clobber
+          tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
+          repo="$GITHUB_REPOSITORY"
+          image="ghcr.io/${repo,,}"
+          archive="riffracer-reborn-music-mod.zip"
+          (cd dist && zip -r "../$archive" .)
+
+          cat > notes.md <<EOF
+          ## Downloads
+
+          | Component | Link |
+          |---|---|
+          | Music mod (\`xinput1_3.dll\`, Windows / Proton) | [$archive](https://github.com/$repo/releases/download/$tag/$archive) |
+          | Music mod, latest version (permanent link) | [releases/latest/download/$archive](https://github.com/$repo/releases/latest/download/$archive) |
+          | Server (Docker) | \`docker pull $image:$version\` |
+
+          \`ParseOctane.dll\` is not distributed: it is patched on the \`/connect\` page of a server.
+          Every server also offers the music mod of its own version on its \`/mods\` page.
+
+          Installation: [mods/music](https://github.com/$repo/tree/$tag/mods/music#installation) · Hosting: [README](https://github.com/$repo/tree/$tag#hosting)
+          EOF
+
+          if gh release view "$tag" -R "$repo" >/dev/null 2>&1; then
+            gh release edit "$tag" -R "$repo" --notes-file notes.md
+          else
+            gh release create "$tag" -R "$repo" --title "$tag" --notes-file notes.md --generate-notes
+          fi
+          gh release upload "$tag" "$archive" -R "$repo" --clobber

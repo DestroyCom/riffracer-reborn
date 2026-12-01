@@ -139,3 +139,51 @@ test("pages reference versioned assets and are not cached; assets are cached", a
   assert.match(connect.body, /from "\/patch-dll\.js\?v=[0-9a-f]{12}"/);
   assert.match(connect.body, /from "\/i18n\.js\?v=[0-9a-f]{12}"/);
 });
+
+test("the mods page receives the server information", async () => {
+  const withMusic = await buildApp(
+    loadConfig({
+      PUBLIC_URL: "http://riff.example.com",
+      MUSIC_TOKEN: "t",
+      JELLYFIN_URL: "http://jellyfin:8096",
+      JELLYFIN_API_KEY: "k",
+      JELLYFIN_USER: "u",
+    }),
+  );
+  const res = await withMusic.inject({ method: "GET", url: "/mods" });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers["cache-control"], "no-cache");
+  const info = JSON.parse(res.body.match(/const SERVER = (\{.*?\}) \?\?/)![1]);
+  assert.equal(info.publicUrl, "http://riff.example.com");
+  assert.deepEqual(info.musicSources, ["Jellyfin"]);
+  assert.equal(typeof info.modAvailable, "boolean");
+  assert.ok(!res.body.includes("/*SERVER_INFO*/"));
+
+  const plain = await (await buildApp(loadConfig({}))).inject({ method: "GET", url: "/mods" });
+  const plainInfo = JSON.parse(plain.body.match(/const SERVER = (\{.*?\}) \?\?/)![1]);
+  assert.deepEqual(plainInfo.musicSources, []);
+});
+
+test("the music mod archive is served when present", async () => {
+  const { mkdirSync, writeFileSync, rmSync, existsSync } = await import("node:fs");
+  const dir = new URL("../downloads/", import.meta.url);
+  const file = new URL("riffracer-reborn-music-mod.zip", dir);
+  const existed = existsSync(file);
+  if (!existed) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(file, "PK-test");
+  }
+  try {
+    const withArchive = await buildApp(loadConfig({}));
+    const page = await withArchive.inject({ method: "GET", url: "/mods" });
+    assert.match(page.body, /"modAvailable":true/);
+    const zip = await withArchive.inject({ method: "GET", url: "/downloads/riffracer-reborn-music-mod.zip" });
+    assert.equal(zip.statusCode, 200);
+    assert.equal(zip.headers["content-type"], "application/zip");
+    assert.match(String(zip.headers["content-disposition"]), /attachment/);
+  } finally {
+    if (!existed) rmSync(dir, { recursive: true, force: true });
+  }
+  const without = await buildApp(loadConfig({}));
+  assert.equal((await without.inject({ url: "/downloads/riffracer-reborn-music-mod.zip" })).statusCode, 404);
+});

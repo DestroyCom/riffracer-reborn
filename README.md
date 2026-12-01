@@ -113,6 +113,7 @@ The game reads the address of its server from `ParseOctane.dll`. Each player pat
 |---|---|
 | `/` | Project presentation |
 | `/connect` | `ParseOctane.dll` patcher |
+| `/mods` | Mods, installation, and download of the music mod built into the image |
 
 The `/connect` page patches the file **in the browser**: the file is never uploaded, and the site distributes no game file. Both pages are available in English and French.
 
@@ -139,7 +140,7 @@ npm test           # tests (RIFF_DLL=/path/ParseOctane.dll also tests the real D
 npm run typecheck
 ```
 
-On every push to `main`, GitHub Actions runs the tests and publishes the image ([`.github/workflows/docker.yml`](.github/workflows/docker.yml)), and builds and tests the music mod on Windows ([`.github/workflows/mod-music.yml`](.github/workflows/mod-music.yml)). Releases are published with `git tag v1.0.0 && git push --tags`; the music mod is attached to the GitHub release.
+On every push to `main`, GitHub Actions runs the tests and publishes the image ([`.github/workflows/docker.yml`](.github/workflows/docker.yml)), and builds and tests the music mod on Windows ([`.github/workflows/mod-music.yml`](.github/workflows/mod-music.yml)). Releases are published with `git tag v1.0.0 && git push origin v1.0.0`: the image is tagged `1.0.0`, and a GitHub release is created with the music mod archive and download links. Permanent link to the latest music mod: `https://github.com/DestroyCom/riffracer-reborn/releases/latest/download/riffracer-reborn-music-mod.zip`.
 
 Adding a server feature or a game mod is described in [docs/architecture.md](docs/architecture.md).
 

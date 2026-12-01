@@ -42,7 +42,7 @@ MP3, FLAC, WAV and Ogg Vorbis files are served unchanged. Other formats (AAC, Op
 
 ## Installation
 
-1. Download `riffracer-reborn-music-mod-<version>.zip` from the [releases](https://github.com/DestroyCom/riffracer-reborn/releases).
+1. Download `riffracer-reborn-music-mod.zip` from the `/mods` page of the server (same version as the server), or from the [latest release](https://github.com/DestroyCom/riffracer-reborn/releases/latest/download/riffracer-reborn-music-mod.zip).
 2. Copy `xinput1_3.dll` into the game folder, next to `Game.exe`.
 3. Copy `riffracer-reborn.ini.example` next to it as `riffracer-reborn.ini` and set `url` and `token`.
 4. Start the game. The music drive appears in the file browser.

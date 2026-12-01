@@ -1,8 +1,11 @@
 **/node_modules
 **/dist
+**/build
 .git
 **/*.dll
 docs
-mods
+deploy
 server/test
 server/scripts
+server/downloads
+mods/music/test

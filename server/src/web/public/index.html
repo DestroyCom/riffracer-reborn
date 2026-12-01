@@ -20,6 +20,7 @@
     </a>
     <nav class="nav" data-i18n-attr="aria-label:nav.label" aria-label="Main">
       <a class="nav__link" href="/connect" data-i18n="nav.connect">Connect the game</a>
+      <a class="nav__link" href="/mods" data-i18n="nav.mods">Mods</a>
       <a class="nav__link" href="https://github.com/DestroyCom/riffracer-reborn">GitHub<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
       <div class="lang" role="group" data-i18n-attr="aria-label:nav.lang" aria-label="Language">
         <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
@@ -103,8 +104,8 @@
         <h3 class="feature__title" data-i18n="f.docker.title">Docker image</h3>
         <p class="feature__text" data-i18n="f.docker.text">Public image for amd64 and arm64, published on GitHub Container Registry.</p>
       </li>
-      <li class="feature feature--planned">
-        <span class="badge badge--planned" data-i18n="status.planned">Planned</span>
+      <li class="feature">
+        <span class="badge badge--progress" data-i18n="status.experimental">Experimental</span>
         <h3 class="feature__title" data-i18n="f.jellyfin.title">Jellyfin library in game</h3>
         <p class="feature__text" data-i18n="f.jellyfin.text">Browse and play songs from a Jellyfin server directly from the in-game file browser.</p>
       </li>
@@ -166,6 +167,7 @@ const STRINGS = {
     "skip": "Skip to content",
     "nav.label": "Main",
     "nav.connect": "Connect the game",
+    "nav.mods": "Mods",
     "nav.lang": "Language",
     "hero.eyebrow": "Unofficial · open source",
     "hero.tagline": "Community server and mods that bring Riff Racer back online.",
@@ -184,6 +186,7 @@ const STRINGS = {
     "how.s3.text": "The server answers the game in place of the official servers. Song analysis and track generation still run inside the game: no audio file is sent to the server.",
     "features.title": "Features",
     "status.available": "Available",
+    "status.experimental": "Experimental",
     "status.progress": "In progress",
     "status.planned": "Planned",
     "f.server.title": "Game server",
@@ -218,6 +221,7 @@ const STRINGS = {
     "skip": "Aller au contenu",
     "nav.label": "Navigation principale",
     "nav.connect": "Connecter le jeu",
+    "nav.mods": "Mods",
     "nav.lang": "Langue",
     "hero.eyebrow": "Non officiel · open source",
     "hero.tagline": "Serveur communautaire et mods qui remettent Riff Racer en ligne.",
@@ -236,6 +240,7 @@ const STRINGS = {
     "how.s3.text": "Le serveur répond au jeu à la place des serveurs officiels. L’analyse des morceaux et la génération des pistes restent dans le jeu : aucun fichier audio n’est envoyé au serveur.",
     "features.title": "Fonctionnalités",
     "status.available": "Disponible",
+    "status.experimental": "Expérimental",
     "status.progress": "En cours",
     "status.planned": "Prévu",
     "f.server.title": "Serveur de jeu",
