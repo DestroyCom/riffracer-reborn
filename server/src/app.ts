@@ -19,9 +19,11 @@ export async function buildApp(
 
   if (config.logBodies) {
     app.addHook("preHandler", async (req) => {
-      if (Buffer.isBuffer(req.body) && req.body.length) {
-        req.log.info({ body: req.body.toString("utf8", 0, 4096) }, "request body");
-      }
+      if (!Buffer.isBuffer(req.body) || !req.body.length) return;
+      const text = req.body.toString("utf8", 0, 4096);
+      // Binary uploads (tracks, ghosts) are summarised: only their size is useful.
+      const binary = text.includes("\uFFFD") || /[\u0000-\u0008\u000E-\u001F]/.test(text);
+      req.log.info({ body: binary ? `<binary, ${req.body.length} bytes>` : text }, "request body");
     });
   }
 

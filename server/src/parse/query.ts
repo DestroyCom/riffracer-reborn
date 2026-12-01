@@ -1,4 +1,4 @@
-import type { ParseObject, ParseValue } from "./store.js";
+import type { ParseObject, ParseValue } from "../store.js";
 
 /**
  * Subset of the Parse REST query language used by the Parse .NET SDK:

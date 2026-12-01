@@ -3,9 +3,10 @@ import { createReadStream, existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { ServerModule } from "../module.js";
+import { resetPlayCounters } from "./counters.js";
 import { applyUpdate, find, QueryError } from "./query.js";
 import { buildClassResponses } from "./responses.js";
-import { newObjectId, type ParseObject, Store } from "./store.js";
+import { gameStore, newObjectId, type ParseObject } from "../store.js";
 
 /**
  * Parse-compatible API called by the game (through ParseOctane.dll).
@@ -89,8 +90,16 @@ export const parseModule: ServerModule = {
     const dataDir = config.parse.dataDir;
     const filesDir = join(dataDir, "files");
     mkdirSync(filesDir, { recursive: true });
-    const store = new Store(join(dataDir, "parse.sqlite"));
-    app.addHook("onClose", async () => store.close());
+    const store = gameStore(app, config);
+    // Daily and weekly charts: counters are reset when their period ends (checked every minute).
+    const resetCounters = () => {
+      const reset = resetPlayCounters(store);
+      if (reset.length) app.log.info({ counters: reset }, "play counters reset");
+    };
+    resetCounters();
+    const timer = setInterval(resetCounters, 60_000);
+    timer.unref();
+    app.addHook("onClose", async () => clearInterval(timer));
 
     const send = (reply: FastifyReply, status: number, payload: unknown) =>
       reply.code(status).type("application/json; charset=utf-8").send(payload);

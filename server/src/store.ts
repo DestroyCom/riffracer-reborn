@@ -1,8 +1,14 @@
 import { randomBytes } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import type { FastifyInstance } from "fastify";
+import type { Config } from "./config.js";
 
 /**
- * Persistent storage of Parse objects, one JSON document per object (SQLite).
+ * Persistent storage of the objects sent by the game, one JSON document per object
+ * (SQLite, DATA_DIR/parse.sqlite). Written through the Parse API (parse module),
+ * read by other modules (leaderboards).
  *
  * Volumes are small (a game community): queries load the objects of a class and
  * filter them in memory (see query.ts), which keeps the full Parse query language
@@ -39,6 +45,10 @@ export class Store {
         id    TEXT NOT NULL,
         data  TEXT NOT NULL,
         PRIMARY KEY (class, id)
+      );
+      CREATE TABLE IF NOT EXISTS meta (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
       );
     `);
   }
@@ -79,6 +89,18 @@ export class Store {
     return Number(result.changes) > 0;
   }
 
+  /** Server bookkeeping values (not visible through the Parse API). */
+  getMeta(key: string): string | undefined {
+    const row = this.db.prepare("SELECT value FROM meta WHERE key = ?").get(key) as { value: string } | undefined;
+    return row?.value;
+  }
+
+  setMeta(key: string, value: string): void {
+    this.db
+      .prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .run(key, value);
+  }
+
   /** Runs `fn` in a transaction (atomic increments, batches). */
   transaction<T>(fn: () => T): T {
     this.db.exec("BEGIN IMMEDIATE");
@@ -95,4 +117,21 @@ export class Store {
   close(): void {
     this.db.close();
   }
+}
+
+declare module "fastify" {
+  interface FastifyInstance {
+    gameStore: Store;
+  }
+}
+
+/** The store of the server, opened by the first module that asks for it. */
+export function gameStore(app: FastifyInstance, config: Config): Store {
+  if (!app.hasDecorator("gameStore")) {
+    mkdirSync(config.parse.dataDir, { recursive: true });
+    const store = new Store(join(config.parse.dataDir, "parse.sqlite"));
+    app.decorate("gameStore", store);
+    app.addHook("onClose", async () => store.close());
+  }
+  return app.gameStore;
 }

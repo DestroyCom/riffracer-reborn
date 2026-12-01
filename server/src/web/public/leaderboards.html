@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Leaderboards · Riff Racer Reborn</title>
+<meta name="description" content="Riff Racer leaderboards of this server: best scores per track and players.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%2314000C'/%3E%3Cpath d='M5 14h3l2-6 3 12 3-9 2 3h5' fill='none' stroke='%23FF3DFF' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+
+<header class="topbar">
+  <div class="container topbar__inner">
+    <a class="brand" href="/">
+      <svg class="brand__mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect class="frame" x="0.5" y="0.5" width="27" height="27" rx="7"/><path class="wave" d="M5 14h3l2-6 3 12 3-9 2 3h5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Riff Racer Reborn</span>
+    </a>
+    <nav class="nav" data-i18n-attr="aria-label:nav.label" aria-label="Main">
+      <a class="nav__link" href="/connect" data-i18n="nav.connect">Connect the game</a>
+      <a class="nav__link" href="/mods" data-i18n="nav.mods">Mods</a>
+      <a class="nav__link" href="/leaderboards" aria-current="page" data-i18n="nav.leaderboards">Leaderboards</a>
+      <a class="nav__link" href="https://github.com/DestroyCom/riffracer-reborn">GitHub<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+      <div class="lang" role="group" data-i18n-attr="aria-label:nav.lang" aria-label="Language">
+        <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="container connect">
+  <header class="connect__intro" id="intro">
+    <h1 class="connect__title" id="title" data-i18n="intro.title">Leaderboards</h1>
+    <p class="prose" id="subtitle" data-i18n="intro.text">Best scores of the players of this server, per track. Scores are sent by the game at the end of each race.</p>
+  </header>
+
+  <section class="section" id="view" aria-live="polite"></section>
+</main>
+
+<footer class="footer">
+  <div class="container footer__inner">
+    <p data-i18n="footer.disclaimer">Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.</p>
+    <p data-i18n-html="footer.based">Based on <a href="https://github.com/rebane2001/riffapi-local">riffapi-local</a> by rebane2001.</p>
+  </div>
+</footer>
+
+<script type="module">
+import { setupI18n } from "/i18n.js";
+
+const STRINGS = {
+  en: {
+    "page.title": "Leaderboards · Riff Racer Reborn",
+    "skip": "Skip to content",
+    "nav.label": "Main",
+    "nav.connect": "Connect the game",
+    "nav.mods": "Mods",
+    "nav.leaderboards": "Leaderboards",
+    "nav.lang": "Language",
+    "intro.title": "Leaderboards",
+    "intro.text": "Best scores of the players of this server, per track. Scores are sent by the game at the end of each race.",
+    "tabs.label": "Leaderboard type",
+    "tabs.tracks": "Tracks",
+    "tabs.players": "Players",
+    "search": "Search a song or an artist",
+    "col.rank": "#",
+    "col.song": "Song",
+    "col.plays": "Plays",
+    "col.week": "This week",
+    "col.best": "Best score",
+    "col.players": "Players",
+    "col.player": "Player",
+    "col.score": "Score",
+    "col.date": "Date",
+    "col.firsts": "1st places",
+    "col.podiums": "Podiums",
+    "col.tracks": "Tracks",
+    "col.position": "Rank",
+    "rank.of": "{rank} / {total}",
+    "empty.tracks": "No track yet. Tracks appear here once a player has converted a song in the game.",
+    "empty.players": "No score yet. Scores appear here at the end of the first race.",
+    "empty.search": "No track matches this search.",
+    "empty.scores": "No score on this track yet.",
+    "back": "All leaderboards",
+    "track.genre": "Genre",
+    "track.plays": "Plays",
+    "track.week": "This week",
+    "track.uploader": "Converted by",
+    "player.firsts": "1st places",
+    "player.podiums": "Podiums",
+    "player.tracks": "Tracks played",
+    "loading": "Loading…",
+    "error": "The leaderboards could not be loaded.",
+    "notfound": "This page does not exist on this server.",
+    "unknown": "Unknown",
+    "footer.disclaimer": "Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.",
+    "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001."
+  },
+  fr: {
+    "page.title": "Classements · Riff Racer Reborn",
+    "skip": "Aller au contenu",
+    "nav.label": "Navigation principale",
+    "nav.connect": "Connecter le jeu",
+    "nav.mods": "Mods",
+    "nav.leaderboards": "Classements",
+    "nav.lang": "Langue",
+    "intro.title": "Classements",
+    "intro.text": "Meilleurs scores des joueurs de ce serveur, par piste. Les scores sont envoyés par le jeu à la fin de chaque course.",
+    "tabs.label": "Type de classement",
+    "tabs.tracks": "Pistes",
+    "tabs.players": "Joueurs",
+    "search": "Rechercher un morceau ou un artiste",
+    "col.rank": "#",
+    "col.song": "Morceau",
+    "col.plays": "Parties",
+    "col.week": "Cette semaine",
+    "col.best": "Meilleur score",
+    "col.players": "Joueurs",
+    "col.player": "Joueur",
+    "col.score": "Score",
+    "col.date": "Date",
+    "col.firsts": "1res places",
+    "col.podiums": "Podiums",
+    "col.tracks": "Pistes",
+    "col.position": "Rang",
+    "rank.of": "{rank} / {total}",
+    "empty.tracks": "Aucune piste pour l’instant. Les pistes apparaissent ici dès qu’un joueur a converti un morceau dans le jeu.",
+    "empty.players": "Aucun score pour l’instant. Les scores apparaissent ici à la fin de la première course.",
+    "empty.search": "Aucune piste ne correspond à cette recherche.",
+    "empty.scores": "Aucun score sur cette piste pour l’instant.",
+    "back": "Tous les classements",
+    "track.genre": "Genre",
+    "track.plays": "Parties",
+    "track.week": "Cette semaine",
+    "track.uploader": "Convertie par",
+    "player.firsts": "1res places",
+    "player.podiums": "Podiums",
+    "player.tracks": "Pistes jouées",
+    "loading": "Chargement…",
+    "error": "Les classements n’ont pas pu être chargés.",
+    "notfound": "Cette page n’existe pas sur ce serveur.",
+    "unknown": "Inconnu",
+    "footer.disclaimer": "Projet communautaire non officiel, sans lien avec l’éditeur de Riff Racer. Aucun fichier du jeu n’est distribué par ce site.",
+    "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001."
+  }
+};
+
+const view = document.getElementById("view");
+const title = document.getElementById("title");
+const subtitle = document.getElementById("subtitle");
+
+// Data entered by players (names, song titles) is only ever inserted as text.
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? "" : String(v));
+  }
+  for (const child of children.flat()) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+let t = (k) => k;
+let lang = "en";
+const fmt = (n) => new Intl.NumberFormat(lang).format(n);
+const date = (iso) => (iso ? new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(iso)) : "");
+
+const state = { tab: "tracks", search: "", cache: new Map() };
+
+async function load(url) {
+  if (state.cache.has(url)) return state.cache.get(url);
+  const res = await fetch(url, { headers: { accept: "application/json" } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(String(res.status));
+  const data = await res.json();
+  state.cache.set(url, data);
+  return data;
+}
+
+function rankCell(rank) {
+  return el("td", { class: "rank-col" }, el("span", { class: rank <= 3 ? `rank rank--${rank}` : "rank", text: rank }));
+}
+
+function table(headers, rows) {
+  return el(
+    "div",
+    { class: "board-wrap" },
+    el(
+      "table",
+      { class: "board" },
+      el("thead", {}, el("tr", {}, headers.map(([key, cls]) => el("th", { class: cls, scope: "col", text: t(key) })))),
+      el("tbody", {}, rows),
+    ),
+  );
+}
+
+const trackLink = (id, titleText, artist) =>
+  el("td", {}, el("a", { href: `#track/${encodeURIComponent(id)}`, text: titleText || t("unknown") }), artist ? el("span", { class: "sub", text: artist }) : null);
+const playerLink = (id, name) => el("a", { href: `#player/${encodeURIComponent(id)}`, text: name || "?" });
+
+function message(text) {
+  return el("p", { class: "prose", text });
+}
+
+function setHeading(main, sub) {
+  title.textContent = main;
+  subtitle.textContent = sub ?? "";
+  subtitle.hidden = !sub;
+}
+
+function backLink() {
+  return el("a", { class: "btn btn--outline btn--sm back", href: "#" }, `← ${t("back")}`);
+}
+
+function stats(items) {
+  return el(
+    "div",
+    { class: "stats" },
+    items.map(([label, value]) => el("div", { class: "stat" }, el("span", { class: "eyebrow", text: t(label) }), el("span", { class: "stat__value", text: value }))),
+  );
+}
+
+function renderOverview(data) {
+  setHeading(t("intro.title"), t("intro.text"));
+  const tabs = el(
+    "div",
+    { class: "tabs", role: "group", "aria-label": t("tabs.label") },
+    ["tracks", "players"].map((tab) =>
+      el("button", {
+        type: "button",
+        "aria-pressed": String(state.tab === tab),
+        text: t(`tabs.${tab}`),
+        onclick: () => {
+          state.tab = tab;
+          render();
+        },
+      }),
+    ),
+  );
+
+  let content;
+  if (state.tab === "tracks") {
+    const query = state.search.trim().toLowerCase();
+    const tracks = data.tracks.filter((tr) => !query || `${tr.title} ${tr.artist}`.toLowerCase().includes(query));
+    content = !data.tracks.length
+      ? message(t("empty.tracks"))
+      : !tracks.length
+        ? message(t("empty.search"))
+        : table(
+            [["col.rank", "rank-col"], ["col.song"], ["col.plays", "num-col"], ["col.week", "num-col hide-sm"], ["col.best"], ["col.players", "num-col hide-sm"]],
+            tracks.map((tr) =>
+              el(
+                "tr",
+                {},
+                rankCell(data.tracks.indexOf(tr) + 1),
+                trackLink(tr.id, tr.title, tr.artist),
+                el("td", { class: "num-col", text: fmt(tr.plays) }),
+                el("td", { class: "num-col hide-sm", text: fmt(tr.playsWeekly) }),
+                el("td", {}, tr.best ? [playerLink(tr.best.playerId, tr.best.player), el("span", { class: "sub", text: fmt(tr.best.score) })] : "—"),
+                el("td", { class: "num-col hide-sm", text: fmt(tr.entries) }),
+              ),
+            ),
+          );
+  } else {
+    content = !data.players.length
+      ? message(t("empty.players"))
+      : table(
+          [["col.rank", "rank-col"], ["col.player"], ["col.firsts", "num-col"], ["col.podiums", "num-col hide-sm"], ["col.tracks", "num-col"]],
+          data.players.map((p, i) =>
+            el(
+              "tr",
+              {},
+              rankCell(i + 1),
+              el("td", {}, playerLink(p.id, p.name)),
+              el("td", { class: "num-col", text: fmt(p.firsts) }),
+              el("td", { class: "num-col hide-sm", text: fmt(p.podiums) }),
+              el("td", { class: "num-col", text: fmt(p.entries) }),
+            ),
+          ),
+        );
+  }
+
+  const tools = el("div", { class: "board-tools" }, tabs);
+  if (state.tab === "tracks" && data.tracks.length) {
+    const input = el("input", {
+      class: "field__input",
+      type: "search",
+      value: state.search,
+      placeholder: t("search"),
+      "aria-label": t("search"),
+      oninput: (e) => {
+        state.search = e.target.value;
+        const pos = e.target.selectionStart;
+        render();
+        const again = view.querySelector("input[type=search]");
+        again?.focus();
+        again?.setSelectionRange(pos, pos);
+      },
+    });
+    tools.append(input);
+  }
+  view.replaceChildren(tools, content);
+}
+
+function renderTrack(data) {
+  const { track, scores } = data;
+  setHeading(track.title || t("unknown"), track.artist);
+  const info = stats([
+    ["track.plays", fmt(track.plays)],
+    ["track.week", fmt(track.playsWeekly)],
+    ...(track.genre ? [["track.genre", track.genre]] : []),
+    ...(track.uploader ? [["track.uploader", track.uploader]] : []),
+  ]);
+  const content = !scores.length
+    ? message(t("empty.scores"))
+    : table(
+        [["col.rank", "rank-col"], ["col.player"], ["col.score", "num-col"], ["col.date", "num-col hide-sm"]],
+        scores.map((s) =>
+          el("tr", {}, rankCell(s.rank), el("td", {}, playerLink(s.playerId, s.player)), el("td", { class: "num-col", text: fmt(s.score) }), el("td", { class: "num-col hide-sm", text: date(s.date) })),
+        ),
+      );
+  view.replaceChildren(backLink(), info, content);
+}
+
+function renderPlayer(data) {
+  const { player, scores } = data;
+  setHeading(player.name || "?", "");
+  const info = stats([
+    ["player.firsts", fmt(player.firsts)],
+    ["player.podiums", fmt(player.podiums)],
+    ["player.tracks", fmt(player.entries)],
+  ]);
+  const content = table(
+    [["col.song"], ["col.position", "num-col"], ["col.score", "num-col"], ["col.date", "num-col hide-sm"]],
+    scores.map((s) =>
+      el(
+        "tr",
+        {},
+        trackLink(s.trackId, s.title, s.artist),
+        el("td", { class: "num-col" }, el("span", { class: s.rank <= 3 ? `rank rank--${s.rank}` : "rank", text: s.rank }), " ", el("span", { class: "sub", text: t("rank.of", { rank: s.rank, total: s.entries }) })),
+        el("td", { class: "num-col", text: fmt(s.score) }),
+        el("td", { class: "num-col hide-sm", text: date(s.date) }),
+      ),
+    ),
+  );
+  view.replaceChildren(backLink(), info, content);
+}
+
+let renderId = 0;
+async function render() {
+  const id = ++renderId;
+  const [kind, raw] = location.hash.replace(/^#\/?/, "").split("/");
+  const key = raw ? decodeURIComponent(raw) : "";
+  const url =
+    kind === "track" && key ? `/api/leaderboards/tracks/${encodeURIComponent(key)}`
+    : kind === "player" && key ? `/api/leaderboards/players/${encodeURIComponent(key)}`
+    : "/api/leaderboards";
+  if (!state.cache.has(url)) view.replaceChildren(message(t("loading")));
+  try {
+    const data = await load(url);
+    if (id !== renderId) return;
+    if (!data) {
+      setHeading(t("intro.title"), "");
+      view.replaceChildren(backLink(), message(t("notfound")));
+    } else if (kind === "track" && key) renderTrack(data);
+    else if (kind === "player" && key) renderPlayer(data);
+    else renderOverview(data);
+  } catch {
+    if (id !== renderId) return;
+    setHeading(t("intro.title"), "");
+    view.replaceChildren(el("div", { class: "msg msg--error", role: "alert" }, t("error")));
+  }
+}
+
+window.addEventListener("hashchange", () => {
+  // Navigation always shows fresh data.
+  state.cache.clear();
+  render();
+  window.scrollTo(0, 0);
+});
+
+setupI18n(STRINGS, {
+  onChange(next, translate) {
+    lang = next;
+    t = translate;
+    render();
+  },
+});
+</script>
+</body>
+</html>

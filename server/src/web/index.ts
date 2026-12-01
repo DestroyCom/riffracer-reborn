@@ -60,7 +60,8 @@ function renderModsPage(html: string, info: { publicUrl: string; musicSources: s
  * - `/connect`: tool that patches ParseOctane.dll. The DLL is patched in the
  *   browser and never sent to the server;
  * - `/mods`: mods and their installation; `/downloads/<archive>` serves the music mod
- *   when the archive is present (Docker image).
+ *   when the archive is present (Docker image);
+ * - `/leaderboards`: leaderboards, loaded from the leaderboards module API.
  */
 export const webModule: ServerModule = {
   name: "web",
@@ -81,6 +82,7 @@ export const webModule: ServerModule = {
         musicSources,
         modAvailable,
       }),
+      "/leaderboards": versionAssets(read("leaderboards.html"), versions),
     };
 
     for (const [url, body] of Object.entries(pages)) {

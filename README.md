@@ -27,7 +27,7 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 | Docker image (amd64, arm64) | Available |
 | Jellyfin library in game ([music mod](mods/music)) | Experimental |
 | YouTube in game | Planned |
-| Leaderboards (stored scores, in-game charts) | Experimental |
+| Leaderboards (stored scores, daily and weekly charts, `/leaderboards` page) | Experimental |
 | Shared tracks | Planned |
 | Player profiles | Planned |
 
@@ -88,7 +88,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | `DATA_DIR` | `/app/server/data` in the image, `data` otherwise | Database (`parse.sqlite`) and uploaded files (ghosts). Mount a volume on it |
 | `PUBLIC_URL` | *(empty)* | Address suggested by the `/connect` page. When empty, derived from the address used to open the page |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`... |
-| `LOG_BODIES` | `false` | `true` logs the body of game requests |
+| `LOG_BODIES` | `false` | `true` logs the body of game requests (binary uploads are logged as their size) |
 | `MUSIC_TOKEN` | *(unset)* | Secret required by the music mod. Required when a music source is configured |
 | `JELLYFIN_URL`, `JELLYFIN_API_KEY`, `JELLYFIN_USER` | *(unset)* | Jellyfin music source, see [mods/music](mods/music#server-requirements) |
 
@@ -114,8 +114,9 @@ The game reads the address of its server from `ParseOctane.dll`. Each player pat
 | `/` | Project presentation |
 | `/connect` | `ParseOctane.dll` patcher |
 | `/mods` | Mods, installation, and download of the music mod built into the image |
+| `/leaderboards` | Best scores per track and player rankings (JSON API: `/api/leaderboards`) |
 
-The `/connect` page patches the file **in the browser**: the file is never uploaded, and the site distributes no game file. Both pages are available in English and French.
+The `/connect` page patches the file **in the browser**: the file is never uploaded, and the site distributes no game file. All pages are available in English and French. The leaderboards show player names only: Steam account ids are replaced by opaque identifiers.
 
 ### Command line
 
