@@ -19,6 +19,10 @@ i686-w64-mingw32-g++ -std=c++17 -O1 -static -o "$work/harness.exe" "$here/harnes
 
 cp "$mod/build/xinput1_3.dll" "$work/"
 cat >"$work/riffracer-reborn.ini" <<EOF
+[jellyfin]
+url=http://127.0.0.1:$((port + 1))
+user=Player
+password=s3cret "quoted"
 [server]
 url=http://127.0.0.1:$port
 token=test-token
@@ -38,6 +42,6 @@ status=0
 
 echo "--- mod log ---"
 cat "$work/riffracer-reborn.log" 2>/dev/null || true
-echo "--- downloads per track (expected: t1=1, t3=1) ---"
+echo "--- downloads and logins (expected: t1..t4 once each, 1 login) ---"
 curl -s "http://127.0.0.1:$((port + 1))/downloads"; echo
 exit "$status"

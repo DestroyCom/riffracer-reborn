@@ -1,7 +1,7 @@
 name: Music mod
 
 # Builds the music mod (xinput1_3.dll) and tests it on Windows against a fake
-# Jellyfin server. On a git tag v*.*.*, a GitHub release is created with the mod
+# Jellyfin server (queried directly by the mod) and a server sharing its own library. On a git tag v*.*.*, a GitHub release is created with the mod
 # archive and download links (publish a version: git tag v1.2.3 && git push origin v1.2.3).
 
 on:
@@ -38,6 +38,11 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake \
             -DCMAKE_BUILD_TYPE=Release -DMOD_VERSION="$version"
           cmake --build mods/music/build
+      - name: Unit tests (JSON reader, file names)
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -Imods/music/src -o unit \
+            mods/music/test/unit.cpp mods/music/src/json.cpp mods/music/src/names.cpp
+          ./unit
       - name: Build the test program
         run: i686-w64-mingw32-g++ -std=c++17 -Wall -O1 -static -o mods/music/build/harness.exe mods/music/test/harness.cpp
       - name: Package
@@ -78,7 +83,11 @@ jobs:
       - name: End-to-end test
         shell: bash
         run: |
-          cat > work/riffracer-reborn.ini <<EOF
+          cat > work/riffracer-reborn.ini <<'EOF'
+          [jellyfin]
+          url=http://127.0.0.1:5200
+          user=Player
+          password=s3cret "quoted"
           [server]
           url=http://127.0.0.1:5199
           token=test-token
@@ -96,9 +105,15 @@ jobs:
           }
           annotate "Mod log" work/riffracer-reborn.log
           annotate "Server log" server.log
+          # Each song downloaded once (the second opening uses the cache), one password login.
+          expected='{"downloads":{"t1":1,"t2":1,"t3":1,"t4":1},"logins":1}'
           downloads="$(curl -s http://127.0.0.1:5200/downloads)"
-          echo "::notice title=Downloads per track (expected t1=1, t3=1)::$downloads"
-          [[ "$downloads" == '{"t1":1,"t3":1}' ]] || { echo "::error::unexpected downloads: $downloads"; status=1; }
+          echo "::notice title=Jellyfin downloads and logins::$downloads"
+          [[ "$downloads" == "$expected" ]] || { echo "::error::expected $expected, got $downloads"; status=1; }
+          # Secrets must never reach the mod log.
+          if grep -q -e 's3cret' -e 'test-token' work/riffracer-reborn.log; then
+            echo "::error::a secret was written to the mod log"; status=1
+          fi
           exit $status
 
   release:

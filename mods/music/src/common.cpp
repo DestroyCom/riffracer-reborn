@@ -20,8 +20,10 @@ std::wstring readIni(const std::wstring& file, const wchar_t* section, const wch
   return buffer;
 }
 
-std::wstring trim(std::wstring s) {
-  const wchar_t* spaces = L" \t\r\n\"";
+// Removes spaces and, unless `keepQuotes`, quotes around a value.
+// Secrets keep their quotes: a password may end with one.
+std::wstring trim(std::wstring s, bool keepQuotes = false) {
+  const wchar_t* spaces = keepQuotes ? L" \t\r\n" : L" \t\r\n\"";
   s.erase(0, s.find_first_not_of(spaces));
   s.erase(s.find_last_not_of(spaces) + 1);
   return s;
@@ -41,8 +43,16 @@ void loadConfig(HMODULE self) {
   g_config.modDir = dir;
 
   const std::wstring ini = dir + L"riffracer-reborn.ini";
-  g_config.serverUrl = trim(readIni(ini, L"server", L"url", L""));
-  while (!g_config.serverUrl.empty() && g_config.serverUrl.back() == L'/') g_config.serverUrl.pop_back();
+  auto url = [&](const wchar_t* section) {
+    std::wstring value = trim(readIni(ini, section, L"url", L""));
+    while (!value.empty() && value.back() == L'/') value.pop_back();
+    return value;
+  };
+  g_config.jellyfinUrl = url(L"jellyfin");
+  g_config.jellyfinUser = trim(readIni(ini, L"jellyfin", L"user", L""));
+  g_config.jellyfinPassword = trim(readIni(ini, L"jellyfin", L"password", L""), true);
+  g_config.jellyfinApiKey = trim(readIni(ini, L"jellyfin", L"api_key", L""));
+  g_config.serverUrl = url(L"server");
   g_config.token = trim(readIni(ini, L"server", L"token", L""));
 
   std::wstring letter = trim(readIni(ini, L"drive", L"letter", L"R"));

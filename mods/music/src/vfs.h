@@ -1,4 +1,4 @@
-// Virtual drive backed by the /music routes of the server.
+// Virtual drive: the music sources (Jellyfin of the player, server library) as one tree.
 #pragma once
 
 #include <windows.h>
@@ -18,11 +18,11 @@ struct Entry {
 
 void init();
 
-// If `path` is on the virtual drive, returns the server path ("" for the drive root,
+// If `path` is on the virtual drive, returns its path on the drive ("" for the root,
 // "Jellyfin/Albums/..." otherwise). Accepts "R:\x", "R:/x", "\\?\R:\x".
 std::optional<std::wstring> toServerPath(const std::wstring& path);
 
-// Lists a virtual folder. Returns false if it does not exist or the server cannot be reached.
+// Lists a virtual folder. Returns false if it does not exist or its source cannot be reached.
 bool list(const std::wstring& serverPath, std::vector<Entry>& entries);
 
 // Looks up a virtual file or folder.

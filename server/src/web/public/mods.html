@@ -44,7 +44,7 @@
       <li class="feature">
         <span class="badge badge--progress" data-i18n="status.experimental">Experimental</span>
         <h3 class="feature__title" data-i18n="music.title">Music mod: Jellyfin</h3>
-        <p class="feature__text" data-i18n="music.text">Adds a drive to the in-game file browser with the music library of a Jellyfin server, exposed by this server. Songs are downloaded when selected.</p>
+        <p class="feature__text" data-i18n="music.text">Adds a drive to the in-game file browser with your own Jellyfin music library. The mod connects to your Jellyfin server directly, from your computer. Songs are downloaded when selected.</p>
         <p class="feature__text small" data-i18n-html="music.file">File: <code class="inline-code">xinput1_3.dll</code>. Windows, Linux and Steam Deck (Proton).</p>
         <p class="feature__text small" id="music-sources"></p>
         <p>
@@ -84,7 +84,7 @@
         <span class="num" aria-hidden="true">3</span>
         <div class="step__body">
           <h3 class="step__title" data-i18n="i3.title">Create the configuration file</h3>
-          <p class="step__text" data-i18n-html="i3.text">Next to the mod, a file named <code class="inline-code">riffracer-reborn.ini</code> with the content below. The token is provided by the host of the server.</p>
+          <p class="step__text" data-i18n-html="i3.text">Next to the mod, a file named <code class="inline-code">riffracer-reborn.ini</code> with the content below, completed with the address of your Jellyfin server, your user name and your password. They are only sent to your Jellyfin server.</p>
           <div class="code">
             <div class="code__bar">
               <span class="eyebrow">riffracer-reborn.ini</span>
@@ -148,10 +148,10 @@ const STRINGS = {
     "status.experimental": "Experimental",
     "status.planned": "Planned",
     "music.title": "Music mod: Jellyfin",
-    "music.text": "Adds a drive to the in-game file browser with the music library of a Jellyfin server, exposed by this server. Songs are downloaded when selected.",
+    "music.text": "Adds a drive to the in-game file browser with your own Jellyfin music library. The mod connects to your Jellyfin server directly, from your computer. Songs are downloaded when selected.",
     "music.file": "File: <code class=\"inline-code\">xinput1_3.dll</code>. Windows, Linux and Steam Deck (Proton).",
-    "music.sources": "Music sources on this server: {sources}.",
-    "music.none": "No music source is configured on this server.",
+    "music.sources": "This server also shares a library ({sources}): with the [server] section below, it appears next to yours.",
+    "music.none": "This server does not share a library: the drive shows your Jellyfin library.",
     "download": "Download",
     "download.missing": "This server does not provide the file. It is also available in the <a href=\"https://github.com/DestroyCom/riffracer-reborn/releases/latest\">releases</a>.",
     "youtube.title": "Music source: YouTube",
@@ -162,10 +162,14 @@ const STRINGS = {
     "i2.title": "Copy the mod into the game folder",
     "i2.text": "In Steam: right-click Riff Racer → Manage → Browse local files. Copy <code class=\"inline-code\">xinput1_3.dll</code> next to <code class=\"inline-code\">Game.exe</code>.",
     "i3.title": "Create the configuration file",
-    "i3.text": "Next to the mod, a file named <code class=\"inline-code\">riffracer-reborn.ini</code> with the content below. The token is provided by the host of the server.",
+    "i3.text": "Next to the mod, a file named <code class=\"inline-code\">riffracer-reborn.ini</code> with the content below, completed with the address of your Jellyfin server, your user name and your password. They are only sent to your Jellyfin server.",
     "i4.title": "Start the game",
     "i4.text": "The drive <code class=\"inline-code\">R:</code> appears in the in-game file browser. A file <code class=\"inline-code\">riffracer-reborn.log</code> next to the mod records the connection and the downloads.",
     "ini.token": "token provided by the host of the server",
+    "ini.jellyfin": "your Jellyfin server, as reachable from this computer",
+    "ini.user": "your Jellyfin user name",
+    "ini.password": "its password, or instead an API key (administrators only)",
+    "ini.server": "music shared by this server",
     "proton": "Linux and Steam Deck: add <code class=\"inline-code\">WINEDLLOVERRIDES=\"xinput1_3=n,b\" %command%</code> to the launch options of the game, otherwise Proton loads its own <code class=\"inline-code\">xinput1_3.dll</code>.",
     "remove.title": "Uninstallation",
     "remove.text": "Delete <code class=\"inline-code\">xinput1_3.dll</code>, <code class=\"inline-code\">riffracer-reborn.ini</code>, <code class=\"inline-code\">riffracer-reborn.log</code> and the <code class=\"inline-code\">riffracer-reborn-cache</code> folder from the game folder.",
@@ -191,10 +195,10 @@ const STRINGS = {
     "status.experimental": "Expérimental",
     "status.planned": "Prévu",
     "music.title": "Mod musique : Jellyfin",
-    "music.text": "Ajoute au navigateur de fichiers du jeu un lecteur contenant la bibliothèque musicale d’un serveur Jellyfin, exposée par ce serveur. Les morceaux sont téléchargés au moment de leur sélection.",
+    "music.text": "Ajoute au navigateur de fichiers du jeu un lecteur contenant votre propre bibliothèque musicale Jellyfin. Le mod se connecte directement à votre serveur Jellyfin, depuis votre ordinateur. Les morceaux sont téléchargés au moment de leur sélection.",
     "music.file": "Fichier : <code class=\"inline-code\">xinput1_3.dll</code>. Windows, Linux et Steam Deck (Proton).",
-    "music.sources": "Sources de musique sur ce serveur : {sources}.",
-    "music.none": "Aucune source de musique n’est configurée sur ce serveur.",
+    "music.sources": "Ce serveur partage aussi une bibliothèque ({sources}) : avec la section [server] ci-dessous, elle apparaît à côté de la vôtre.",
+    "music.none": "Ce serveur ne partage pas de bibliothèque : le lecteur affiche votre bibliothèque Jellyfin.",
     "download": "Télécharger",
     "download.missing": "Ce serveur ne fournit pas le fichier. Il est aussi disponible dans les <a href=\"https://github.com/DestroyCom/riffracer-reborn/releases/latest\">releases</a>.",
     "youtube.title": "Source de musique : YouTube",
@@ -205,10 +209,14 @@ const STRINGS = {
     "i2.title": "Copier le mod dans le dossier du jeu",
     "i2.text": "Dans Steam : clic droit sur Riff Racer → Gérer → Parcourir les fichiers locaux. Copier <code class=\"inline-code\">xinput1_3.dll</code> à côté de <code class=\"inline-code\">Game.exe</code>.",
     "i3.title": "Créer le fichier de configuration",
-    "i3.text": "À côté du mod, un fichier nommé <code class=\"inline-code\">riffracer-reborn.ini</code> avec le contenu ci-dessous. Le jeton est fourni par l’hébergeur du serveur.",
+    "i3.text": "À côté du mod, un fichier nommé <code class=\"inline-code\">riffracer-reborn.ini</code> avec le contenu ci-dessous, complété avec l’adresse de votre serveur Jellyfin, votre nom d’utilisateur et votre mot de passe. Ils ne sont envoyés qu’à votre serveur Jellyfin.",
     "i4.title": "Lancer le jeu",
     "i4.text": "Le lecteur <code class=\"inline-code\">R:</code> apparaît dans le navigateur de fichiers du jeu. Un fichier <code class=\"inline-code\">riffracer-reborn.log</code> à côté du mod consigne la connexion et les téléchargements.",
     "ini.token": "jeton fourni par l’hébergeur du serveur",
+    "ini.jellyfin": "votre serveur Jellyfin, tel qu’accessible depuis cet ordinateur",
+    "ini.user": "votre nom d’utilisateur Jellyfin",
+    "ini.password": "son mot de passe, ou à la place une clé API (administrateurs uniquement)",
+    "ini.server": "musique partagée par ce serveur",
     "proton": "Linux et Steam Deck : ajouter <code class=\"inline-code\">WINEDLLOVERRIDES=\"xinput1_3=n,b\" %command%</code> aux options de lancement du jeu, sinon Proton charge son propre <code class=\"inline-code\">xinput1_3.dll</code>.",
     "remove.title": "Désinstallation",
     "remove.text": "Supprimer <code class=\"inline-code\">xinput1_3.dll</code>, <code class=\"inline-code\">riffracer-reborn.ini</code>, <code class=\"inline-code\">riffracer-reborn.log</code> et le dossier <code class=\"inline-code\">riffracer-reborn-cache</code> du dossier du jeu.",
@@ -233,11 +241,18 @@ let copyTimer = 0;
 function render(t) {
   // The ini content is plain text: textContent only.
   iniText.textContent = [
-    "[server]",
-    `url=${serverUrl}`,
-    `; ${t("ini.token")}`,
-    "token=",
+    "[jellyfin]",
+    `; ${t("ini.jellyfin")}`,
+    "url=http://192.168.1.20:8096",
+    `; ${t("ini.user")}`,
+    "user=",
+    `; ${t("ini.password")}`,
+    "password=",
+    "api_key=",
     "",
+    ...(SERVER.musicSources.length
+      ? ["[server]", `; ${t("ini.server")}`, `url=${serverUrl}`, `; ${t("ini.token")}`, "token=", ""]
+      : []),
     "[drive]",
     "letter=R",
     "",

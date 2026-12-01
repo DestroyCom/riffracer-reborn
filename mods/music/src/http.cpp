@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <winhttp.h>
 
+#include <cctype>
 #include <functional>
 
 #include "common.h"
@@ -10,21 +11,6 @@
 namespace mod::http {
 
 namespace {
-
-std::string urlEncode(const std::string& s) {
-  static const char hex[] = "0123456789ABCDEF";
-  std::string out;
-  for (unsigned char c : s) {
-    if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
-      out += static_cast<char>(c);
-    } else {
-      out += '%';
-      out += hex[c >> 4];
-      out += hex[c & 15];
-    }
-  }
-  return out;
-}
 
 struct Handle {
   HINTERNET h = nullptr;
@@ -34,26 +20,23 @@ struct Handle {
 };
 
 // Sends the request and passes each chunk of the body to `sink` (returns false to abort).
-Result request(const std::wstring& route, const std::wstring& path,
-               const std::function<bool(const char*, DWORD)>& sink) {
+Result send(const Request& request, const std::function<bool(const char*, DWORD)>& sink) {
   ReentryGuard guard;
   Result result;
-  const Config& cfg = config();
 
   URL_COMPONENTS url = {};
   url.dwStructSize = sizeof(url);
-  wchar_t host[256] = {}, basePath[1024] = {};
-  url.lpszHostName = host;
-  url.dwHostNameLength = 256;
-  url.lpszUrlPath = basePath;
-  url.dwUrlPathLength = 1024;
-  if (!WinHttpCrackUrl(cfg.serverUrl.c_str(), 0, 0, &url)) {
-    result.error = "invalid server url";
+  url.dwHostNameLength = static_cast<DWORD>(-1);
+  url.dwUrlPathLength = static_cast<DWORD>(-1);
+  url.dwExtraInfoLength = static_cast<DWORD>(-1);
+  if (!WinHttpCrackUrl(request.url.c_str(), 0, 0, &url) || !url.lpszHostName) {
+    result.error = "invalid url";
     return result;
   }
-
-  std::wstring target = std::wstring(basePath) + L"/music/" + route + L"?path=" +
-                        fromUtf8(urlEncode(toUtf8(path)));
+  std::wstring host(url.lpszHostName, url.dwHostNameLength);
+  std::wstring target = std::wstring(url.lpszUrlPath ? url.lpszUrlPath : L"", url.dwUrlPathLength) +
+                        std::wstring(url.lpszExtraInfo ? url.lpszExtraInfo : L"", url.dwExtraInfoLength);
+  if (target.empty()) target = L"/";
 
   Handle session{WinHttpOpen(L"RiffRacerReborn-Music/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                              WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0)};
@@ -63,9 +46,9 @@ Result request(const std::wstring& route, const std::wstring& path,
   }
   WinHttpSetTimeouts(session.h, 10000, 10000, 30000, 120000);
 
-  Handle connection{WinHttpConnect(session.h, host, url.nPort, 0)};
-  Handle req{connection.h ? WinHttpOpenRequest(connection.h, L"GET", target.c_str(), nullptr, WINHTTP_NO_REFERER,
-                                               WINHTTP_DEFAULT_ACCEPT_TYPES,
+  Handle connection{WinHttpConnect(session.h, host.c_str(), url.nPort, 0)};
+  Handle req{connection.h ? WinHttpOpenRequest(connection.h, request.method.c_str(), target.c_str(), nullptr,
+                                               WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
                                                url.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0)
                           : nullptr};
   if (!req.h) {
@@ -73,8 +56,10 @@ Result request(const std::wstring& route, const std::wstring& path,
     return result;
   }
 
-  std::wstring headers = L"Authorization: Bearer " + cfg.token + L"\r\n";
-  if (!WinHttpSendRequest(req.h, headers.c_str(), static_cast<DWORD>(-1), WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
+  void* body = request.body.empty() ? WINHTTP_NO_REQUEST_DATA : const_cast<char*>(request.body.data());
+  DWORD bodySize = static_cast<DWORD>(request.body.size());
+  const wchar_t* headers = request.headers.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : request.headers.c_str();
+  if (!WinHttpSendRequest(req.h, headers, static_cast<DWORD>(-1), body, bodySize, bodySize, 0) ||
       !WinHttpReceiveResponse(req.h, nullptr)) {
     result.error = "server unreachable (error " + std::to_string(GetLastError()) + ")";
     return result;
@@ -84,6 +69,7 @@ Result request(const std::wstring& route, const std::wstring& path,
   WinHttpQueryHeaders(req.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
                       &status, &size, WINHTTP_NO_HEADER_INDEX);
   result.status = status;
+  const bool success = status >= 200 && status < 300;
 
   char buffer[64 * 1024];
   for (;;) {
@@ -93,13 +79,13 @@ Result request(const std::wstring& route, const std::wstring& path,
       return result;
     }
     if (read == 0) break;
-    if (status == 200 && !sink(buffer, read)) {
+    if (success && !sink(buffer, read)) {
       result.error = "cannot write the downloaded data";
       return result;
     }
   }
 
-  if (status != 200) {
+  if (!success) {
     result.error = "HTTP " + std::to_string(status);
     return result;
   }
@@ -109,15 +95,15 @@ Result request(const std::wstring& route, const std::wstring& path,
 
 }  // namespace
 
-Result get(const std::wstring& route, const std::wstring& path, std::string& body) {
+Result fetch(const Request& request, std::string& body) {
   body.clear();
-  return request(route, path, [&](const char* data, DWORD n) {
+  return send(request, [&](const char* data, DWORD n) {
     body.append(data, n);
     return true;
   });
 }
 
-Result download(const std::wstring& route, const std::wstring& path, const std::wstring& file) {
+Result download(const Request& request, const std::wstring& file) {
   ReentryGuard guard;
   HANDLE out = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
   if (out == INVALID_HANDLE_VALUE) {
@@ -125,13 +111,28 @@ Result download(const std::wstring& route, const std::wstring& path, const std::
     r.error = "cannot create cache file";
     return r;
   }
-  Result r = request(route, path, [&](const char* data, DWORD n) {
+  Result r = send(request, [&](const char* data, DWORD n) {
     DWORD written = 0;
     return WriteFile(out, data, n, &written, nullptr) && written == n;
   });
   CloseHandle(out);
   if (!r.ok) DeleteFileW(file.c_str());
   return r;
+}
+
+std::wstring encode(const std::wstring& s) {
+  static const char hex[] = "0123456789ABCDEF";
+  std::wstring out;
+  for (unsigned char c : toUtf8(s)) {
+    if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
+      out += static_cast<wchar_t>(c);
+    } else {
+      out += L'%';
+      out += static_cast<wchar_t>(hex[c >> 4]);
+      out += static_cast<wchar_t>(hex[c & 15]);
+    }
+  }
+  return out;
 }
 
 }  // namespace mod::http

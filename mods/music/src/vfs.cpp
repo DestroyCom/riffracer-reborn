@@ -2,9 +2,12 @@
 
 #include <algorithm>
 #include <map>
+#include <memory>
+#include <utility>
 
 #include "common.h"
-#include "http.h"
+#include "names.h"
+#include "sources.h"
 
 namespace mod::vfs {
 
@@ -12,14 +15,23 @@ namespace {
 
 constexpr DWORD kListingTtlMs = 60 * 1000;
 
-struct Listing {
-  DWORD at = 0;
-  std::vector<Entry> entries;
+// A folder or file of the drive, with the source that serves it.
+struct Node {
+  Entry entry;
+  sources::Source* source = nullptr;  // null for the drive root
+  std::string key;                    // key of the entry in its source
 };
 
-CRITICAL_SECTION g_lock;        // protects g_listings
+struct Listing {
+  DWORD at = 0;
+  std::vector<Node> children;
+};
+
+CRITICAL_SECTION g_lock;          // protects g_listings
 CRITICAL_SECTION g_downloadLock;  // one download at a time
-std::map<std::wstring, Listing> g_listings;  // key: lower-case server path
+std::map<std::pair<sources::Source*, std::string>, Listing> g_listings;
+std::unique_ptr<sources::Source> g_jellyfin;
+std::unique_ptr<sources::Source> g_server;
 
 uint64_t fnv1a(const std::wstring& s) {
   uint64_t h = 1469598103934665603ull;
@@ -30,30 +42,82 @@ uint64_t fnv1a(const std::wstring& s) {
   return h;
 }
 
-std::vector<Entry> parseListing(const std::string& body) {
-  std::vector<Entry> entries;
-  size_t start = 0;
-  while (start < body.size()) {
-    size_t end = body.find('\n', start);
-    if (end == std::string::npos) end = body.size();
-    std::string line = body.substr(start, end - start);
-    start = end + 1;
-    if (line.size() < 3 || line[1] != '\t') continue;
-
-    Entry e;
-    e.directory = line[0] == 'D';
-    std::string rest = line.substr(2);
-    if (!e.directory) {
-      size_t tab = rest.rfind('\t');
-      if (tab != std::string::npos) {
-        e.size = strtoull(rest.c_str() + tab + 1, nullptr, 10);
-        rest.resize(tab);
-      }
+// Children of a folder of the drive. The root holds "Jellyfin" (the player's server)
+// and the folders shared by the Riff Racer Reborn server; a server folder whose name
+// is already taken gets " (server)" appended.
+bool children(const Node& parent, std::vector<Node>& out, const std::wstring& path) {
+  const auto cacheKey = std::make_pair(parent.source, parent.key);
+  {
+    Lock lock(g_lock);
+    auto it = g_listings.find(cacheKey);
+    if (it != g_listings.end() && GetTickCount() - it->second.at < kListingTtlMs) {
+      out = it->second.children;
+      return true;
     }
-    e.name = fromUtf8(rest);
-    if (!e.name.empty()) entries.push_back(std::move(e));
   }
-  return entries;
+
+  out.clear();
+  std::string error;
+  if (!parent.source) {
+    if (g_jellyfin) out.push_back({Entry{L"Jellyfin", true, 0}, g_jellyfin.get(), ""});
+    std::vector<sources::Item> items;
+    if (g_server && !g_server->list("", items, error)) {
+      log(L"server music unavailable: %hs", error.c_str());
+    }
+    for (auto& item : items) {
+      std::wstring name = item.name;
+      auto taken = [&](const std::wstring& n) {
+        return std::any_of(out.begin(), out.end(), [&](const Node& c) { return lower(c.entry.name) == lower(n); });
+      };
+      if (taken(name)) name += L" (server)";
+      if (taken(name)) continue;
+      out.push_back({Entry{name, item.directory, item.size}, g_server.get(), item.key});
+    }
+  } else {
+    std::vector<sources::Item> items;
+    if (!parent.source->list(parent.key, items, error)) {
+      log(L"list \"%ls\" failed: %hs", path.c_str(), error.c_str());
+      return false;
+    }
+    std::vector<std::wstring> display;
+    std::vector<bool> files;
+    for (const auto& item : items) {
+      display.push_back(item.name);
+      files.push_back(!item.directory);
+    }
+    names::makeUnique(display, files);
+    for (size_t i = 0; i < items.size(); ++i) {
+      out.push_back({Entry{display[i], items[i].directory, items[i].size}, parent.source, items[i].key});
+    }
+  }
+  log(L"list \"%ls\": %u entries", path.c_str(), static_cast<unsigned>(out.size()));
+
+  Lock lock(g_lock);
+  g_listings[cacheKey] = {GetTickCount(), out};
+  return true;
+}
+
+// Finds the node of a drive path ("" is the root).
+std::optional<Node> resolve(const std::wstring& path) {
+  Node node{Entry{L"", true, 0}, nullptr, ""};
+  std::wstring current;
+  size_t start = 0;
+  while (start < path.size()) {
+    size_t end = path.find(L'/', start);
+    if (end == std::wstring::npos) end = path.size();
+    std::wstring part = lower(path.substr(start, end - start));
+    start = end + 1;
+    if (part.empty()) continue;
+    if (!node.entry.directory) return std::nullopt;
+
+    std::vector<Node> list;
+    if (!children(node, list, current)) return std::nullopt;
+    auto it = std::find_if(list.begin(), list.end(), [&](const Node& c) { return lower(c.entry.name) == part; });
+    if (it == list.end()) return std::nullopt;
+    node = *it;
+    current += (current.empty() ? L"" : L"/") + node.entry.name;
+  }
+  return node;
 }
 
 // Removes the oldest cached files until the cache fits in the configured size.
@@ -93,6 +157,8 @@ void trimCache(const std::wstring& keep = L"") {
 }  // namespace
 
 void init() {
+  g_jellyfin = sources::createJellyfin();
+  g_server = sources::createServer();
   InitializeCriticalSection(&g_lock);
   InitializeCriticalSection(&g_downloadLock);
   ReentryGuard guard;
@@ -137,48 +203,25 @@ std::optional<std::wstring> toServerPath(const std::wstring& input) {
 }
 
 bool list(const std::wstring& serverPath, std::vector<Entry>& entries) {
-  const std::wstring key = lower(serverPath);
-  {
-    Lock lock(g_lock);
-    auto it = g_listings.find(key);
-    if (it != g_listings.end() && GetTickCount() - it->second.at < kListingTtlMs) {
-      entries = it->second.entries;
-      return true;
-    }
-  }
-
-  std::string body;
-  http::Result r = http::get(L"list", serverPath, body);
-  if (!r.ok) {
-    log(L"list \"%ls\" failed: %hs", serverPath.c_str(), r.error.c_str());
-    return false;
-  }
-  entries = parseListing(body);
-  log(L"list \"%ls\": %u entries", serverPath.c_str(), static_cast<unsigned>(entries.size()));
-
-  Lock lock(g_lock);
-  g_listings[key] = {GetTickCount(), entries};
+  std::optional<Node> node = resolve(serverPath);
+  if (!node || !node->entry.directory) return false;
+  std::vector<Node> list;
+  if (!children(*node, list, serverPath)) return false;
+  entries.clear();
+  for (const Node& c : list) entries.push_back(c.entry);
   return true;
 }
 
 std::optional<Entry> stat(const std::wstring& serverPath) {
-  if (serverPath.empty()) return Entry{L"", true, 0};
-
-  size_t slash = serverPath.rfind(L'/');
-  std::wstring parent = slash == std::wstring::npos ? L"" : serverPath.substr(0, slash);
-  std::wstring name = lower(slash == std::wstring::npos ? serverPath : serverPath.substr(slash + 1));
-
-  std::vector<Entry> entries;
-  if (!list(parent, entries)) return std::nullopt;
-  for (const Entry& e : entries) {
-    if (lower(e.name) == name) return e;
-  }
-  return std::nullopt;
+  std::optional<Node> node = resolve(serverPath);
+  if (!node) return std::nullopt;
+  return node->entry;
 }
 
 std::optional<std::wstring> localCopy(const std::wstring& serverPath) {
-  std::optional<Entry> entry = stat(serverPath);
-  if (!entry || entry->directory) return std::nullopt;
+  std::optional<Node> node = resolve(serverPath);
+  if (!node || node->entry.directory || !node->source) return std::nullopt;
+  const Entry* entry = &node->entry;
 
   std::wstring ext;
   size_t dot = entry->name.rfind(L'.');
@@ -205,7 +248,7 @@ std::optional<std::wstring> localCopy(const std::wstring& serverPath) {
 
   log(L"downloading \"%ls\"", serverPath.c_str());
   const std::wstring part = local + L".part";
-  http::Result r = http::download(L"file", serverPath, part);
+  http::Result r = node->source->download(node->key, part);
   if (!r.ok) {
     log(L"download \"%ls\" failed: %hs", serverPath.c_str(), r.error.c_str());
     return std::nullopt;

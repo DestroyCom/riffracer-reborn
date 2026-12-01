@@ -20,6 +20,10 @@ add_library(xinput1_3 SHARED
   src/dllmain.cpp
   src/common.cpp
   src/http.cpp
+  src/json.cpp
+  src/names.cpp
+  src/jellyfin.cpp
+  src/server_source.cpp
   src/vfs.cpp
   src/hooks.cpp
   src/xinput.cpp

@@ -15,7 +15,7 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 | Directory | Content |
 |---|---|
 | [`server/`](server) | Server (TypeScript): game API and website, split into modules |
-| [`mods/`](mods) | Mods running inside the game: [music mod](mods/music) (Jellyfin; YouTube planned) |
+| [`mods/`](mods) | Mods running inside the game: [music mod](mods/music) (each player's own Jellyfin; YouTube planned) |
 | [`docs/`](docs) | [Architecture](docs/architecture.md), [design system](docs/DESIGN.md), [in-game texts and mod naming](docs/IN-GAME.md), design brief |
 
 ## Features
@@ -25,7 +25,7 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 | Game server: track conversion enabled | Available |
 | Website: project page and `ParseOctane.dll` patcher | Available |
 | Docker image (amd64, arm64) | Available |
-| Jellyfin library in game ([music mod](mods/music)) | Experimental |
+| Jellyfin library in game, configured by each player ([music mod](mods/music)) | Experimental |
 | YouTube in game | Planned |
 | Leaderboards (stored scores, daily and weekly charts, `/leaderboards` page) | Experimental |
 | Shared tracks (reused by every player, `/tracks` page) | Experimental |
@@ -89,8 +89,8 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | `PUBLIC_URL` | *(empty)* | Address suggested by the `/connect` page. When empty, derived from the address used to open the page |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`... |
 | `LOG_BODIES` | `false` | `true` logs the body of game requests (binary uploads are logged as their size) |
-| `MUSIC_TOKEN` | *(unset)* | Secret required by the music mod. Required when a music source is configured |
-| `JELLYFIN_URL`, `JELLYFIN_API_KEY`, `JELLYFIN_USER` | *(unset)* | Jellyfin music source, see [mods/music](mods/music#server-requirements) |
+| `MUSIC_TOKEN` | *(unset)* | Secret required to use the music shared by the server. Required when a music source is configured |
+| `JELLYFIN_URL`, `JELLYFIN_API_KEY`, `JELLYFIN_USER` | *(unset)* | Optional: Jellyfin library shared with the players, see [mods/music](mods/music#shared-music-server-hosts). Players connect their own Jellyfin in the mod configuration, without the server |
 
 Requests that the server does not handle yet are logged as `unhandled route`. These logs document what the game expects.
 

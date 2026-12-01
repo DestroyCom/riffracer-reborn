@@ -31,7 +31,7 @@ The server is split into **modules** (`server/src/<module>/index.ts`). Each modu
 | `parse` | Parse-compatible API used by the game: objects stored in SQLite (`DATA_DIR/parse.sqlite`, see `store.ts`), files (tracks, ghosts) in `DATA_DIR/files`; Configuration, Version and News answered by the server; daily and weekly play counters reset at the end of each UTC day and week |
 | `leaderboards` | Read-only JSON API for the website (`/api/leaderboards`), computed from the stored scores and tracks |
 | `web` | Website: project page (`/`), `ParseOctane.dll` patcher (`/connect`), mods (`/mods`), tracks (`/tracks`), leaderboards (`/leaderboards`) |
-| `music` | Music sources for the music mod (`/music/list`, `/music/file`) |
+| `music` | Optional library shared with the players of the music mod (`/music/list`, `/music/file`); players connect their own Jellyfin directly from the mod |
 
 ### Adding a module
 
@@ -81,25 +81,27 @@ Goal: selecting, in the game, a song that is not stored on the player PC (Jellyf
 
 The game lists folders and opens audio files (MP3, OGG, FLAC, WAV) with its own file browser. A mod (DLL loaded by the game) adds a virtual drive to this browser. When a song is selected, the mod downloads it to a local cache, and the game analyses it as usual.
 
-Each new music source must not require changes to the C++ code. Responsibilities are split as follows:
+Two kinds of sources:
 
-- **The mod (C++, `mods/`)** is small and generic. It requests the list of folders and songs from the server, downloads the selected file and hands it to the game. It does not know where the music comes from.
-- **The server (TypeScript)** implements each source: Jellyfin connection, YouTube search, conversion to MP3... Each source is a server module.
+- **Personal sources, in the mod (C++, `mods/music`)**: the player's own Jellyfin server, configured in `riffracer-reborn.ini` and queried directly by the mod. The player's credentials stay on their computer, and a Jellyfin server reachable only on the player's local network works. Sources: `mods/music/src/jellyfin.cpp`.
+- **Shared sources, on the server (TypeScript, `server/src/music`)**: a library shared by the host with the players of a server (`GET /music/list`, `GET /music/file`, protected by `MUSIC_TOKEN`). Its folders appear on the drive next to the personal sources. Sources that need server-side processing (YouTube search, conversion) belong here.
 
 ```
-Game ─► mod (DLL) ─► GET /music/...  ─► server ─► "jellyfin" module
-                                              └─► "youtube" module
+Game ─► mod (DLL) ─► player's Jellyfin                       (personal)
+                 └─► GET /music/... ─► server ─► "jellyfin"   (shared, optional)
                                               └─► ...
 ```
 
-Adding a music source therefore means implementing the `MusicSource` interface (`server/src/music/source.ts`) in `server/src/music/sources/<name>.ts` and registering it in `server/src/music/sources/index.ts`:
+Both sides use the same drive layout and the same naming rules (Windows-valid names, case-insensitive de-duplication): `server/src/music/tree.ts` on the server, `mods/music/src/names.cpp` in the mod.
+
+Adding a shared source means implementing the `MusicSource` interface (`server/src/music/source.ts`) in `server/src/music/sources/<name>.ts` and registering it in `server/src/music/sources/index.ts`:
 - `list(key)`: content of a folder (artists, albums, playlists, search results...);
 - `open(key)`: audio file of a song, in a format decoded by the game (MP3, FLAC, WAV, Ogg Vorbis).
 
-Name sanitisation (Windows rules), de-duplication, path resolution and caching are handled by `server/src/music/tree.ts`, common to every source. The mod implementation is described in [mods/music](../mods/music).
+Adding a personal source means implementing `mod::sources::Source` (`mods/music/src/sources.h`) in the mod. The mod implementation is described in [mods/music](../mods/music).
 
 Constraints:
-- **Credentials**: service credentials (Jellyfin API key, etc.) stay on the server and are never sent to the game.
+- **Credentials**: the player's credentials (Jellyfin password or API key) are only sent to the player's Jellyfin server and never written to the mod log. Credentials of shared sources stay on the server.
 - **Terms of service**: each source must comply with the terms of the service it uses. For YouTube in particular, this must be checked before any implementation.
 - **Mod loading**: the game loads `XINPUT1_3.dll` from its own folder first. A DLL with this name placed next to `Game.exe` is therefore loaded automatically and forwards controller calls to the Windows DLL. Steam file verification does not remove it, since it is not part of the game.
 

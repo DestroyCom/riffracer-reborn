@@ -10,6 +10,12 @@ namespace mod {
 
 // Mod configuration, read from riffracer-reborn.ini next to the DLL.
 struct Config {
+  // [jellyfin]: Jellyfin server of the player.
+  std::wstring jellyfinUrl;       // e.g. http://192.168.1.20:8096
+  std::wstring jellyfinUser;
+  std::wstring jellyfinPassword;  // used when no API key is set (may be empty)
+  std::wstring jellyfinApiKey;
+  // [server]: music shared by a Riff Racer Reborn server (optional).
   std::wstring serverUrl;  // e.g. http://riff.example.com
   std::wstring token;      // MUSIC_TOKEN of the server
   wchar_t driveLetter = L'R';
@@ -17,7 +23,9 @@ struct Config {
   std::wstring modDir;     // directory of the DLL, with trailing backslash
   std::wstring cacheDir;   // with trailing backslash
 
-  bool enabled() const { return !serverUrl.empty() && !token.empty(); }
+  bool jellyfinEnabled() const { return !jellyfinUrl.empty() && !jellyfinUser.empty(); }
+  bool serverEnabled() const { return !serverUrl.empty() && !token.empty(); }
+  bool enabled() const { return jellyfinEnabled() || serverEnabled(); }
 };
 
 const Config& config();

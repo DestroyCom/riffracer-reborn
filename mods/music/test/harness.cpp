@@ -1,6 +1,7 @@
 // Test program for the music mod, run under Wine (see run-wine-test.sh).
 // Loads xinput1_3.dll the way the game does, then calls the same Windows and
 // C runtime functions as the game's file browser and audio decoders.
+// Expects the fake servers of fake-server.mts and the ini written by the CI.
 
 #include <windows.h>
 
@@ -76,8 +77,10 @@ int main() {
   CHECK(GetLogicalDrives() & (1u << ('R' - 'A')), "drive R: listed by GetLogicalDrives");
 
   // Browsing.
+  // Root: the player's Jellyfin, then the music shared by the server (renamed, same name).
   auto root = listDir(L"R:\\*");
-  CHECK(root.size() == 1 && root[0] == L"Jellyfin", "R:\\ contains Jellyfin");
+  CHECK(root.size() == 2 && contains(root, L"Jellyfin") && contains(root, L"Jellyfin (server)"),
+        "R:\\ contains Jellyfin and \"Jellyfin (server)\" (got %u entries)", static_cast<unsigned>(root.size()));
 
   auto jf = listDir(L"R:\\Jellyfin\\*.*");
   CHECK(contains(jf, L".") && contains(jf, L"..") && contains(jf, L"Artists") && contains(jf, L"Albums") &&
@@ -115,7 +118,7 @@ int main() {
   if (f) {
     std::string content = readAll(f);
     fclose(f);
-    CHECK(content == "ID3-INTRO-MP3", "content downloaded from the server (\"%s\")", content.c_str());
+    CHECK(content == "ID3-INTRO-MP3", "content downloaded from Jellyfin (\"%s\")", content.c_str());
   }
 
   HANDLE a = CreateFileA("R:\\Jellyfin\\Albums\\Artist A - Album One\\03 - Finale.flac", GENERIC_READ,
@@ -127,6 +130,27 @@ int main() {
     ReadFile(a, buffer, sizeof(buffer) - 1, &read, nullptr);
     CHECK(GetFileSize(a, nullptr) == 9 && std::string(buffer, read) == "FLAC-DATA", "FLAC content and size");
     CloseHandle(a);
+  }
+
+  // Names from Jellyfin with \u escapes, made valid on Windows; Opus transcoded to MP3.
+  auto cafe = listDir(L"R:\\Jellyfin\\Albums\\Artist A - Caf\u00e9_ Live_\\*");
+  CHECK(contains(cafe, L"01 - \u00c9t\u00e9 _ Hiver.mp3"), "accented names, sanitised (got %u entries)",
+        static_cast<unsigned>(cafe.size()));
+  f = _wfopen(L"R:\\Jellyfin\\Albums\\Artist A - Caf\u00e9_ Live_\\01 - \u00c9t\u00e9 _ Hiver.mp3", L"rb");
+  CHECK(f != nullptr, "_wfopen on a transcoded song");
+  if (f) {
+    std::string content = readAll(f);
+    fclose(f);
+    CHECK(content == "MP3-TRANSCODED", "transcoded content (\"%s\")", content.c_str());
+  }
+
+  // Music shared by the server.
+  f = _wfopen(L"R:\\Jellyfin (server)\\Albums\\Artist A - Album One\\02 - Song.mp3", L"rb");
+  CHECK(f != nullptr, "_wfopen on a song shared by the server");
+  if (f) {
+    std::string content = readAll(f);
+    fclose(f);
+    CHECK(content == "SONG", "content through the server (\"%s\")", content.c_str());
   }
 
   HANDLE w = CreateFileW(song, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);

@@ -1,9 +1,20 @@
 ; Riff Racer Reborn music mod configuration.
 ; Copy this file next to Game.exe as riffracer-reborn.ini and fill it in.
+; At least one music source is required: [jellyfin], [server], or both.
+
+[jellyfin]
+; Your Jellyfin server, as reachable from this computer (local network address is fine).
+url=http://192.168.1.20:8096
+; Jellyfin user whose library and playlists are shown.
+user=
+; Password of this user (leave empty if the user has none)...
+password=
+; ...or an API key (Jellyfin Dashboard -> API Keys, administrators only). Used instead of the password when set.
+api_key=
 
 [server]
-; Address of a Riff Racer Reborn server with a music source configured.
-url=http://riff.example.com
+; Optional: music shared by a Riff Racer Reborn server (ask its host for the address and the token).
+url=
 ; Value of MUSIC_TOKEN on that server.
 token=
 
