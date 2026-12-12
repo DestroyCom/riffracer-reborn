@@ -14,6 +14,7 @@
 #include "json.h"
 #include "network_config.h"
 #include "parse_octane.h"
+#include "parse_store.h"
 
 namespace mod::relay {
 
@@ -263,6 +264,50 @@ void forward(SOCKET s, const httpd::Request& r) {
       GetTickCount() - started, e.sent ? "" : " ", e.sent ? "" : e.error.c_str());
 }
 
+// Offline server (g_choice == -1): created once the choice is made, one request at a time.
+parse::Store* g_offline = nullptr;
+CRITICAL_SECTION g_offlineLock;
+
+parse::Store* makeOfflineStore(unsigned port) {
+  const std::wstring dir = dataDir() + L"offline\\";
+  CreateDirectoryW(dir.c_str(), nullptr);
+  CreateDirectoryW((dir + L"files").c_str(), nullptr);
+  parse::FileAccess files;
+  files.read = [](const std::string& path) -> std::optional<std::string> {
+    std::string data;
+    if (!readFile(fromUtf8(path), data)) return std::nullopt;
+    return data;
+  };
+  files.write = [](const std::string& path, const std::string& data) { return writeFile(fromUtf8(path), data); };
+  files.rename = [](const std::string& from, const std::string& to) {
+    return MoveFileExW(fromUtf8(from).c_str(), fromUtf8(to).c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+  };
+  // Passwords of the game's accounts (generated from the Steam id), salted.
+  auto hash = [](const std::string& password, const std::string& salt) { return sha256Hex(salt + password); };
+  InitializeCriticalSection(&g_offlineLock);
+  return new parse::Store(toUtf8(dir), "http://127.0.0.1:" + std::to_string(port), files, hash);
+}
+
+int64_t nowMs() {
+  FILETIME ft;
+  GetSystemTimeAsFileTime(&ft);
+  const int64_t ticks = (static_cast<int64_t>(ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
+  return ticks / 10000 - 11644473600000LL;
+}
+
+void offline(SOCKET s, const httpd::Request& r) {
+  parse::HttpRequest request{r.method, r.path, r.query, r.body, ""};
+  auto token = r.headers.find("x-parse-session-token");
+  if (token != r.headers.end()) request.sessionToken = token->second;
+  parse::HttpResponse response;
+  {
+    Lock lock(g_offlineLock);
+    response = g_offline->handle(request, nowMs());
+  }
+  reply(s, response.status, response.contentType, response.body);
+  log(L"relay (offline): %hs %hs -> %u", r.method.c_str(), r.path.c_str(), response.status);
+}
+
 DWORD WINAPI clientThread(void* param) {
   ReentryGuard guard;
   SOCKET s = static_cast<SOCKET>(reinterpret_cast<UINT_PTR>(param));
@@ -273,6 +318,8 @@ DWORD WINAPI clientThread(void* param) {
     WaitForSingleObject(g_ready, kProbeTimeoutMs + 1000);
     if (g_choice >= 0) {
       forward(s, r);
+    } else if (g_choice == -1 && g_offline) {
+      offline(s, r);
     } else {
       reply(s, 503, "application/json; charset=utf-8", "{\"code\":100,\"error\":\"No server available.\"}");
     }
@@ -323,6 +370,7 @@ DWORD WINAPI relayThread(void*) {
     } else if (g_choice >= 0) {
       log(L"ParseOctane.dll redirected to the relay (http://127.0.0.1:%u), server: %ls", g_port, g_upstream.c_str());
     } else {
+      g_offline = makeOfflineStore(g_port);
       log(L"ParseOctane.dll redirected to the relay (http://127.0.0.1:%u), offline server", g_port);
     }
   }

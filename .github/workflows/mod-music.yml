@@ -45,7 +45,7 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -Imods/music/src -o unit \
             mods/music/test/unit.cpp mods/music/src/json.cpp mods/music/src/names.cpp \
             mods/music/src/youtube_data.cpp mods/music/src/parse_octane.cpp \
-            mods/music/src/parse_query.cpp mods/music/src/network_config.cpp
+            mods/music/src/parse_query.cpp mods/music/src/network_config.cpp mods/music/src/parse_store.cpp
           ./unit
       - name: Build the test program
         run: |
@@ -151,6 +151,10 @@ jobs:
           printf '[youtube]\r\nenabled=1\r\nsearch1=Canalla\r\ntools_url=http://127.0.0.1:5201/bad\r\n[network]\r\nserver1=http://127.0.0.1:5199\r\n' > work/riffracer-reborn.ini
           (cd work && ./harness.exe --tools-bad) || status=$?
           annotate "Mod log (bad tools)" work/riffracer-reborn.log
+          # Fourth run: no server answers, the offline server of the mod answers the game.
+          printf '[network]\r\nport=5146\r\nserver1=http://127.0.0.1:1\r\noffline=1\r\n' > work/riffracer-reborn.ini
+          (cd work && ./harness.exe --offline) || status=$?
+          annotate "Mod log (offline)" work/riffracer-reborn.log
           # The real .NET runtime loads the mod's copy of ParseOctane.dll (the game's path).
           csc=/c/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe
           rm -f work/ParseOctane.dll

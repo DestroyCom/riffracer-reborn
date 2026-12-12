@@ -446,6 +446,34 @@ static void relayChecks(const std::wstring& dir) {
   }
 }
 
+// Fourth run of the CI: no server answers, the mod's offline server answers the game.
+static void offlineChecks(const std::wstring& dir) {
+  const unsigned relayPort = 5146;
+  CHECK(slotOf(readThrough(dir + L"ParseOctane.dll")) == "http://127.0.0.1:5146",
+        "offline: ParseOctane.dll points to the relay");
+  HttpReply version = httpTo(relayPort, "GET", "/classes/Version", "", false, "");
+  CHECK(version.status == 200 && has(version.body, "\"Ver\":100"), "offline: Version answered (%d)", version.status);
+  HttpReply created = httpTo(relayPort, "POST", "/classes/Track", "{\"Title\":\"Offline song\",\"Plays\":1}", false, "");
+  CHECK(created.status == 201 && has(created.body, "\"objectId\""), "offline: track created (%d %s)", created.status,
+        created.body.c_str());
+  HttpReply found = httpTo(relayPort, "GET", "/classes/Track?where=%7B%22Title%22%3A%22Offline%20song%22%7D", "", false, "");
+  CHECK(found.status == 200 && has(found.body, "Offline song"), "offline: track found by a query (%s)", found.body.c_str());
+  HttpReply upload = httpTo(relayPort, "POST", "/files/run.ghost", "GHOST-OFFLINE", false, "");
+  const std::string prefix = "\"url\":\"http://127.0.0.1:5146/files/data/";
+  const size_t at = upload.body.find(prefix);
+  CHECK(upload.status == 201 && at != std::string::npos, "offline: ghost stored (%s)", upload.body.c_str());
+  if (at != std::string::npos) {
+    const size_t start = at + 7 + std::string("http://127.0.0.1:5146").size();
+    const std::string path = upload.body.substr(start, upload.body.find('"', start) - start);
+    HttpReply file = httpTo(relayPort, "GET", path, "", false, "");
+    CHECK(file.status == 200 && file.body == "GHOST-OFFLINE", "offline: ghost read back (%d)", file.status);
+  }
+  wchar_t local[MAX_PATH] = L"";
+  GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
+  CHECK(has(readFile(std::wstring(local) + L"\\RiffRacerReborn\\offline\\Track.json"), "Offline song"),
+        "offline: tracks saved on this PC");
+}
+
 int main(int argc, char** argv) {
   WSADATA wsa;
   WSAStartup(MAKEWORD(2, 2), &wsa);
@@ -472,6 +500,12 @@ int main(int argc, char** argv) {
   DWORD xr = getState ? getState(0, state) : 0xFFFFFFFF;
   CHECK(xr == ERROR_SUCCESS || xr == ERROR_DEVICE_NOT_CONNECTED, "XInputGetState forwarded (result %lu)", xr);
 
+  if (argc > 1 && std::string(argv[1]) == "--offline") {
+    offlineChecks(dir);
+    printf("%d failure(s)\n", g_failures);
+    if (g_ci && g_failures) printf("::error title=%d failed check(s)::%s\n", g_failures, g_failed.c_str() + 3);
+    return g_failures == 0 ? 0 : 1;
+  }
   relayChecks(dir);
   {
     // Opened for writing, the file is never redirected: this is the file on disk.

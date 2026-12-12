@@ -3,6 +3,9 @@
 //   g++ -std=c++17 -Isrc test/unit.cpp src/json.cpp src/names.cpp src/youtube_data.cpp -o unit && ./unit
 
 #include <cstdio>
+#include <fstream>
+#include <sstream>
+#include <sys/stat.h>
 #include <string>
 #include <vector>
 
@@ -11,6 +14,7 @@
 #include "parse_octane.h"
 #include "parse_query.h"
 #include "network_config.h"
+#include "parse_store.h"
 #include "youtube_data.h"
 
 static int g_failures = 0;
@@ -195,6 +199,134 @@ static void chooseServerTests() {
   CHECK(chooseServer(empty, {}) == -1, "no server: offline");
 }
 
+static mod::parse::FileAccess nativeFiles() {
+  mod::parse::FileAccess f;
+  f.read = [](const std::string& path) -> std::optional<std::string> {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return std::nullopt;
+    std::ostringstream out;
+    out << in.rdbuf();
+    return out.str();
+  };
+  f.write = [](const std::string& path, const std::string& data) {
+    const std::string tmp = path + ".tmp";
+    {
+      std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+      if (!out) return false;
+      out << data;
+    }
+    return std::rename(tmp.c_str(), path.c_str()) == 0;
+  };
+  f.rename = [](const std::string& from, const std::string& to) { return std::rename(from.c_str(), to.c_str()) == 0; };
+  return f;
+}
+
+static std::string tempDir() {
+  char pattern[] = "/tmp/riff-offline-XXXXXX";
+  std::string dir = mkdtemp(pattern);
+  mkdir((dir + "/files").c_str(), 0700);
+  return dir + "/";
+}
+
+static mod::parse::Store offlineStore(const std::string& dir) {
+  return mod::parse::Store(dir, "http://127.0.0.1:5146", nativeFiles(),
+                           [](const std::string& p, const std::string& salt) { return salt + "#" + p; });
+}
+
+static void offlineStoreTests() {
+  using mod::parse::HttpRequest;
+  const int64_t day1 = 1765530000000;  // 2025-12-12 (a Friday), 09:00 UTC
+  const std::string dir = tempDir();
+  auto store = offlineStore(dir);
+  auto call = [&](const std::string& method, const std::string& target, const std::string& body = "",
+                  const std::string& token = "", int64_t now = 1765530000000) {
+    HttpRequest r;
+    r.method = method;
+    const size_t q = target.find('?');
+    r.path = target.substr(0, q);
+    if (q != std::string::npos) r.query = target.substr(q + 1);
+    r.body = body;
+    r.sessionToken = token;
+    return store.handle(r, now);
+  };
+
+  auto created = call("POST", "/classes/Score", R"({"Score":10,"SongID":"t1"})");
+  const std::string id = parsed(created.body)["objectId"].str();
+  CHECK(created.status == 201 && id.size() == 10 && parsed(created.body)["createdAt"].str() == "2025-12-12T09:00:00.000Z",
+        "offline: object created");
+  auto got = call("GET", "/classes/Score/" + id);
+  CHECK(got.status == 200 && parsed(got.body)["Score"].num() == 10, "offline: object read back");
+  auto put = call("PUT", "/classes/Score/" + id, R"({"Score":{"__op":"Increment","amount":5}})");
+  CHECK(put.status == 200 && parsed(put.body)["Score"].num() == 15 && parsed(put.body)["updatedAt"].isString(),
+        "offline: increment returns the new value");
+  auto query = call("POST", "/classes/Score", R"({"_method":"GET","where":"{\"SongID\":\"t1\"}"})");
+  CHECK(query.status == 200 && parsed(query.body)["results"].size() == 1, "offline: query sent as POST _method GET");
+  auto viaGet = call("GET", "/classes/Score?where=%7B%22SongID%22%3A%22nope%22%7D&count=1");
+  CHECK(parsed(viaGet.body)["results"].size() == 0 && parsed(viaGet.body)["count"].num() == 0,
+        "offline: query string decoded");
+  auto batch = call("POST", "/batch",
+                    R"({"requests":[{"method":"POST","path":"/1/classes/Ghost","body":{"A":1}},)"
+                    R"({"method":"PUT","path":"/1/classes/Ghost/missing","body":{"A":2}}]})");
+  CHECK(parsed(batch.body).at(0)["success"]["objectId"].isString() &&
+            parsed(batch.body).at(1)["error"]["code"].num() == 101,
+        "offline: batch with a success and an error");
+  CHECK(call("DELETE", "/classes/Score/" + id).status == 200 && call("GET", "/classes/Score/" + id).status == 404,
+        "offline: delete");
+
+  auto signup = call("POST", "/users", R"({"username":"steam_1","password":"pw","Name":"Bob"})");
+  const std::string token = parsed(signup.body)["sessionToken"].str();
+  CHECK(signup.status == 201 && !token.empty(), "offline: signup");
+  CHECK(parsed(call("POST", "/users", R"({"username":"steam_1","password":"x"})").body)["code"].num() == 202,
+        "offline: duplicate user refused");
+  CHECK(parsed(call("GET", "/login?username=steam_1&password=bad").body)["code"].num() == 101, "offline: bad password");
+  auto login = call("GET", "/login?username=steam_1&password=pw");
+  CHECK(login.status == 200 && parsed(login.body)["Name"].str() == "Bob" &&
+            parsed(login.body)["_hashed_password"].isNull(),
+        "offline: login, private fields hidden");
+  CHECK(parsed(call("GET", "/users/me", "", token).body)["username"].str() == "steam_1", "offline: users/me");
+  CHECK(parsed(call("GET", "/users/me").body)["code"].num() == 209, "offline: users/me without session");
+
+  auto config = call("GET", "/classes/Configuration");
+  CHECK(parsed(config.body)["results"].at(0)["TrackConversionCost"].num() == 0, "offline: track conversion is free");
+  auto news = call("GET", "/classes/News");
+  bool ascii = !news.body.empty();
+  for (unsigned char c : news.body) ascii &= c < 128;
+  CHECK(ascii && parsed(news.body)["results"].at(0)["en"].str().find("offline") != std::string::npos,
+        "offline: news in plain ASCII");
+  CHECK(parsed(call("GET", "/classes/Version").body)["results"].at(0)["Ver"].num() == 100, "offline: version");
+
+  auto upload = call("POST", "/files/run.ghost", "GHOST\x01" "DATA");
+  const std::string url = parsed(upload.body)["url"].str();
+  CHECK(upload.status == 201 && url.rfind("http://127.0.0.1:5146/files/data/", 0) == 0, "offline: file stored");
+  auto file = call("GET", url.substr(std::string("http://127.0.0.1:5146").size()));
+  CHECK(file.status == 200 && file.body == "GHOST\x01" "DATA" && file.contentType == "application/octet-stream",
+        "offline: file read back");
+  CHECK(call("GET", "/files/data/..%2Fsecret").status == 404, "offline: file names cannot leave the folder");
+
+  call("POST", "/classes/Track", R"({"Title":"T","PlaysDaily":5,"PlaysWeekly":7})", "", day1);
+  auto again = offlineStore(dir);
+  HttpRequest r;
+  r.method = "GET";
+  r.path = "/classes/Track";
+  auto tracks = again.handle(r, day1 + 24LL * 3600 * 1000);  // Saturday: new day, same week
+  CHECK(parsed(tracks.body)["results"].size() == 1, "offline: data kept on disk");
+  CHECK(parsed(tracks.body)["results"].at(0)["PlaysDaily"].num() == 0 &&
+            parsed(tracks.body)["results"].at(0)["PlaysWeekly"].num() == 7,
+        "offline: daily counter reset, weekly kept");
+
+  {
+    std::ofstream bad(dir + "Broken.json");
+    bad << "[{\"a\":";
+  }
+  r.path = "/classes/Broken";
+  auto broken = again.handle(r, day1);
+  std::ifstream kept(dir + "Broken.json.bad");
+  CHECK(broken.status == 200 && parsed(broken.body)["results"].size() == 0 && kept.good(),
+        "offline: unreadable class file kept aside, class empty");
+  r.path = "/classes/..%2Fx";
+  CHECK(again.handle(r, day1).status == 400, "offline: invalid class name refused");
+}
+
 int main() {
   Value v;
   std::string error;
@@ -349,6 +481,7 @@ int main() {
   parseQueryTests();
   fileUrlTests();
   chooseServerTests();
+  offlineStoreTests();
 
   printf("%d failure(s)\n", g_failures);
   return g_failures == 0 ? 0 : 1;
