@@ -145,6 +145,34 @@ int main() {
             yt::failedFolderName(false).find(L"riffracer-reborn.log") != std::wstring::npos,
         "placeholder folder names");
 
+  // YouTube addresses typed in the search.
+  CHECK(yt::videoIdFromUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ") == "dQw4w9WgXcQ", "watch address");
+  CHECK(yt::videoIdFromUrl(" youtube.com/watch?feature=share&v=dQw4w9WgXcQ#t=10 ") == "dQw4w9WgXcQ",
+        "watch address without scheme, v not first");
+  CHECK(yt::videoIdFromUrl("https://youtu.be/dQw4w9WgXcQ?si=abc") == "dQw4w9WgXcQ", "youtu.be address");
+  CHECK(yt::videoIdFromUrl("https://m.youtube.com/shorts/dQw4w9WgXcQ") == "dQw4w9WgXcQ", "shorts address");
+  CHECK(yt::videoIdFromUrl("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RDAMVM") == "dQw4w9WgXcQ",
+        "YouTube Music address");
+  CHECK(yt::videoIdFromUrl("daft punk").empty(), "words are no address");
+  CHECK(yt::videoIdFromUrl("https://example.com/watch?v=dQw4w9WgXcQ").empty(), "other site");
+  CHECK(yt::videoIdFromUrl("https://www.youtube.com/watch?v=../../x").empty(), "invalid id");
+  CHECK(yt::videoIdFromUrl("https://www.youtube.com/playlist?list=PLx").empty(), "playlist has no video");
+  CHECK(yt::isPlaylistUrl("https://www.youtube.com/playlist?list=PLx"), "playlist address");
+  CHECK(!yt::isPlaylistUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), "video is no playlist");
+  CHECK(!yt::isPlaylistUrl("list=PLx"), "words are no playlist");
+  CHECK(yt::videoUrl("abc") == "https://www.youtube.com/watch?v=abc", "video address");
+  {
+    yt::Listing single;
+    std::string error;
+    bool ok = yt::parseListing(
+        R"({"_type":"video","id":"dQw4w9WgXcQ","title":"Never","channel":"Rick","duration":213})", single, error);
+    CHECK(ok && single.title == "Never" && single.videos.size() == 1 && single.videos[0].id == "dQw4w9WgXcQ" &&
+              single.videos[0].channel == "Rick",
+          "single video listing");
+    ok = yt::parseListing(R"({"id":"live9","title":"Live","duration":null,"is_live":true})", single, error);
+    CHECK(ok && single.videos.empty() && single.title == "Live", "single live video is left out");
+  }
+
   printf("%d failure(s)\n", g_failures);
   return g_failures == 0 ? 0 : 1;
 }

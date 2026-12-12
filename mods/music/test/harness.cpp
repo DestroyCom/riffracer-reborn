@@ -219,6 +219,35 @@ static void youtubeDrive(const std::wstring& dir) {
   auto found = results(L"R:\\YouTube\\Search\\say _hi_ & bye\\*");
   CHECK(found.size() == 1 && found[0] == L"Fake Channel - say _hi_ & bye.mp3", "new search results listed in the game");
 
+  // YouTube links typed in the search: a video becomes a search of its address, a playlist
+  // is added to the playlists, another site is refused.
+  HttpReply linked = http("POST", "/api/youtube/search", R"({"query":"https://youtu.be/LinkVid01?si=share"})");
+  CHECK(linked.status == 200 && has(linked.body, "\"key\":\"s/q/https://www.youtube.com/watch?v=LinkVid01\""),
+        "video link sent from the settings page (%s)", linked.body.c_str());
+  for (int i = 0; i < 150 && !has(linked.body, "\"state\":\"ready\""); ++i) {
+    Sleep(200);
+    linked = http("GET", "/api/youtube/results?key=s%2Fq%2Fhttps%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DLinkVid01");
+  }
+  CHECK(has(linked.body, "\"state\":\"ready\"") && has(linked.body, "\"title\":\"Linked song\""),
+        "video link fetched (%s)", linked.body.c_str());
+  GetPrivateProfileStringW(L"youtube", L"search3", L"", saved, 256, ini.c_str());
+  CHECK(std::wstring(saved) == L"https://www.youtube.com/watch?v=LinkVid01", "video link saved as search3");
+  CHECK(contains(entries(L"R:\\YouTube\\Search\\*"), L"Linked song"), "video link folder named after the video");
+  auto linkedSongs = results(L"R:\\YouTube\\Search\\Linked song\\*");
+  CHECK(linkedSongs.size() == 1 && linkedSongs[0] == L"Linker - Linked song.mp3", "video link song listed in the game");
+  HttpReply playlistLink =
+      http("POST", "/api/youtube/search", R"({"query":"https://www.youtube.com/playlist?list=PLlinked"})");
+  CHECK(playlistLink.status == 200 && has(playlistLink.body, "\"key\":\"p/https://www.youtube.com/playlist?list=PLlinked\""),
+        "playlist link sent from the search (%s)", playlistLink.body.c_str());
+  bool playlistSaved = false;
+  for (int i = 1; i <= 9 && !playlistSaved; ++i) {
+    GetPrivateProfileStringW(L"youtube", (L"playlist" + std::to_wstring(i)).c_str(), L"", saved, 256, ini.c_str());
+    playlistSaved = std::wstring(saved) == L"https://www.youtube.com/playlist?list=PLlinked";
+  }
+  CHECK(playlistSaved, "playlist link added to the playlists");
+  CHECK(http("POST", "/api/youtube/search", R"({"query":"https://example.com/watch?v=abc"})").status == 400,
+        "link of another site refused");
+
   // Fetching a song: kept in riffracer-reborn-youtube, listed in Downloaded, fetched once.
   FILE* f = _wfopen(result, L"rb");
   CHECK(f != nullptr, "_wfopen on a YouTube result");

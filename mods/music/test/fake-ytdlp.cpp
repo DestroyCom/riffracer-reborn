@@ -5,6 +5,7 @@
 // - --version: prints 2026.12.01;  -U: exits 0;
 // - --flat-playlist -J ... ytsearch20:<q>: one result titled <q> (plus a live stream);
 // - --flat-playlist -J ... <url with list=>: playlist "Road trip", 3 entries, the last with id "fail";
+// - --flat-playlist -J ... watch?v=<id>: the single video <id>, titled "Linked song";
 // - -o <template> ... watch?v=<id>: writes <id>.mp3 ("ID3fake-<id>", "ID3TPE1fake-<id>" with
 //   --embed-metadata, as if tagged with an artist); id "fail" writes fail.webm and exits 1;
 // - with FAKE_YTDLP_FAIL set in the environment: every call fails (YouTube unreachable).
@@ -101,6 +102,12 @@ int main() {
           "{\"id\":\"pl1\",\"title\":\"First\",\"channel\":\"Band\",\"duration\":100},"
           "{\"id\":\"pl2\",\"title\":\"Second\",\"channel\":\"Band\",\"duration\":110},"
           "{\"id\":\"fail\",\"title\":\"Broken\",\"channel\":\"Band\",\"duration\":120}]}\n");
+      return 0;
+    }
+    size_t v = target.find("watch?v=");
+    if (v != std::string::npos) {
+      out("{\"_type\":\"video\",\"id\":" + jsonQuote(target.substr(v + 8)) +
+          ",\"title\":\"Linked song\",\"channel\":\"Linker\",\"duration\":180}\n");
       return 0;
     }
     return 1;

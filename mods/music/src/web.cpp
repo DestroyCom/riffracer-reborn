@@ -11,7 +11,8 @@
 //   POST /api/sources          Jellyfin and server settings, saved
 //   POST /api/test             Jellyfin and server settings, tested (not saved)
 //   POST /api/youtube          {enabled, searches, playlists}, saved
-//   POST /api/youtube/search   {query}: saved as a search, fetched in the background
+//   POST /api/youtube/search   {query}: words or a video address saved as a search, a playlist
+//                              address added to the playlists; fetched in the background
 //   GET  /api/youtube/results?key=s/q/<query>|p/<url>
 //   POST /api/tools/install, /api/tools/update
 
@@ -399,6 +400,25 @@ void handle(SOCKET s, const Request& r) {
     std::wstring query = field(body, "query");
     if (query.empty()) return fail(s, 400, "empty search");
     SourceSettings settings = sourceSettings();
+    // A YouTube address instead of words: a playlist is added to the playlists, a video is
+    // saved as a search of its address (one song, its folder named after the video).
+    const std::string text = toUtf8(query);
+    if (youtube::isPlaylistUrl(text)) {
+      bool known = false;
+      for (const auto& url : settings.youtubePlaylists) known = known || lower(url) == lower(query);
+      if (!known) {
+        settings.youtubePlaylists.push_back(query);
+        if (!save(settings)) return fail(s, 500, "cannot write riffracer-reborn.ini");
+        log(L"YouTube playlist saved from the settings page");
+      }
+      return json(s, 200, resultsJson("p/" + text));
+    }
+    const std::string id = youtube::videoIdFromUrl(text);
+    if (!id.empty()) {
+      query = fromUtf8(youtube::videoUrl(id));
+    } else if (lower(query).rfind(L"http://", 0) == 0 || lower(query).rfind(L"https://", 0) == 0) {
+      return fail(s, 400, "not a YouTube address");
+    }
     const std::wstring* saved = nullptr;
     for (const auto& q : settings.youtubeSearches) {
       if (lower(q) == lower(query)) saved = &q;

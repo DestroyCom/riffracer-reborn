@@ -16,16 +16,24 @@ struct Video {
 };
 
 struct Listing {
-  std::string title;  // playlist title, empty for a search
+  std::string title;  // playlist or video title, empty for a search
   std::vector<Video> videos;
 };
 
 // A YouTube video id: 1 to 64 characters among A-Z a-z 0-9 _ - (it names a file).
 bool validId(const std::string& id);
 
-// Reads the output of `yt-dlp --flat-playlist -J` (search or playlist). Live streams,
-// upcoming streams, entries without a duration and invalid ids are dropped.
+// Reads the output of `yt-dlp --flat-playlist -J` (search, playlist or single video). Live
+// streams, upcoming streams, entries without a duration and invalid ids are dropped.
 bool parseListing(const std::string& ytdlpJson, Listing& out, std::string& error);
+
+// Id of the video a YouTube address points to (youtube.com/watch?v=, /shorts/, /live/,
+// /embed/, youtu.be/, m. and music. hosts, with or without https://), else "".
+std::string videoIdFromUrl(const std::string& text);
+// True when `text` is a YouTube address with a playlist (a list= parameter).
+bool isPlaylistUrl(const std::string& text);
+// Address yt-dlp is given for a video: https://www.youtube.com/watch?v=<id>.
+std::string videoUrl(const std::string& id);
 
 // "<Channel> - <Title>.mp3" (no channel: "<Title>.mp3"), valid on Windows.
 std::wstring fileName(const Video& v);

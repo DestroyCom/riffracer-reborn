@@ -97,11 +97,107 @@ bool validId(const std::string& id) {
   return true;
 }
 
+namespace {
+
+std::string lowerAscii(std::string s) {
+  for (char& c : s) {
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  }
+  return s;
+}
+
+// Path and query of a YouTube address ("watch?v=..."), with `host` set to its lowercase
+// host; false when `text` is not a youtube.com or youtu.be address.
+bool youtubePath(const std::string& text, std::string& host, std::string& rest) {
+  std::string s = text;
+  const char* const blank = " \t\r\n";
+  const size_t first = s.find_first_not_of(blank);
+  s = first == std::string::npos ? "" : s.substr(first, s.find_last_not_of(blank) + 1 - first);
+  std::string l = lowerAscii(s);
+  size_t start = 0;
+  if (l.rfind("https://", 0) == 0) start = 8;
+  else if (l.rfind("http://", 0) == 0) start = 7;
+  size_t slash = l.find('/', start);
+  if (slash == std::string::npos) return false;
+  host = l.substr(start, slash - start);
+  static const char* const kHosts[] = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
+                                       "youtu.be", "www.youtu.be"};
+  bool known = false;
+  for (const char* h : kHosts) known = known || host == h;
+  if (!known) return false;
+  rest = s.substr(slash + 1);
+  return true;
+}
+
+// Value of the `name` parameter of a query string ("watch?v=x&list=y"), else "".
+std::string parameter(const std::string& rest, const std::string& name) {
+  size_t q = rest.find('?');
+  if (q == std::string::npos) return "";
+  size_t pos = q + 1;
+  while (pos < rest.size()) {
+    size_t end = rest.find_first_of("&#", pos);
+    if (end == std::string::npos) end = rest.size();
+    std::string pair = rest.substr(pos, end - pos);
+    if (pair.rfind(name + "=", 0) == 0) return pair.substr(name.size() + 1);
+    if (end < rest.size() && rest[end] == '#') break;
+    pos = end + 1;
+  }
+  return "";
+}
+
+// First path segment after `prefix` ("shorts/<id>?..."), else "".
+std::string segmentAfter(const std::string& rest, const std::string& prefix) {
+  if (rest.rfind(prefix, 0) != 0) return "";
+  std::string id = rest.substr(prefix.size());
+  return id.substr(0, id.find_first_of("/?&#"));
+}
+
+}  // namespace
+
+std::string videoIdFromUrl(const std::string& text) {
+  std::string host, rest;
+  if (!youtubePath(text, host, rest)) return "";
+  std::string id;
+  if (host == "youtu.be" || host == "www.youtu.be") {
+    id = rest.substr(0, rest.find_first_of("/?&#"));
+  } else if (rest.rfind("watch", 0) == 0) {
+    id = parameter(rest, "v");
+  } else {
+    for (const char* prefix : {"shorts/", "live/", "embed/", "v/"}) {
+      if (id.empty()) id = segmentAfter(rest, prefix);
+    }
+  }
+  return validId(id) && id.size() <= 20 ? id : "";
+}
+
+bool isPlaylistUrl(const std::string& text) {
+  std::string host, rest;
+  return youtubePath(text, host, rest) && !parameter(rest, "list").empty();
+}
+
+std::string videoUrl(const std::string& id) {
+  return "https://www.youtube.com/watch?v=" + id;
+}
+
 bool parseListing(const std::string& ytdlpJson, Listing& out, std::string& error) {
   json::Value root;
   if (!json::parse(ytdlpJson, root, error)) return false;
   const json::Value& entries = root["entries"];
   if (!entries.isArray()) {
+    // A single video (address of a video): the root is the video itself.
+    if (root["_type"].str("video") == "video" && validId(root["id"].str())) {
+      std::string live = root["live_status"].str();
+      bool isLive = (root["is_live"].type == json::Value::Type::Bool && root["is_live"].boolean) ||
+                    live == "is_live" || live == "is_upcoming";
+      double duration = root["duration"].num();
+      out = Listing{};
+      out.title = root["title"].str();
+      if (!isLive && duration > 0) {
+        out.videos.push_back(
+            Video{root["id"].str(), root["title"].str(), root["channel"].str(root["uploader"].str()), duration});
+      }
+      return true;
+    }
     error = "yt-dlp output has no entries";
     return false;
   }

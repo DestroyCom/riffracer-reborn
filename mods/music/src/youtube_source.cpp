@@ -345,8 +345,12 @@ void prefetch(const std::vector<Video>& videos) {
   }
 }
 
+// What yt-dlp lists for a key: a search, the address of a video saved as a search, or a playlist.
 std::string listingTarget(const std::string& key) {
-  if (key.rfind("s/q/", 0) == 0) return "ytsearch20:" + key.substr(4);
+  if (key.rfind("s/q/", 0) == 0) {
+    const std::string id = youtube::videoIdFromUrl(key.substr(4));
+    return id.empty() ? "ytsearch20:" + key.substr(4) : youtube::videoUrl(id);
+  }
   if (key.rfind("p/", 0) == 0) return key.substr(2);
   return "";
 }
@@ -504,7 +508,19 @@ class YoutubeSource : public Source {
     if (key == "s") {
       items.push_back(folder(L"New search", "s/new"));
       for (const std::wstring& query : settings_.youtubeSearches) {
-        items.push_back(folder(query, "s/q/" + toUtf8(query)));
+        const std::string searchKey = "s/q/" + toUtf8(query);
+        const std::string id = youtube::videoIdFromUrl(toUtf8(query));
+        if (id.empty()) {
+          items.push_back(folder(query, searchKey));
+          continue;
+        }
+        // Address of a video: the folder takes the title of the video once fetched.
+        youtube::Listing listing;
+        int64_t storedAt = 0;
+        const bool stored = loadStored(searchKey, listing, storedAt);
+        if (!stored || !fresh(storedAt)) requestListing(searchKey, listingTarget(searchKey));
+        items.push_back(folder(stored && !listing.title.empty() ? fromUtf8(listing.title) : L"Video " + fromUtf8(id),
+                               searchKey));
       }
       return true;
     }
