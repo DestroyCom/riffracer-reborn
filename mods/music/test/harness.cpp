@@ -603,7 +603,7 @@ int main(int argc, char** argv) {
         "settings page: saved search and YouTube on (status %d)", pageState.status);
 
   // Game servers: [network] server1 is closed, server2 is the fake server.
-  HttpReply net = http("GET", "/api/network", "", false);
+  HttpReply net = http("GET", "/api/network");
   CHECK(has(net.body, "\"mode\":\"server\",\"active\":\"http://127.0.0.1:5199\"") &&
             has(net.body, "{\"server\":\"http://127.0.0.1:1\",\"result\":\"unreachable\"}"),
         "servers: the first one that answers is used (%s)", net.body.c_str());
