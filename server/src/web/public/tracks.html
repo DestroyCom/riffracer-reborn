@@ -6,7 +6,23 @@
 <meta name="color-scheme" content="dark light">
 <title>Tracks · Riff Racer Reborn</title>
 <meta name="description" content="Tracks converted by the players of this Riff Racer server, searchable by song, artist and genre.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%2314000C'/%3E%3Cpath d='M5 14h3l2-6 3 12 3-9 2 3h5' fill='none' stroke='%23FF3DFF' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/brand/riff-racer-reborn-monogram-dark.svg">
+<link rel="apple-touch-icon" href="/brand/riff-racer-reborn-app-icon-1024.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#14000C" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFF7FD" media="(prefers-color-scheme: light)">
+<!-- Link previews. The server makes og:image and og:url absolute for each request. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Riff Racer Reborn">
+<meta property="og:title" content="Tracks · Riff Racer Reborn">
+<meta property="og:description" content="Tracks converted by the players of this Riff Racer server, searchable by song, artist and genre.">
+<meta property="og:url" content="">
+<meta property="og:image" content="/brand/riff-racer-reborn-og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Riff Racer Reborn">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -15,14 +31,17 @@
 <header class="topbar">
   <div class="container topbar__inner">
     <a class="brand" href="/">
-      <svg class="brand__mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect class="frame" x="0.5" y="0.5" width="27" height="27" rx="7"/><path class="wave" d="M5 14h3l2-6 3 12 3-9 2 3h5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>Riff Racer Reborn</span>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="/brand/riff-racer-reborn-logo-light.svg">
+        <img class="brand__logo" src="/brand/riff-racer-reborn-logo-dark.svg" alt="Riff Racer Reborn" width="219" height="40">
+      </picture>
     </a>
     <nav class="nav" data-i18n-attr="aria-label:nav.label" aria-label="Main">
       <a class="nav__link" href="/connect" data-i18n="nav.connect">Connect the game</a>
       <a class="nav__link" href="/mods" data-i18n="nav.mods">Mods</a>
       <a class="nav__link" href="/tracks" aria-current="page" data-i18n="nav.tracks">Tracks</a>
       <a class="nav__link" href="/leaderboards" data-i18n="nav.leaderboards">Leaderboards</a>
+      <a class="nav__link" href="/ideas" data-i18n="nav.ideas">Ideas</a>
       <a class="nav__link" href="https://github.com/DestroyCom/riffracer-reborn">GitHub<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
       <div class="lang" role="group" data-i18n-attr="aria-label:nav.lang" aria-label="Language">
         <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
@@ -56,6 +75,7 @@
   <div class="container footer__inner">
     <p data-i18n="footer.disclaimer">Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.</p>
     <p data-i18n-html="footer.based">Based on <a href="https://github.com/rebane2001/riffapi-local">riffapi-local</a> by rebane2001.</p>
+    <p data-i18n-html="footer.credit">Made by <a href="http://portfolio.stroyco.eu/">StroyCo</a> · <a href="https://github.com/DestroyCom/riffracer-reborn">Source code on GitHub</a></p>
   </div>
 </footer>
 
@@ -71,6 +91,7 @@ const STRINGS = {
     "nav.mods": "Mods",
     "nav.tracks": "Tracks",
     "nav.leaderboards": "Leaderboards",
+    "nav.ideas": "Ideas",
     "nav.lang": "Language",
     "intro.title": "Tracks",
     "intro.text": "Tracks converted by the players of this server. A song already converted by someone is not converted again: the game downloads the existing track, so every player races on the same track.",
@@ -99,7 +120,8 @@ const STRINGS = {
     "error": "The tracks could not be loaded.",
     "unknown": "Unknown",
     "footer.disclaimer": "Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.",
-    "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001."
+    "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001.",
+    "footer.credit": "Made by <a href=\"http://portfolio.stroyco.eu/\">StroyCo</a> · <a href=\"https://github.com/DestroyCom/riffracer-reborn\">Source code on GitHub</a>"
   },
   fr: {
     "page.title": "Pistes · Riff Racer Reborn",
@@ -109,6 +131,7 @@ const STRINGS = {
     "nav.mods": "Mods",
     "nav.tracks": "Pistes",
     "nav.leaderboards": "Classements",
+    "nav.ideas": "Idées",
     "nav.lang": "Langue",
     "intro.title": "Pistes",
     "intro.text": "Pistes converties par les joueurs de ce serveur. Un morceau déjà converti par quelqu’un n’est pas reconverti : le jeu télécharge la piste existante, et tous les joueurs courent sur la même piste.",
@@ -137,7 +160,8 @@ const STRINGS = {
     "error": "Les pistes n’ont pas pu être chargées.",
     "unknown": "Inconnu",
     "footer.disclaimer": "Projet communautaire non officiel, sans lien avec l’éditeur de Riff Racer. Aucun fichier du jeu n’est distribué par ce site.",
-    "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001."
+    "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001.",
+    "footer.credit": "Réalisé par <a href=\"http://portfolio.stroyco.eu/\">StroyCo</a> · <a href=\"https://github.com/DestroyCom/riffracer-reborn\">Code source sur GitHub</a>"
   }
 };
 
@@ -234,8 +258,8 @@ function render() {
               el("td", { class: "num-col", text: length(tr.duration) }),
               el("td", { class: "num-col hide-sm", text: tr.tempo ? fmt(tr.tempo) : "—" }),
               el("td", { class: "num-col", text: fmt(tr.plays) }),
-              el("td", { class: "hide-sm" }, tr.best ? [el("a", { href: `/leaderboards#player/${encodeURIComponent(tr.best.playerId)}`, text: tr.best.player }), el("span", { class: "sub", text: fmt(tr.best.score) })] : "—"),
-              el("td", { class: "hide-sm", text: tr.uploader || "—" }),
+              el("td", { class: "hide-sm" }, tr.best ? [el("a", { href: `/players/${encodeURIComponent(tr.best.playerId)}`, text: tr.best.player }), el("span", { class: "sub", text: fmt(tr.best.score) })] : "—"),
+              el("td", { class: "hide-sm" }, tr.uploader && tr.uploaderId ? el("a", { href: `/players/${encodeURIComponent(tr.uploaderId)}`, text: tr.uploader }) : tr.uploader || "—"),
               el("td", { class: "num-col hide-sm", text: date(tr.createdAt) }),
             ),
           ),

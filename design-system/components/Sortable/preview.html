@@ -1,0 +1,15 @@
+<!-- @dsCard group="Data" height=240 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  const [items, setItems] = React.useState([{id:"1",t:"Nightcall"},{id:"2",t:"Turbo Killer"},{id:"3",t:"Resonance"}]);
+  return h(S.Sortable,{value:items,onValueChange:setItems,getItemValue:i=>i.id},
+    h(S.SortableContent,{className:"grid gap-2 w-[340px]"}, items.map(i => h(S.SortableItem,{key:i.id,value:i.id,className:"flex items-center gap-3 rounded-md border bg-card px-3 py-2 text-sm"},
+      h(S.SortableItemHandle,{asChild:true},h(S.Button,{variant:"ghost",size:"icon",className:"size-7","aria-label":"Déplacer"},"⋮⋮")), i.t))),
+    h(S.SortableOverlay,null, h("div",{className:"rounded-md bg-primary/10 size-full"})));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

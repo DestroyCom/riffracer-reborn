@@ -6,7 +6,23 @@
 <meta name="color-scheme" content="dark light">
 <title>Connect the game · Riff Racer Reborn</title>
 <meta name="description" content="Patches ParseOctane.dll in the browser so that Riff Racer connects to this server.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%2314000C'/%3E%3Cpath d='M5 14h3l2-6 3 12 3-9 2 3h5' fill='none' stroke='%23FF3DFF' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/brand/riff-racer-reborn-monogram-dark.svg">
+<link rel="apple-touch-icon" href="/brand/riff-racer-reborn-app-icon-1024.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#14000C" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFF7FD" media="(prefers-color-scheme: light)">
+<!-- Link previews. The server makes og:image and og:url absolute for each request. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Riff Racer Reborn">
+<meta property="og:title" content="Connect the game · Riff Racer Reborn">
+<meta property="og:description" content="Patches ParseOctane.dll in the browser so that Riff Racer connects to this server.">
+<meta property="og:url" content="">
+<meta property="og:image" content="/brand/riff-racer-reborn-og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Riff Racer Reborn">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -15,14 +31,17 @@
 <header class="topbar">
   <div class="container topbar__inner">
     <a class="brand" href="/">
-      <svg class="brand__mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect class="frame" x="0.5" y="0.5" width="27" height="27" rx="7"/><path class="wave" d="M5 14h3l2-6 3 12 3-9 2 3h5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>Riff Racer Reborn</span>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="/brand/riff-racer-reborn-logo-light.svg">
+        <img class="brand__logo" src="/brand/riff-racer-reborn-logo-dark.svg" alt="Riff Racer Reborn" width="219" height="40">
+      </picture>
     </a>
     <nav class="nav" data-i18n-attr="aria-label:nav.label" aria-label="Main">
       <a class="nav__link" href="/connect" aria-current="page" data-i18n="nav.connect">Connect the game</a>
       <a class="nav__link" href="/mods" data-i18n="nav.mods">Mods</a>
       <a class="nav__link" href="/tracks" data-i18n="nav.tracks">Tracks</a>
       <a class="nav__link" href="/leaderboards" data-i18n="nav.leaderboards">Leaderboards</a>
+      <a class="nav__link" href="/ideas" data-i18n="nav.ideas">Ideas</a>
       <a class="nav__link" href="https://github.com/DestroyCom/riffracer-reborn">GitHub<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
       <div class="lang" role="group" data-i18n-attr="aria-label:nav.lang" aria-label="Language">
         <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
@@ -104,6 +123,31 @@
     </li>
   </ol>
 
+  <section class="section" aria-labelledby="next-title">
+    <h2 class="section-title" id="next-title" data-i18n="next.title">What next?</h2>
+    <p class="prose" data-i18n="next.text">Start the game and race on a song of your computer: the server converts it into a track. To race on more music, add the music mod.</p>
+    <ul class="features features--fit">
+      <li class="feature">
+        <span class="badge badge--progress" data-i18n="next.experimental">Experimental</span>
+        <h3 class="feature__title" data-i18n-html="next.jellyfin.title"><a href="/mods">Your Jellyfin library</a></h3>
+        <p class="feature__text" data-i18n="next.jellyfin.text">Your own music server, browsed from the in-game file browser.</p>
+      </li>
+      <li class="feature">
+        <span class="badge badge--progress" data-i18n="next.experimental">Experimental</span>
+        <h3 class="feature__title" data-i18n-html="next.youtube.title"><a href="/mods">YouTube</a></h3>
+        <p class="feature__text" data-i18n="next.youtube.text">Search YouTube or paste a link, then race on the songs. Optional, off by default.</p>
+      </li>
+      <li class="feature">
+        <span class="badge badge--available" data-i18n="next.available">Available</span>
+        <h3 class="feature__title" data-i18n-html="next.community.title"><a href="/tracks">Tracks</a> and <a href="/leaderboards">leaderboards</a></h3>
+        <p class="feature__text" data-i18n="next.community.text">Tracks converted by the players and the best scores of this server.</p>
+      </li>
+    </ul>
+    <div>
+      <a class="btn btn--outline" href="/mods" data-i18n="next.mods">Install the music mod</a>
+    </div>
+  </section>
+
   <section class="section" aria-labelledby="faq-title">
     <h2 class="section-title" id="faq-title" data-i18n="faq.title">Questions</h2>
     <div class="faq">
@@ -125,6 +169,7 @@
   <div class="container footer__inner">
     <p data-i18n="footer.disclaimer">Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.</p>
     <p data-i18n-html="footer.based">Based on <a href="https://github.com/rebane2001/riffapi-local">riffapi-local</a> by rebane2001.</p>
+    <p data-i18n-html="footer.credit">Made by <a href="http://portfolio.stroyco.eu/">StroyCo</a> · <a href="https://github.com/DestroyCom/riffracer-reborn">Source code on GitHub</a></p>
   </div>
 </footer>
 
@@ -145,6 +190,7 @@ const STRINGS = {
     "nav.mods": "Mods",
     "nav.tracks": "Tracks",
     "nav.leaderboards": "Leaderboards",
+    "nav.ideas": "Ideas",
     "nav.lang": "Language",
     "intro.title": "Connect the game",
     "intro.text": "The official Riff Racer servers are closed. Without a server, the game no longer converts songs into tracks. This page patches <code class=\"inline-code\">ParseOctane.dll</code> so that the game connects to this server instead.",
@@ -173,13 +219,25 @@ const STRINGS = {
     "s4.text": "Replace the original <code class=\"inline-code\">ParseOctane.dll</code> in the game folder with the downloaded file, then start the game.",
     "download": "Download ParseOctane.dll",
     "done": "Done. The game will connect to {address}.",
+    "next.title": "What next?",
+    "next.text": "Start the game and race on a song of your computer: the server converts it into a track. To race on more music, add the music mod.",
+    "next.experimental": "Experimental",
+    "next.available": "Available",
+    "next.jellyfin.title": "<a href=\"/mods\">Your Jellyfin library</a>",
+    "next.jellyfin.text": "Your own music server, browsed from the in-game file browser.",
+    "next.youtube.title": "<a href=\"/mods\">YouTube</a>",
+    "next.youtube.text": "Search YouTube or paste a link, then race on the songs. Optional, off by default.",
+    "next.community.title": "<a href=\"/tracks\">Tracks</a> and <a href=\"/leaderboards\">leaderboards</a>",
+    "next.community.text": "Tracks converted by the players and the best scores of this server.",
+    "next.mods": "Install the music mod",
     "faq.title": "Questions",
     "faq.q1": "The game connects to the old server again",
     "faq.a1": "Steam file verification and game updates restore the original <code>ParseOctane.dll</code>. The procedure has to be repeated.",
     "faq.q2": "Reverting the change",
     "faq.a2": "Restore the copy of the original file, or patch the file again with another address.",
     "footer.disclaimer": "Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.",
-    "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001."
+    "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001.",
+    "footer.credit": "Made by <a href=\"http://portfolio.stroyco.eu/\">StroyCo</a> · <a href=\"https://github.com/DestroyCom/riffracer-reborn\">Source code on GitHub</a>"
   },
   fr: {
     "page.title": "Connecter le jeu · Riff Racer Reborn",
@@ -189,6 +247,7 @@ const STRINGS = {
     "nav.mods": "Mods",
     "nav.tracks": "Pistes",
     "nav.leaderboards": "Classements",
+    "nav.ideas": "Idées",
     "nav.lang": "Langue",
     "intro.title": "Connecter le jeu",
     "intro.text": "Les serveurs officiels de Riff Racer sont fermés. Sans serveur, le jeu ne convertit plus les morceaux en pistes. Cette page modifie <code class=\"inline-code\">ParseOctane.dll</code> pour que le jeu se connecte à ce serveur.",
@@ -217,13 +276,25 @@ const STRINGS = {
     "s4.text": "Remplacer le <code class=\"inline-code\">ParseOctane.dll</code> d’origine dans le dossier du jeu par le fichier téléchargé, puis lancer le jeu.",
     "download": "Télécharger ParseOctane.dll",
     "done": "Terminé. Le jeu se connectera à {address}.",
+    "next.title": "Et ensuite ?",
+    "next.text": "Lancer le jeu et faire une course sur un morceau de votre ordinateur : le serveur le convertit en piste. Pour courir sur plus de musique, ajouter le mod musique.",
+    "next.experimental": "Expérimental",
+    "next.available": "Disponible",
+    "next.jellyfin.title": "<a href=\"/mods\">Votre bibliothèque Jellyfin</a>",
+    "next.jellyfin.text": "Votre propre serveur de musique, parcouru depuis le navigateur de fichiers du jeu.",
+    "next.youtube.title": "<a href=\"/mods\">YouTube</a>",
+    "next.youtube.text": "Rechercher sur YouTube ou coller un lien, puis courir sur les morceaux. Facultatif, désactivé par défaut.",
+    "next.community.title": "<a href=\"/tracks\">Pistes</a> et <a href=\"/leaderboards\">classements</a>",
+    "next.community.text": "Les pistes converties par les joueurs et les meilleurs scores de ce serveur.",
+    "next.mods": "Installer le mod musique",
     "faq.title": "Questions",
     "faq.q1": "Le jeu se connecte de nouveau à l’ancien serveur",
     "faq.a1": "La vérification des fichiers Steam et les mises à jour du jeu restaurent le <code>ParseOctane.dll</code> d’origine. La procédure est à refaire.",
     "faq.q2": "Annuler la modification",
     "faq.a2": "Restaurer la copie du fichier d’origine, ou modifier à nouveau le fichier avec une autre adresse.",
     "footer.disclaimer": "Projet communautaire non officiel, sans lien avec l’éditeur de Riff Racer. Aucun fichier du jeu n’est distribué par ce site.",
-    "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001."
+    "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001.",
+    "footer.credit": "Réalisé par <a href=\"http://portfolio.stroyco.eu/\">StroyCo</a> · <a href=\"https://github.com/DestroyCom/riffracer-reborn\">Code source sur GitHub</a>"
   }
 };
 

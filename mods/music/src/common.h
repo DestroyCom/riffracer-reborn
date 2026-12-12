@@ -5,11 +5,12 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace mod {
 
 // Music sources configured in riffracer-reborn.ini. They can be changed while the
-// game runs (settings window): read them with sourceSettings(), which returns a copy.
+// game runs (settings page): read them with sourceSettings(), which returns a copy.
 struct SourceSettings {
   // [jellyfin]: Jellyfin server of the player.
   std::wstring jellyfinUrl;       // e.g. http://192.168.1.20:8096
@@ -19,6 +20,10 @@ struct SourceSettings {
   // [server]: music shared by a Riff Racer Reborn server (optional).
   std::wstring serverUrl;  // e.g. http://riff.example.com
   std::wstring token;      // MUSIC_TOKEN of the server
+  // [youtube]: YouTube search and playlists, fetched with yt-dlp on this PC (off by default).
+  bool youtubeEnabled = false;
+  std::vector<std::wstring> youtubeSearches;   // saved queries (search1, search2...), in order
+  std::vector<std::wstring> youtubePlaylists;  // playlist URLs (playlist1, playlist2...), in order
 
   bool jellyfinEnabled() const { return !jellyfinUrl.empty() && !jellyfinUser.empty(); }
   bool serverEnabled() const { return !serverUrl.empty() && !token.empty(); }
@@ -31,6 +36,12 @@ struct Config {
   std::wstring modDir;     // directory of the DLL, with trailing backslash
   std::wstring cacheDir;   // with trailing backslash
   std::wstring iniPath;    // riffracer-reborn.ini next to the DLL
+  std::wstring youtubeDir;  // songs fetched from YouTube, never trimmed (trailing backslash)
+  std::wstring toolsDir;    // yt-dlp.exe and ffmpeg.exe (trailing backslash)
+  std::wstring toolsUrl;    // [youtube] tools_url: where the tools are downloaded from (empty: GitHub)
+  unsigned youtubePrefetch = 3;  // [youtube] prefetch: first songs of a listing fetched in advance (0 to 20)
+  unsigned webPort = 5145;       // [web] port of the settings page (the next free one up to +9)
+  bool webBrowser = true;        // [web] browser: open the settings page in the web browser
 };
 
 const Config& config();

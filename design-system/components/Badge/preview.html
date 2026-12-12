@@ -1,0 +1,12 @@
+<!-- @dsCard group="Display" height=90 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6 flex flex-wrap items-center gap-3"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  return h(F,null, h(S.Badge,null,"Nouveau record"), h(S.Badge,{variant:"secondary"},"Synthwave"), h(S.Badge,{variant:"outline"},"128 BPM"),
+    h(S.Badge,{variant:"destructive"},"Fichier illisible"), h(S.Badge,{variant:"outline-valid"},"Analysé"), h(S.Badge,{variant:"outline-destructive"},"Échec"));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

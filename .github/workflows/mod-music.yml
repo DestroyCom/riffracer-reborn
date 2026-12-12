@@ -12,11 +12,13 @@ on:
       - "mods/music/**"
       - "server/**"
       - ".github/workflows/mod-music.yml"
+      - "brand/**"
   pull_request:
     paths:
       - "mods/music/**"
       - "server/**"
       - ".github/workflows/mod-music.yml"
+      - "brand/**"
   workflow_dispatch:
 
 concurrency:
@@ -38,13 +40,16 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake \
             -DCMAKE_BUILD_TYPE=Release -DMOD_VERSION="$version"
           cmake --build mods/music/build
-      - name: Unit tests (JSON reader, file names)
+      - name: Unit tests (JSON reader, file names, YouTube data)
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -Imods/music/src -o unit \
-            mods/music/test/unit.cpp mods/music/src/json.cpp mods/music/src/names.cpp
+            mods/music/test/unit.cpp mods/music/src/json.cpp mods/music/src/names.cpp \
+            mods/music/src/youtube_data.cpp
           ./unit
       - name: Build the test program
-        run: i686-w64-mingw32-g++ -std=c++17 -Wall -O1 -static -o mods/music/build/harness.exe mods/music/test/harness.cpp
+        run: |
+          i686-w64-mingw32-g++ -std=c++17 -Wall -O1 -static -o mods/music/build/harness.exe mods/music/test/harness.cpp -lws2_32
+          i686-w64-mingw32-g++ -std=c++17 -Wall -O1 -static -o mods/music/build/fake-ytdlp.exe mods/music/test/fake-ytdlp.cpp
       - name: Package
         run: |
           mkdir -p dist
@@ -52,6 +57,7 @@ jobs:
           cp mods/music/riffracer-reborn.ini.example dist/
           cp mods/music/README.md dist/README.md
           cp LICENSE dist/LICENSE
+          cp brand/LICENSE.md dist/LICENSE-logo.md
           cp mods/music/third_party/minhook/LICENSE.txt dist/LICENSE-MinHook.txt
       - uses: actions/upload-artifact@v4
         with:
@@ -60,7 +66,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: harness
-          path: mods/music/build/harness.exe
+          path: |
+            mods/music/build/harness.exe
+            mods/music/build/fake-ytdlp.exe
 
   test-windows:
     needs: build
@@ -83,15 +91,32 @@ jobs:
       - name: End-to-end test
         shell: bash
         run: |
-          # No [jellyfin] section: the harness fills it through the settings window (R:\Settings).
+          # No [jellyfin] section: the harness fills it through the settings page (HTTP, [web] port).
+          # YouTube enabled; its tools are installed by the mod from a fake release (port 5201):
+          # the fake yt-dlp as yt-dlp.exe, and in a zip (made with Windows' tar.exe) as ffmpeg.exe.
           cat > work/riffracer-reborn.ini <<'EOF'
           [server]
           url=http://127.0.0.1:5199
           token=test-token
+          [youtube]
+          enabled=1
+          search1=Canalla
+          playlist1=https://www.youtube.com/playlist?list=PLtest
+          tools_url=http://127.0.0.1:5201/good
           [drive]
           letter=R
+          [web]
+          port=5150
+          browser=0
           EOF
-          npx tsx mods/music/test/fake-server.mts 5199 > server.log 2>&1 &
+          mkdir -p tools/good tools/stage/ffmpeg-test/bin
+          cp work/fake-ytdlp.exe tools/good/yt-dlp.exe
+          cp work/fake-ytdlp.exe tools/stage/ffmpeg-test/bin/ffmpeg.exe
+          /c/Windows/System32/tar.exe -a -cf tools/good/ffmpeg.zip -C tools/stage ffmpeg-test
+          (cd tools/good && sha256sum yt-dlp.exe > SHA2-256SUMS && sha256sum ffmpeg.zip > checksums.sha256)
+          cp -r tools/good tools/bad
+          echo "$(printf '0%.0s' $(seq 64))  yt-dlp.exe" > tools/bad/SHA2-256SUMS
+          FAKE_TOOLS_DIR="$PWD/tools" npx tsx mods/music/test/fake-server.mts 5199 > server.log 2>&1 &
           for i in $(seq 1 100); do grep -q ready server.log && break; sleep 0.3; done
           status=0
           (cd work && ./harness.exe) || status=$?
@@ -102,8 +127,9 @@ jobs:
           }
           annotate "Mod log" work/riffracer-reborn.log
           annotate "Server log" server.log
+          annotate "yt-dlp calls" work/riffracer-reborn-tools/fake-ytdlp.log
           # Each song downloaded once (the second opening uses the cache); two password logins:
-          # the Test button of the settings window, then the music source.
+          # the Test button of the settings page, then the music source.
           expected='{"downloads":{"t1":1,"t2":1,"t3":1,"t4":1},"logins":2}'
           downloads="$(curl -s http://127.0.0.1:5200/downloads)"
           echo "::notice title=Jellyfin downloads and logins::$downloads"
@@ -112,6 +138,14 @@ jobs:
           if grep -q -e 's3cret' -e 'test-token' work/riffracer-reborn.log; then
             echo "::error::a secret was written to the mod log"; status=1
           fi
+          # Second run with YouTube disabled: no YouTube folder.
+          printf '[server]\r\nurl=http://127.0.0.1:5199\r\ntoken=test-token\r\n[youtube]\r\nenabled=0\r\n' > work/riffracer-reborn.ini
+          (cd work && ./harness.exe --youtube-off) || status=$?
+          # Third run: tools with a wrong checksum are rejected.
+          rm -rf work/riffracer-reborn-tools work/riffracer-reborn-youtube
+          printf '[youtube]\r\nenabled=1\r\nsearch1=Canalla\r\ntools_url=http://127.0.0.1:5201/bad\r\n' > work/riffracer-reborn.ini
+          (cd work && ./harness.exe --tools-bad) || status=$?
+          annotate "Mod log (bad tools)" work/riffracer-reborn.log
           exit $status
 
   release:

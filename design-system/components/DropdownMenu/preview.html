@@ -1,0 +1,18 @@
+<!-- @dsCard group="Overlays" height=260 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6 items-start"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  return h(S.DropdownMenu,{defaultOpen:true,modal:false},
+    h(S.DropdownMenuTrigger,{asChild:true},h(S.Button,{variant:"outline"},"Actions")),
+    h(S.DropdownMenuContent,{align:"start",className:"w-56"},
+      h(S.DropdownMenuLabel,null,"Nightcall"), h(S.DropdownMenuSeparator,null),
+      h(S.DropdownMenuItem,null,"Jouer", h(S.DropdownMenuShortcut,null,"⏎")),
+      h(S.DropdownMenuItem,null,"Réanalyser la piste"),
+      h(S.DropdownMenuCheckboxItem,{checked:true},"Favori"),
+      h(S.DropdownMenuSeparator,null), h(S.DropdownMenuItem,{variant:"destructive"},"Retirer de la bibliothèque")));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

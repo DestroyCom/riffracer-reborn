@@ -4,7 +4,10 @@ import type { ParseObject } from "../store.js";
 /**
  * Leaderboards computed from the objects stored by the game:
  * - Track: { Title, Artist, Genre, Plays, PlaysDaily, PlaysWeekly, Uploader, ... }
- * - Score: { SongID (Track objectId), Owner (Steam account id), PlayerAlias, Score, Finishes, ... }
+ * - Score: { SongID (Track objectId), Owner (Steam account id), PlayerAlias, Score, Finishes, Mode, ... }
+ *
+ * Only scores of game mode 0 count (`Mode` missing counts as 0): it is the only mode of
+ * the PC game, other values are ignored.
  *
  * Steam account ids are never published: players are identified by an opaque id
  * derived from the account id with a server secret.
@@ -21,6 +24,8 @@ export interface TrackSummary {
   artist: string;
   genre: string;
   uploader: string;
+  /** Opaque public id of the uploader (never the account id), null when unknown. */
+  uploaderId: string | null;
   /** Song length in seconds. */
   duration: number;
   /** Beats per minute. */
@@ -62,11 +67,18 @@ export interface PlayerEntry {
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
+/** Online account id as a string (the game sends it as a string or a number). */
+export function ownerOf(v: unknown): string {
+  return typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
+}
+
 export class Leaderboards {
   private readonly tracks = new Map<string, ParseObject>();
   /** Best score of each player on each track, sorted by score (rank order). */
   private readonly boards = new Map<string, TrackEntry[]>();
   private readonly players = new Map<string, { name: string; lastPlayed: string }>();
+  /** Scores that count (game mode 0, with a song and an owner). */
+  readonly scores: ParseObject[] = [];
 
   constructor(
     tracks: ParseObject[],
@@ -78,8 +90,10 @@ export class Leaderboards {
     const best = new Map<string, Map<string, ParseObject>>();
     for (const s of scores) {
       const song = text(s.SongID);
-      const owner = text(s.Owner) || (typeof s.Owner === "number" ? String(s.Owner) : "");
-      if (!song || !owner) continue;
+      const owner = ownerOf(s.Owner);
+      // Mode 0, or no Mode at all: "1", null or any other value is another game mode.
+      if (!song || !owner || (s.Mode !== undefined && s.Mode !== 0)) continue;
+      this.scores.push(s);
       const bySong = best.get(song) ?? new Map<string, ParseObject>();
       best.set(song, bySong);
       const current = bySong.get(owner);
@@ -88,7 +102,8 @@ export class Leaderboards {
       // Display name: the alias of the most recent score of the player.
       const id = this.playerId(owner);
       const known = this.players.get(id);
-      if (!known || s.updatedAt > known.lastPlayed) {
+      // Same timestamp: the later object wins (objects come in insertion order).
+      if (!known || s.updatedAt >= known.lastPlayed) {
         this.players.set(id, { name: text(s.PlayerAlias) || known?.name || "?", lastPlayed: s.updatedAt });
       }
     }
@@ -114,11 +129,12 @@ export class Leaderboards {
     }
   }
 
-  private playerId(owner: string): string {
+  /** Opaque public id of a player, derived from the online account id. */
+  playerId(owner: string): string {
     return createHmac("sha256", this.secret).update(owner).digest("base64url").slice(0, 12);
   }
 
-  private summary(t: ParseObject): TrackSummary {
+  summary(t: ParseObject): TrackSummary {
     const board = this.boards.get(t.objectId) ?? [];
     const top = board[0];
     return {
@@ -127,6 +143,7 @@ export class Leaderboards {
       artist: text(t.Artist),
       genre: text(t.Genre),
       uploader: text(t.Uploader),
+      uploaderId: ownerOf(t.UploaderID) ? this.playerId(ownerOf(t.UploaderID)) : null,
       duration: Math.round(num(t.Span)),
       tempo: Math.round(num(t.Tempo)),
       plays: num(t.Plays),
@@ -150,7 +167,8 @@ export class Leaderboards {
     return t ? { track: this.summary(t), scores: this.boards.get(id) ?? [] } : undefined;
   }
 
-  private entriesOf(playerId: string): PlayerEntry[] {
+  /** Best score of a player on each track raced, most recent first. */
+  entriesOf(playerId: string): PlayerEntry[] {
     const out: PlayerEntry[] = [];
     for (const [song, board] of this.boards) {
       const entry = board.find((e) => e.playerId === playerId);
@@ -185,10 +203,5 @@ export class Leaderboards {
       })
       .filter((p) => p.entries > 0)
       .sort((a, b) => b.firsts - a.firsts || b.podiums - a.podiums || b.entries - a.entries || a.name.localeCompare(b.name));
-  }
-
-  player(id: string): { player: PlayerSummary; scores: PlayerEntry[] } | undefined {
-    const player = this.playerList().find((p) => p.id === id);
-    return player ? { player, scores: this.entriesOf(id) } : undefined;
   }
 }

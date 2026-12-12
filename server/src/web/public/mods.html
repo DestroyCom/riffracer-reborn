@@ -6,7 +6,23 @@
 <meta name="color-scheme" content="dark light">
 <title>Mods · Riff Racer Reborn</title>
 <meta name="description" content="Mods for Riff Racer: music sources in the in-game file browser.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%2314000C'/%3E%3Cpath d='M5 14h3l2-6 3 12 3-9 2 3h5' fill='none' stroke='%23FF3DFF' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/brand/riff-racer-reborn-monogram-dark.svg">
+<link rel="apple-touch-icon" href="/brand/riff-racer-reborn-app-icon-1024.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#14000C" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFF7FD" media="(prefers-color-scheme: light)">
+<!-- Link previews. The server makes og:image and og:url absolute for each request. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Riff Racer Reborn">
+<meta property="og:title" content="Mods · Riff Racer Reborn">
+<meta property="og:description" content="Mods for Riff Racer: music sources in the in-game file browser.">
+<meta property="og:url" content="">
+<meta property="og:image" content="/brand/riff-racer-reborn-og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Riff Racer Reborn">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -15,14 +31,17 @@
 <header class="topbar">
   <div class="container topbar__inner">
     <a class="brand" href="/">
-      <svg class="brand__mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect class="frame" x="0.5" y="0.5" width="27" height="27" rx="7"/><path class="wave" d="M5 14h3l2-6 3 12 3-9 2 3h5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>Riff Racer Reborn</span>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="/brand/riff-racer-reborn-logo-light.svg">
+        <img class="brand__logo" src="/brand/riff-racer-reborn-logo-dark.svg" alt="Riff Racer Reborn" width="219" height="40">
+      </picture>
     </a>
     <nav class="nav" data-i18n-attr="aria-label:nav.label" aria-label="Main">
       <a class="nav__link" href="/connect" data-i18n="nav.connect">Connect the game</a>
       <a class="nav__link" href="/mods" aria-current="page" data-i18n="nav.mods">Mods</a>
       <a class="nav__link" href="/tracks" data-i18n="nav.tracks">Tracks</a>
       <a class="nav__link" href="/leaderboards" data-i18n="nav.leaderboards">Leaderboards</a>
+      <a class="nav__link" href="/ideas" data-i18n="nav.ideas">Ideas</a>
       <a class="nav__link" href="https://github.com/DestroyCom/riffracer-reborn">GitHub<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
       <div class="lang" role="group" data-i18n-attr="aria-label:nav.lang" aria-label="Language">
         <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
@@ -46,6 +65,7 @@
         <h3 class="feature__title" data-i18n="music.title">Music mod: Jellyfin</h3>
         <p class="feature__text" data-i18n="music.text">Adds a drive to the in-game file browser with your own Jellyfin music library. The mod connects to your Jellyfin server directly, from your computer. Songs are downloaded when selected.</p>
         <p class="feature__text small" data-i18n-html="music.file">File: <code class="inline-code">xinput1_3.dll</code>. Windows, Linux and Steam Deck (Proton).</p>
+        <p class="feature__text small" data-i18n-html="music.settings"></p>
         <p class="feature__text small" id="music-sources"></p>
         <p>
           <a class="btn btn--primary btn--sm" id="download" href="/downloads/riffracer-reborn-music-mod.zip" download>
@@ -55,12 +75,35 @@
         </p>
         <p class="feature__text small" id="download-missing" hidden data-i18n-html="download.missing">This server does not provide the file. It is also available in the <a href="https://github.com/DestroyCom/riffracer-reborn/releases/latest">releases</a>.</p>
       </li>
-      <li class="feature feature--planned">
-        <span class="badge badge--planned" data-i18n="status.planned">Planned</span>
+      <li class="feature">
+        <span class="badge badge--progress" data-i18n="status.experimental">Experimental</span>
         <h3 class="feature__title" data-i18n="youtube.title">Music source: YouTube</h3>
-        <p class="feature__text" data-i18n="youtube.text">Songs from YouTube in the same drive, as an additional source of the music mod.</p>
+        <p class="feature__text" data-i18n-html="youtube.text">Included in the music mod, off by default: YouTube searches and playlists in the same drive, downloaded on your PC with yt-dlp. Against YouTube's terms of service; enable it in R:\Settings only if you accept that. Windows only for now.</p>
       </li>
     </ul>
+  </section>
+
+  <section class="section" aria-labelledby="standalone-title">
+    <h2 class="section-title" id="standalone-title" data-i18n="standalone.title">Without Riff Racer Reborn</h2>
+    <p class="prose" data-i18n="standalone.text">The mod does not need this server: your Jellyfin library and YouTube are reached from your computer. The game itself needs a server, or a replacement for it, to convert a new song into a track. Any of the options below works with the mod.</p>
+    <ul class="features features--fit">
+      <li class="feature">
+        <h3 class="feature__title" data-i18n-html="standalone.reborn.title"><a href="/connect">This server</a></h3>
+        <p class="feature__text" data-i18n="standalone.reborn.text">Shared tracks, leaderboards, ghosts and player profiles, plus the library shared by the host, if any.</p>
+      </li>
+      <li class="feature">
+        <h3 class="feature__title" data-i18n-html="standalone.other.title">Another community server</h3>
+        <p class="feature__text" data-i18n-html="standalone.other.text">For example <a href="https://riffapi.hobune.stream/">riffapi.hobune.stream</a> by rebane2001: tracks are converted, but no new score is saved. Or a server run at home, such as <a href="https://github.com/rebane2001/riffapi-local">riffapi-local</a> or the one of <a href="https://github.com/Aftonstjarna/ReRiff">ReRiff</a>.</p>
+      </li>
+      <li class="feature">
+        <h3 class="feature__title" data-i18n-html="standalone.offline.title">Offline, without a server</h3>
+        <p class="feature__text" data-i18n-html="standalone.offline.text"><a href="https://github.com/moylien/RiffRacer-Offline">RiffRacer-Offline</a> by moylien replaces the three Parse DLLs of the game: new tracks work without any server. It does not touch <code class="inline-code">xinput1_3.dll</code>, so both can be installed together.</p>
+      </li>
+    </ul>
+    <p class="note">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+      <span data-i18n="standalone.note">Without this server, the library shared by its host is not available, and scores and tracks stay with the server or the offline replacement you use. The mod has been tested with Riff Racer Reborn; the other combinations are not tested yet.</span>
+    </p>
   </section>
 
   <section class="section" aria-labelledby="install-title">
@@ -105,6 +148,13 @@
           <p class="step__text" data-i18n-html="i4.text">The drive <code class="inline-code">R:</code> appears in the in-game file browser. A file <code class="inline-code">riffracer-reborn.log</code> next to the mod records the connection and the downloads.</p>
         </div>
       </li>
+      <li class="step card">
+        <span class="num" aria-hidden="true">5</span>
+        <div class="step__body">
+          <h3 class="step__title" data-i18n="i5.title">Play your music</h3>
+          <p class="step__text" data-i18n-html="i5.text"></p>
+        </div>
+      </li>
     </ol>
     <p class="note">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
@@ -122,6 +172,7 @@
   <div class="container footer__inner">
     <p data-i18n="footer.disclaimer">Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.</p>
     <p data-i18n-html="footer.based">Based on <a href="https://github.com/rebane2001/riffapi-local">riffapi-local</a> by rebane2001.</p>
+    <p data-i18n-html="footer.credit">Made by <a href="http://portfolio.stroyco.eu/">StroyCo</a> · <a href="https://github.com/DestroyCom/riffracer-reborn">Source code on GitHub</a></p>
   </div>
 </footer>
 
@@ -141,30 +192,43 @@ const STRINGS = {
     "nav.mods": "Mods",
     "nav.tracks": "Tracks",
     "nav.leaderboards": "Leaderboards",
+    "nav.ideas": "Ideas",
     "nav.lang": "Language",
     "intro.title": "Mods",
-    "intro.text": "Mods add music sources to the in-game file browser. The mod is a single file copied into the game folder and configured through a text file. Deleting the file removes the mod.",
+    "intro.text": "Mods add music sources to the in-game file browser. The mod is a single file copied into the game folder, set up from a page in your web browser. Deleting the file removes the mod.",
     "list.title": "Available mods",
     "status.experimental": "Experimental",
     "status.planned": "Planned",
-    "music.title": "Music mod: Jellyfin",
-    "music.text": "Adds a drive to the in-game file browser with your own Jellyfin music library. The mod connects to your Jellyfin server directly, from your computer. Songs are downloaded when selected.",
+    "music.title": "Music mod",
+    "music.text": "Adds a drive R: to the in-game file browser with your own Jellyfin music library, the library shared by a Riff Racer Reborn server and, if you enable it, YouTube. The mod connects from your computer; songs are downloaded when selected.",
     "music.file": "File: <code class=\"inline-code\">xinput1_3.dll</code>. Windows, Linux and Steam Deck (Proton).",
+    "music.settings": "Settings: open <code class=\"inline-code\">R:\\Settings</code> in the game, a page opens in your web browser (<code class=\"inline-code\">http://127.0.0.1:5145/</code>). The game keeps running while you use it.",
     "music.sources": "This server also shares a library ({sources}): with the [server] section below, it appears next to yours.",
     "music.none": "This server does not share a library: the drive shows your Jellyfin library.",
     "download": "Download",
     "download.missing": "This server does not provide the file. It is also available in the <a href=\"https://github.com/DestroyCom/riffracer-reborn/releases/latest\">releases</a>.",
     "youtube.title": "Music source: YouTube",
-    "youtube.text": "Songs from YouTube in the same drive, as an additional source of the music mod.",
+    "youtube.text": "Included in the music mod, off by default. Once enabled in the settings page, type words or paste the link of a YouTube video or playlist in its search: the songs appear in <code class=\"inline-code\">R:\\YouTube\\Search</code> and <code class=\"inline-code\">R:\\YouTube\\Playlists</code>. yt-dlp and ffmpeg (about 100 MB) are downloaded the first time, from their official releases. Against YouTube's terms of service: enable it only if you accept that. Windows only for now.",
+    "standalone.title": "Without Riff Racer Reborn",
+    "standalone.text": "The mod does not need this server: your Jellyfin library and YouTube are reached from your computer. The game itself needs a server, or a replacement for it, to convert a new song into a track. Any of the options below works with the mod.",
+    "standalone.reborn.title": "<a href=\"/connect\">This server</a>",
+    "standalone.reborn.text": "Shared tracks, leaderboards, ghosts and player profiles, plus the library shared by the host, if any.",
+    "standalone.other.title": "Another community server",
+    "standalone.other.text": "For example <a href=\"https://riffapi.hobune.stream/\">riffapi.hobune.stream</a> by rebane2001: tracks are converted, but no new score is saved. Or a server run at home, such as <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> or the one of <a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a>.",
+    "standalone.offline.title": "Offline, without a server",
+    "standalone.offline.text": "<a href=\"https://github.com/moylien/RiffRacer-Offline\">RiffRacer-Offline</a> by moylien replaces the three Parse DLLs of the game: new tracks work without any server. It does not touch <code class=\"inline-code\">xinput1_3.dll</code>, so both can be installed together.",
+    "standalone.note": "Without this server, the library shared by its host is not available, and scores and tracks stay with the server or the offline replacement you use. The mod has been tested with Riff Racer Reborn; the other combinations are not tested yet.",
     "install.title": "Installation",
     "i1.title": "Download and extract the archive",
     "i1.text": "The archive contains <code class=\"inline-code\">xinput1_3.dll</code>, a configuration example and the documentation.",
     "i2.title": "Copy the mod into the game folder",
     "i2.text": "In Steam: right-click Riff Racer → Manage → Browse local files. Copy <code class=\"inline-code\">xinput1_3.dll</code> next to <code class=\"inline-code\">Game.exe</code>.",
-    "i3.title": "Create the configuration file",
-    "i3.text": "In the game, open the <code class=\"inline-code\">R:\\Settings</code> folder of the file browser: a window asks for the address of your Jellyfin server, your user name and your password, which are only sent to your Jellyfin server. Alternatively, put a file named <code class=\"inline-code\">riffracer-reborn.ini</code> next to the mod with the content below, completed.",
+    "i3.title": "Set up your music sources",
+    "i3.text": "In the game, open the <code class=\"inline-code\">R:\\Settings</code> folder of the file browser: the settings page opens in your web browser. Fill in the address of your Jellyfin server, your user name and your password, which are only sent to your Jellyfin server, then press Save (Test checks the connection). Alternatively, put a file named <code class=\"inline-code\">riffracer-reborn.ini</code> next to the mod with the content below, completed.",
     "i4.title": "Start the game",
     "i4.text": "The drive <code class=\"inline-code\">R:</code> appears in the in-game file browser. A file <code class=\"inline-code\">riffracer-reborn.log</code> next to the mod records the connection and the downloads.",
+    "i5.text": "Pick a song in <code class=\"inline-code\">R:</code> as you would pick a file of your computer. A YouTube song takes about ten seconds to download the first time, the game waits for it; the first songs of each search are downloaded in advance. Songs carry their artist and title, so tracks and scores are shared with the other players.",
+    "i5.title": "Play your music",
     "ini.token": "token provided by the host of the server",
     "ini.jellyfin": "your Jellyfin server, as reachable from this computer",
     "ini.user": "your Jellyfin user name",
@@ -172,13 +236,14 @@ const STRINGS = {
     "ini.server": "music shared by this server",
     "proton": "Linux and Steam Deck: add <code class=\"inline-code\">WINEDLLOVERRIDES=\"xinput1_3=n,b\" %command%</code> to the launch options of the game, otherwise Proton loads its own <code class=\"inline-code\">xinput1_3.dll</code>.",
     "remove.title": "Uninstallation",
-    "remove.text": "Delete <code class=\"inline-code\">xinput1_3.dll</code>, <code class=\"inline-code\">riffracer-reborn.ini</code>, <code class=\"inline-code\">riffracer-reborn.log</code> and the <code class=\"inline-code\">riffracer-reborn-cache</code> folder from the game folder.",
+    "remove.text": "Delete <code class=\"inline-code\">xinput1_3.dll</code>, <code class=\"inline-code\">riffracer-reborn.ini</code>, <code class=\"inline-code\">riffracer-reborn.log</code> and the <code class=\"inline-code\">riffracer-reborn-cache</code>, <code class=\"inline-code\">riffracer-reborn-tools</code> and <code class=\"inline-code\">riffracer-reborn-youtube</code> folders from the game folder.",
     "copy": "Copy",
     "copy.done": "Copied",
     "copy.announce": "Configuration copied to the clipboard.",
     "copy.failed": "Copy failed: select the text manually.",
     "footer.disclaimer": "Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.",
-    "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001."
+    "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001.",
+    "footer.credit": "Made by <a href=\"http://portfolio.stroyco.eu/\">StroyCo</a> · <a href=\"https://github.com/DestroyCom/riffracer-reborn\">Source code on GitHub</a>"
   },
   fr: {
     "page.title": "Mods · Riff Racer Reborn",
@@ -188,30 +253,43 @@ const STRINGS = {
     "nav.mods": "Mods",
     "nav.tracks": "Pistes",
     "nav.leaderboards": "Classements",
+    "nav.ideas": "Idées",
     "nav.lang": "Langue",
     "intro.title": "Mods",
-    "intro.text": "Les mods ajoutent des sources de musique au navigateur de fichiers du jeu. Le mod est un fichier unique copié dans le dossier du jeu et configuré par un fichier texte. Supprimer le fichier retire le mod.",
+    "intro.text": "Les mods ajoutent des sources de musique au navigateur de fichiers du jeu. Le mod est un fichier unique copié dans le dossier du jeu, réglé depuis une page de votre navigateur web. Supprimer le fichier retire le mod.",
     "list.title": "Mods disponibles",
     "status.experimental": "Expérimental",
     "status.planned": "Prévu",
-    "music.title": "Mod musique : Jellyfin",
-    "music.text": "Ajoute au navigateur de fichiers du jeu un lecteur contenant votre propre bibliothèque musicale Jellyfin. Le mod se connecte directement à votre serveur Jellyfin, depuis votre ordinateur. Les morceaux sont téléchargés au moment de leur sélection.",
+    "music.title": "Mod musique",
+    "music.text": "Ajoute au navigateur de fichiers du jeu un lecteur R: avec votre propre bibliothèque musicale Jellyfin, la bibliothèque partagée par un serveur Riff Racer Reborn et, si vous l’activez, YouTube. Le mod se connecte depuis votre ordinateur ; les morceaux sont téléchargés au moment de leur sélection.",
     "music.file": "Fichier : <code class=\"inline-code\">xinput1_3.dll</code>. Windows, Linux et Steam Deck (Proton).",
+    "music.settings": "Réglages : ouvrir <code class=\"inline-code\">R:\\Settings</code> dans le jeu, une page s’ouvre dans votre navigateur web (<code class=\"inline-code\">http://127.0.0.1:5145/</code>). Le jeu continue de tourner pendant que vous l’utilisez.",
     "music.sources": "Ce serveur partage aussi une bibliothèque ({sources}) : avec la section [server] ci-dessous, elle apparaît à côté de la vôtre.",
     "music.none": "Ce serveur ne partage pas de bibliothèque : le lecteur affiche votre bibliothèque Jellyfin.",
     "download": "Télécharger",
     "download.missing": "Ce serveur ne fournit pas le fichier. Il est aussi disponible dans les <a href=\"https://github.com/DestroyCom/riffracer-reborn/releases/latest\">releases</a>.",
     "youtube.title": "Source de musique : YouTube",
-    "youtube.text": "Des morceaux YouTube dans le même lecteur, comme source supplémentaire du mod musique.",
+    "youtube.text": "Inclus dans le mod musique, désactivé par défaut. Une fois activé dans la page de réglages, saisir des mots-clés ou coller le lien d’une vidéo ou d’une playlist YouTube dans sa recherche : les morceaux apparaissent dans <code class=\"inline-code\">R:\\YouTube\\Search</code> et <code class=\"inline-code\">R:\\YouTube\\Playlists</code>. yt-dlp et ffmpeg (environ 100 Mo) sont téléchargés la première fois, depuis leurs publications officielles. Contraire aux conditions d’utilisation de YouTube : à activer seulement si vous l’acceptez. Windows uniquement pour l’instant.",
+    "standalone.title": "Sans Riff Racer Reborn",
+    "standalone.text": "Le mod n’a pas besoin de ce serveur : votre bibliothèque Jellyfin et YouTube sont joints depuis votre ordinateur. C’est le jeu lui-même qui a besoin d’un serveur, ou d’un remplaçant, pour convertir un nouveau morceau en piste. Chacune des options ci-dessous fonctionne avec le mod.",
+    "standalone.reborn.title": "<a href=\"/connect\">Ce serveur</a>",
+    "standalone.reborn.text": "Pistes partagées, classements, fantômes et profils de joueurs, plus la bibliothèque partagée par l’hébergeur, s’il y en a une.",
+    "standalone.other.title": "Un autre serveur communautaire",
+    "standalone.other.text": "Par exemple <a href=\"https://riffapi.hobune.stream/\">riffapi.hobune.stream</a> par rebane2001 : les pistes sont converties, mais aucun nouveau score n’est enregistré. Ou un serveur lancé chez vous, comme <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> ou celui de <a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a>.",
+    "standalone.offline.title": "Hors ligne, sans serveur",
+    "standalone.offline.text": "<a href=\"https://github.com/moylien/RiffRacer-Offline\">RiffRacer-Offline</a> par moylien remplace les trois DLL Parse du jeu : les nouvelles pistes fonctionnent sans aucun serveur. Il ne touche pas à <code class=\"inline-code\">xinput1_3.dll</code>, les deux peuvent donc être installés ensemble.",
+    "standalone.note": "Sans ce serveur, la bibliothèque partagée par son hébergeur n’est pas disponible, et scores et pistes restent sur le serveur ou le remplaçant hors ligne utilisé. Le mod a été testé avec Riff Racer Reborn ; les autres combinaisons ne le sont pas encore.",
     "install.title": "Installation",
     "i1.title": "Télécharger et extraire l’archive",
     "i1.text": "L’archive contient <code class=\"inline-code\">xinput1_3.dll</code>, un exemple de configuration et la documentation.",
     "i2.title": "Copier le mod dans le dossier du jeu",
     "i2.text": "Dans Steam : clic droit sur Riff Racer → Gérer → Parcourir les fichiers locaux. Copier <code class=\"inline-code\">xinput1_3.dll</code> à côté de <code class=\"inline-code\">Game.exe</code>.",
-    "i3.title": "Créer le fichier de configuration",
-    "i3.text": "Dans le jeu, ouvrir le dossier <code class=\"inline-code\">R:\\Settings</code> de l’explorateur de fichiers : une fenêtre demande l’adresse de votre serveur Jellyfin, votre nom d’utilisateur et votre mot de passe, qui ne sont envoyés qu’à votre serveur Jellyfin. À la place, un fichier nommé <code class=\"inline-code\">riffracer-reborn.ini</code> peut être placé à côté du mod avec le contenu ci-dessous, complété.",
+    "i3.title": "Régler vos sources de musique",
+    "i3.text": "Dans le jeu, ouvrir le dossier <code class=\"inline-code\">R:\\Settings</code> de l’explorateur de fichiers : la page de réglages s’ouvre dans votre navigateur web. Renseigner l’adresse de votre serveur Jellyfin, votre nom d’utilisateur et votre mot de passe, qui ne sont envoyés qu’à votre serveur Jellyfin, puis Enregistrer (Tester vérifie la connexion). À la place, un fichier nommé <code class=\"inline-code\">riffracer-reborn.ini</code> peut être placé à côté du mod avec le contenu ci-dessous, complété.",
     "i4.title": "Lancer le jeu",
     "i4.text": "Le lecteur <code class=\"inline-code\">R:</code> apparaît dans le navigateur de fichiers du jeu. Un fichier <code class=\"inline-code\">riffracer-reborn.log</code> à côté du mod consigne la connexion et les téléchargements.",
+    "i5.text": "Choisir un morceau dans <code class=\"inline-code\">R:</code> comme un fichier de votre ordinateur. Un morceau YouTube met une dizaine de secondes à se télécharger la première fois, le jeu l’attend ; les premiers morceaux de chaque recherche sont téléchargés à l’avance. Les morceaux portent leur artiste et leur titre : pistes et scores sont partagés avec les autres joueurs.",
+    "i5.title": "Écouter votre musique",
     "ini.token": "jeton fourni par l’hébergeur du serveur",
     "ini.jellyfin": "votre serveur Jellyfin, tel qu’accessible depuis cet ordinateur",
     "ini.user": "votre nom d’utilisateur Jellyfin",
@@ -219,13 +297,14 @@ const STRINGS = {
     "ini.server": "musique partagée par ce serveur",
     "proton": "Linux et Steam Deck : ajouter <code class=\"inline-code\">WINEDLLOVERRIDES=\"xinput1_3=n,b\" %command%</code> aux options de lancement du jeu, sinon Proton charge son propre <code class=\"inline-code\">xinput1_3.dll</code>.",
     "remove.title": "Désinstallation",
-    "remove.text": "Supprimer <code class=\"inline-code\">xinput1_3.dll</code>, <code class=\"inline-code\">riffracer-reborn.ini</code>, <code class=\"inline-code\">riffracer-reborn.log</code> et le dossier <code class=\"inline-code\">riffracer-reborn-cache</code> du dossier du jeu.",
+    "remove.text": "Supprimer <code class=\"inline-code\">xinput1_3.dll</code>, <code class=\"inline-code\">riffracer-reborn.ini</code>, <code class=\"inline-code\">riffracer-reborn.log</code> et les dossiers <code class=\"inline-code\">riffracer-reborn-cache</code>, <code class=\"inline-code\">riffracer-reborn-tools</code> et <code class=\"inline-code\">riffracer-reborn-youtube</code> du dossier du jeu.",
     "copy": "Copier",
     "copy.done": "Copié",
     "copy.announce": "Configuration copiée dans le presse-papiers.",
     "copy.failed": "Copie impossible : sélectionner le texte manuellement.",
     "footer.disclaimer": "Projet communautaire non officiel, sans lien avec l’éditeur de Riff Racer. Aucun fichier du jeu n’est distribué par ce site.",
-    "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001."
+    "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001.",
+    "footer.credit": "Réalisé par <a href=\"http://portfolio.stroyco.eu/\">StroyCo</a> · <a href=\"https://github.com/DestroyCom/riffracer-reborn\">Code source sur GitHub</a>"
   }
 };
 

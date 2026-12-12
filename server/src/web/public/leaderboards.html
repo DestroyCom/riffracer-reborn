@@ -6,7 +6,23 @@
 <meta name="color-scheme" content="dark light">
 <title>Leaderboards · Riff Racer Reborn</title>
 <meta name="description" content="Riff Racer leaderboards of this server: best scores per track and players.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%2314000C'/%3E%3Cpath d='M5 14h3l2-6 3 12 3-9 2 3h5' fill='none' stroke='%23FF3DFF' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/brand/riff-racer-reborn-monogram-dark.svg">
+<link rel="apple-touch-icon" href="/brand/riff-racer-reborn-app-icon-1024.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#14000C" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFF7FD" media="(prefers-color-scheme: light)">
+<!-- Link previews. The server makes og:image and og:url absolute for each request. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Riff Racer Reborn">
+<meta property="og:title" content="Leaderboards · Riff Racer Reborn">
+<meta property="og:description" content="Riff Racer leaderboards of this server: best scores per track and players.">
+<meta property="og:url" content="">
+<meta property="og:image" content="/brand/riff-racer-reborn-og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Riff Racer Reborn">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -15,14 +31,17 @@
 <header class="topbar">
   <div class="container topbar__inner">
     <a class="brand" href="/">
-      <svg class="brand__mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect class="frame" x="0.5" y="0.5" width="27" height="27" rx="7"/><path class="wave" d="M5 14h3l2-6 3 12 3-9 2 3h5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>Riff Racer Reborn</span>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="/brand/riff-racer-reborn-logo-light.svg">
+        <img class="brand__logo" src="/brand/riff-racer-reborn-logo-dark.svg" alt="Riff Racer Reborn" width="219" height="40">
+      </picture>
     </a>
     <nav class="nav" data-i18n-attr="aria-label:nav.label" aria-label="Main">
       <a class="nav__link" href="/connect" data-i18n="nav.connect">Connect the game</a>
       <a class="nav__link" href="/mods" data-i18n="nav.mods">Mods</a>
       <a class="nav__link" href="/tracks" data-i18n="nav.tracks">Tracks</a>
       <a class="nav__link" href="/leaderboards" aria-current="page" data-i18n="nav.leaderboards">Leaderboards</a>
+      <a class="nav__link" href="/ideas" data-i18n="nav.ideas">Ideas</a>
       <a class="nav__link" href="https://github.com/DestroyCom/riffracer-reborn">GitHub<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
       <div class="lang" role="group" data-i18n-attr="aria-label:nav.lang" aria-label="Language">
         <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
@@ -45,6 +64,7 @@
   <div class="container footer__inner">
     <p data-i18n="footer.disclaimer">Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.</p>
     <p data-i18n-html="footer.based">Based on <a href="https://github.com/rebane2001/riffapi-local">riffapi-local</a> by rebane2001.</p>
+    <p data-i18n-html="footer.credit">Made by <a href="http://portfolio.stroyco.eu/">StroyCo</a> · <a href="https://github.com/DestroyCom/riffracer-reborn">Source code on GitHub</a></p>
   </div>
 </footer>
 
@@ -60,6 +80,7 @@ const STRINGS = {
     "nav.mods": "Mods",
     "nav.tracks": "Tracks",
     "nav.leaderboards": "Leaderboards",
+    "nav.ideas": "Ideas",
     "nav.lang": "Language",
     "intro.title": "Leaderboards",
     "intro.text": "Best scores of the players of this server, per track. Scores are sent by the game at the end of each race.",
@@ -79,8 +100,6 @@ const STRINGS = {
     "col.firsts": "1st places",
     "col.podiums": "Podiums",
     "col.tracks": "Tracks",
-    "col.position": "Rank",
-    "rank.of": "{rank} / {total}",
     "empty.tracks": "No track yet. Tracks appear here once a player has converted a song in the game.",
     "empty.players": "No score yet. Scores appear here at the end of the first race.",
     "empty.search": "No track matches this search.",
@@ -90,15 +109,13 @@ const STRINGS = {
     "track.plays": "Plays",
     "track.week": "This week",
     "track.uploader": "Converted by",
-    "player.firsts": "1st places",
-    "player.podiums": "Podiums",
-    "player.tracks": "Tracks played",
     "loading": "Loading…",
     "error": "The leaderboards could not be loaded.",
     "notfound": "This page does not exist on this server.",
     "unknown": "Unknown",
     "footer.disclaimer": "Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.",
-    "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001."
+    "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001.",
+    "footer.credit": "Made by <a href=\"http://portfolio.stroyco.eu/\">StroyCo</a> · <a href=\"https://github.com/DestroyCom/riffracer-reborn\">Source code on GitHub</a>"
   },
   fr: {
     "page.title": "Classements · Riff Racer Reborn",
@@ -108,6 +125,7 @@ const STRINGS = {
     "nav.mods": "Mods",
     "nav.tracks": "Pistes",
     "nav.leaderboards": "Classements",
+    "nav.ideas": "Idées",
     "nav.lang": "Langue",
     "intro.title": "Classements",
     "intro.text": "Meilleurs scores des joueurs de ce serveur, par piste. Les scores sont envoyés par le jeu à la fin de chaque course.",
@@ -127,8 +145,6 @@ const STRINGS = {
     "col.firsts": "1res places",
     "col.podiums": "Podiums",
     "col.tracks": "Pistes",
-    "col.position": "Rang",
-    "rank.of": "{rank} / {total}",
     "empty.tracks": "Aucune piste pour l’instant. Les pistes apparaissent ici dès qu’un joueur a converti un morceau dans le jeu.",
     "empty.players": "Aucun score pour l’instant. Les scores apparaissent ici à la fin de la première course.",
     "empty.search": "Aucune piste ne correspond à cette recherche.",
@@ -138,15 +154,13 @@ const STRINGS = {
     "track.plays": "Parties",
     "track.week": "Cette semaine",
     "track.uploader": "Convertie par",
-    "player.firsts": "1res places",
-    "player.podiums": "Podiums",
-    "player.tracks": "Pistes jouées",
     "loading": "Chargement…",
     "error": "Les classements n’ont pas pu être chargés.",
     "notfound": "Cette page n’existe pas sur ce serveur.",
     "unknown": "Inconnu",
     "footer.disclaimer": "Projet communautaire non officiel, sans lien avec l’éditeur de Riff Racer. Aucun fichier du jeu n’est distribué par ce site.",
-    "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001."
+    "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001.",
+    "footer.credit": "Réalisé par <a href=\"http://portfolio.stroyco.eu/\">StroyCo</a> · <a href=\"https://github.com/DestroyCom/riffracer-reborn\">Code source sur GitHub</a>"
   }
 };
 
@@ -207,7 +221,7 @@ function table(headers, rows) {
 
 const trackLink = (id, titleText, artist) =>
   el("td", {}, el("a", { href: `#track/${encodeURIComponent(id)}`, text: titleText || t("unknown") }), artist ? el("span", { class: "sub", text: artist }) : null);
-const playerLink = (id, name) => el("a", { href: `#player/${encodeURIComponent(id)}`, text: name || "?" });
+const playerLink = (id, name) => el("a", { href: `/players/${encodeURIComponent(id)}`, text: name || "?" });
 
 function message(text) {
   return el("p", { class: "prose", text });
@@ -227,7 +241,7 @@ function stats(items) {
   return el(
     "div",
     { class: "stats" },
-    items.map(([label, value]) => el("div", { class: "stat" }, el("span", { class: "eyebrow", text: t(label) }), el("span", { class: "stat__value", text: value }))),
+    items.map(([label, value]) => el("div", { class: "stat" }, el("span", { class: "eyebrow", text: t(label) }), value instanceof Node ? el("span", { class: "stat__value" }, value) : el("span", { class: "stat__value", text: value }))),
   );
 }
 
@@ -320,7 +334,7 @@ function renderTrack(data) {
     ["track.plays", fmt(track.plays)],
     ["track.week", fmt(track.playsWeekly)],
     ...(track.genre ? [["track.genre", track.genre]] : []),
-    ...(track.uploader ? [["track.uploader", track.uploader]] : []),
+    ...(track.uploader ? [["track.uploader", track.uploaderId ? playerLink(track.uploaderId, track.uploader) : track.uploader]] : []),
   ]);
   const content = !scores.length
     ? message(t("empty.scores"))
@@ -333,39 +347,17 @@ function renderTrack(data) {
   view.replaceChildren(backLink(), info, content);
 }
 
-function renderPlayer(data) {
-  const { player, scores } = data;
-  setHeading(player.name || "?", "");
-  const info = stats([
-    ["player.firsts", fmt(player.firsts)],
-    ["player.podiums", fmt(player.podiums)],
-    ["player.tracks", fmt(player.entries)],
-  ]);
-  const content = table(
-    [["col.song"], ["col.position", "num-col"], ["col.score", "num-col"], ["col.date", "num-col hide-sm"]],
-    scores.map((s) =>
-      el(
-        "tr",
-        {},
-        trackLink(s.trackId, s.title, s.artist),
-        el("td", { class: "num-col" }, el("span", { class: s.rank <= 3 ? `rank rank--${s.rank}` : "rank", text: s.rank }), " ", el("span", { class: "sub", text: t("rank.of", { rank: s.rank, total: s.entries }) })),
-        el("td", { class: "num-col", text: fmt(s.score) }),
-        el("td", { class: "num-col hide-sm", text: date(s.date) }),
-      ),
-    ),
-  );
-  view.replaceChildren(backLink(), info, content);
-}
-
 let renderId = 0;
 async function render() {
   const id = ++renderId;
   const [kind, raw] = location.hash.replace(/^#\/?/, "").split("/");
   const key = raw ? decodeURIComponent(raw) : "";
-  const url =
-    kind === "track" && key ? `/api/leaderboards/tracks/${encodeURIComponent(key)}`
-    : kind === "player" && key ? `/api/leaderboards/players/${encodeURIComponent(key)}`
-    : "/api/leaderboards";
+  // Old player links (#player/<id>): the profile now has its own page.
+  if (kind === "player" && key) {
+    location.replace(`/players/${encodeURIComponent(key)}`);
+    return;
+  }
+  const url = kind === "track" && key ? `/api/leaderboards/tracks/${encodeURIComponent(key)}` : "/api/leaderboards";
   if (!state.cache.has(url)) view.replaceChildren(message(t("loading")));
   try {
     const data = await load(url);
@@ -374,7 +366,6 @@ async function render() {
       setHeading(t("intro.title"), "");
       view.replaceChildren(backLink(), message(t("notfound")));
     } else if (kind === "track" && key) renderTrack(data);
-    else if (kind === "player" && key) renderPlayer(data);
     else renderOverview(data);
   } catch {
     if (id !== renderId) return;

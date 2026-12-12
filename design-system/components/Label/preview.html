@@ -1,0 +1,11 @@
+<!-- @dsCard group="Forms" height=80 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6 flex flex-wrap items-center gap-3"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  return h("div",{className:"flex items-center gap-2"}, h(S.Switch,{id:"n",defaultChecked:true}), h(S.Label,{htmlFor:"n"},"Afficher le fantôme de mon record"));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

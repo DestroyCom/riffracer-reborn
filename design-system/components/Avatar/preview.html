@@ -1,0 +1,12 @@
+<!-- @dsCard group="Display" height=90 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6 flex flex-wrap items-center gap-3"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  return h(F,null, h(S.Avatar,null,h(S.AvatarFallback,null,"AD")), h(S.Avatar,null,h(S.AvatarFallback,null,"NX")),
+    h(S.Avatar,{className:"size-12"},h(S.AvatarFallback,null,"RR")));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

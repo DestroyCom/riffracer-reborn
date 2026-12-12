@@ -1,0 +1,7 @@
+# CodeRabbit configuration (https://docs.coderabbit.ai/reference/configuration).
+reviews:
+  # design-system/ is reference material (tokens, component previews, notes), not code
+  # that runs: it is left out of reviews, which also keeps pull requests under the
+  # files-per-review limit of the plan (counted after these filters).
+  path_filters:
+    - "!design-system/**"

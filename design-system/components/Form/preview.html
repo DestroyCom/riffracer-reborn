@@ -1,0 +1,16 @@
+<!-- @dsCard group="Forms" height=200 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  const form = S.useForm({ defaultValues: { pseudo: "" } });
+  return h(S.Form, form, h("form",{className:"grid gap-4 w-[340px]",onSubmit:form.handleSubmit(()=>{})},
+    h(S.FormField,{control:form.control,name:"pseudo",rules:{required:"Le pseudo est obligatoire."},render:({field}) =>
+      h(S.FormItem,null, h(S.FormLabel,null,"Pseudo"), h(S.FormControl,null,h(S.Input,Object.assign({placeholder:"NightDriver"},field))),
+        h(S.FormDescription,null,"Affiché dans les classements."), h(S.FormMessage,null))}),
+    h(S.Button,{type:"submit",className:"w-fit"},"Enregistrer")));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

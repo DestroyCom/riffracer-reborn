@@ -1,0 +1,14 @@
+<!-- @dsCard group="Layout" height=200 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  const t = (v) => h(S.TabsList,{variant:v}, h(S.TabsTrigger,{value:"b",variant:v},"Bibliothèque"), h(S.TabsTrigger,{value:"p",variant:v},"Playlists"), h(S.TabsTrigger,{value:"r",variant:v},"Records"));
+  return h("div",{className:"grid gap-6 w-[460px]"},
+    h(S.Tabs,{defaultValue:"b"}, t("default"), h(S.TabsContent,{value:"b",className:"text-sm text-muted-foreground"},"42 morceaux importés.")),
+    h(S.Tabs,{defaultValue:"p"}, t("line")));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

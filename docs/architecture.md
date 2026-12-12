@@ -29,8 +29,8 @@ The server is split into **modules** (`server/src/<module>/index.ts`). Each modu
 | Module | Role |
 |---|---|
 | `parse` | Parse-compatible API used by the game: objects stored in SQLite (`DATA_DIR/parse.sqlite`, see `store.ts`), files (tracks, ghosts) in `DATA_DIR/files`; Configuration, Version and News answered by the server; daily and weekly play counters reset at the end of each UTC day and week |
-| `leaderboards` | Read-only JSON API for the website (`/api/leaderboards`), computed from the stored scores and tracks |
-| `web` | Website: project page (`/`), `ParseOctane.dll` patcher (`/connect`), mods (`/mods`), tracks (`/tracks`), leaderboards (`/leaderboards`) |
+| `leaderboards` | Read-only JSON API for the website (`/api/leaderboards`, `/api/players/:id`), computed from the stored scores, tracks, game profiles and ghosts. Game constants (cars, paints, driver levels) are in `game-data.ts` |
+| `web` | Website: project page (`/`), `ParseOctane.dll` patcher (`/connect`), mods (`/mods`), tracks (`/tracks`), leaderboards (`/leaderboards`), player profiles (`/players/<id>`) |
 | `music` | Optional library shared with the players of the music mod (`/music/list`, `/music/file`); players connect their own Jellyfin directly from the mod |
 
 ### Adding a module
@@ -64,7 +64,8 @@ Static files in `server/src/web/public/`, served by the `web` module:
 | `connect.html` | `ParseOctane.dll` patcher; the server injects `PUBLIC_URL` into it |
 | `mods.html` | Mods page; the server injects its address, music sources and the availability of the mod archive (`/*SERVER_INFO*/null`) |
 | `tracks.html` | Tracks converted by the players, with search, genre filter and sort, loaded from `/api/leaderboards` |
-| `leaderboards.html` | Leaderboards: tracks, players, ranking of a track (`#track/<id>`) and scores of a player (`#player/<id>`), loaded from `/api/leaderboards` |
+| `leaderboards.html` | Leaderboards: tracks, players and ranking of a track (`#track/<id>`), loaded from `/api/leaderboards`. Old `#player/<id>` links redirect to `/players/<id>` |
+| `players.html` | Player profile, loaded from `/api/players/<id>` (response shape documented at the top of its script) |
 | `style.css` | Shared styles |
 | `i18n.js` | Shared translation helper (English, French) |
 | `patch-dll.js` | Patch logic, shared by the page, the command-line script and the tests |
@@ -83,8 +84,8 @@ The game lists folders and opens audio files (MP3, OGG, FLAC, WAV) with its own 
 
 Two kinds of sources:
 
-- **Personal sources, in the mod (C++, `mods/music`)**: the player's own Jellyfin server, configured in `riffracer-reborn.ini` and queried directly by the mod. The player's credentials stay on their computer, and a Jellyfin server reachable only on the player's local network works. Sources: `mods/music/src/jellyfin.cpp`.
-- **Shared sources, on the server (TypeScript, `server/src/music`)**: a library shared by the host with the players of a server (`GET /music/list`, `GET /music/file`, protected by `MUSIC_TOKEN`). Its folders appear on the drive next to the personal sources. Sources that need server-side processing (YouTube search, conversion) belong here.
+- **Personal sources, in the mod (C++, `mods/music`)**: the player's own Jellyfin server, configured in `riffracer-reborn.ini` and queried directly by the mod. The player's credentials stay on their computer, and a Jellyfin server reachable only on the player's local network works. Sources: `mods/music/src/jellyfin.cpp`. YouTube is also a personal source: searches, playlists and downloads run on the player's PC with yt-dlp and ffmpeg (`mods/music/src/youtube_source.cpp`).
+- **Shared sources, on the server (TypeScript, `server/src/music`)**: a library shared by the host with the players of a server (`GET /music/list`, `GET /music/file`, protected by `MUSIC_TOKEN`). Its folders appear on the drive next to the personal sources. Sources that need server-side processing (conversion) belong here.
 
 ```
 Game ─► mod (DLL) ─► player's Jellyfin                       (personal)
@@ -102,7 +103,7 @@ Adding a personal source means implementing `mod::sources::Source` (`mods/music/
 
 Constraints:
 - **Credentials**: the player's credentials (Jellyfin password or API key) are only sent to the player's Jellyfin server and never written to the mod log. Credentials of shared sources stay on the server.
-- **Terms of service**: each source must comply with the terms of the service it uses. For YouTube in particular, this must be checked before any implementation.
+- **Terms of service**: downloading from YouTube is against YouTube's terms of service. The YouTube source is therefore opt-in and off by default, runs only on the player's PC (never on a server, never for other players), uses no account and supports no private content. The tools are downloaded from their official releases and checked against the published SHA-256 sums.
 - **Mod loading**: the game loads `XINPUT1_3.dll` from its own folder first. A DLL with this name placed next to `Game.exe` is therefore loaded automatically and forwards controller calls to the Windows DLL. Steam file verification does not remove it, since it is not part of the game.
 
 ## Game constraints

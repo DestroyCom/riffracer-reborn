@@ -1,0 +1,245 @@
+{
+  "manifestVersion": 3,
+  "name": "Riff Racer Reborn",
+  "namespace": "RiffRacer",
+  "files": [
+    "Mise-en-page.md",
+    "assets/Images/README.md",
+    "assets/Logos/README.md",
+    "components/Accordion/README.md",
+    "components/Avatar/README.md",
+    "components/Badge/README.md",
+    "components/Button/README.md",
+    "components/Calendar/README.md",
+    "components/Card/README.md",
+    "components/ColorPicker/README.md",
+    "components/DateTimePicker/README.md",
+    "components/Dialog/README.md",
+    "components/DropdownMenu/README.md",
+    "components/EmptyState/README.md",
+    "components/Form/README.md",
+    "components/Input/README.md",
+    "components/Label/README.md",
+    "components/Popover/README.md",
+    "components/Progress/README.md",
+    "components/Select/README.md",
+    "components/Separator/README.md",
+    "components/Sheet/README.md",
+    "components/Sortable/README.md",
+    "components/Switch/README.md",
+    "components/Table/README.md",
+    "components/Tabs/README.md",
+    "components/Textarea/README.md",
+    "components/Tooltip/README.md",
+    "components/TrackCard/README.md",
+    "components/bundle.css",
+    "components/bundle.js",
+    "components/index.d.ts",
+    "components/lib/react-dom.production.js",
+    "components/lib/react.production.js",
+    "fonts/Satoshi-Black.woff2",
+    "fonts/Satoshi-BlackItalic.woff2",
+    "fonts/Satoshi-Bold.woff2",
+    "fonts/Satoshi-BoldItalic.woff2",
+    "fonts/Satoshi-Italic.woff2",
+    "fonts/Satoshi-Light.woff2",
+    "fonts/Satoshi-LightItalic.woff2",
+    "fonts/Satoshi-Medium.woff2",
+    "fonts/Satoshi-MediumItalic.woff2",
+    "fonts/Satoshi-Regular.woff2",
+    "tokens.css"
+  ],
+  "libraries": [
+    {
+      "name": "react",
+      "version": "19.3.0",
+      "global": "React",
+      "file": "components/lib/react.production.js"
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.0",
+      "global": "ReactDOM",
+      "file": "components/lib/react-dom.production.js"
+    }
+  ],
+  "components": [
+    {
+      "name": "Accordion",
+      "group": "Layout",
+      "summary": "Sections repliables (Radix Accordion)."
+    },
+    {
+      "name": "Avatar",
+      "group": "Display",
+      "summary": "Image ronde d'un joueur avec repli en initiales."
+    },
+    {
+      "name": "Badge",
+      "group": "Display",
+      "summary": "Étiquette courte de statut ou de catégorie."
+    },
+    {
+      "name": "Button",
+      "group": "Actions",
+      "summary": "Bouton d'action shadcn/ui."
+    },
+    {
+      "name": "Calendar",
+      "group": "Forms",
+      "summary": "Calendrier (react-day-picker 9)."
+    },
+    {
+      "name": "Card",
+      "group": "Layout",
+      "summary": "Conteneur bordé pour un contenu et ses actions."
+    },
+    {
+      "name": "ColorPicker",
+      "group": "Forms",
+      "summary": "Sélecteur de couleur hexadécimale (react-colorful) avec saisie manuelle."
+    },
+    {
+      "name": "DateTimePicker",
+      "group": "Forms",
+      "summary": "Choix date + heure, formaté en français (date-fns fr)."
+    },
+    {
+      "name": "Dialog",
+      "group": "Overlays",
+      "summary": "Fenêtre modale."
+    },
+    {
+      "name": "DropdownMenu",
+      "group": "Overlays",
+      "summary": "Menu d'actions contextuelles."
+    },
+    {
+      "name": "Form",
+      "group": "Forms",
+      "summary": "Liaison react-hook-form : label, contrôle, description et erreur reliés."
+    },
+    {
+      "name": "Input",
+      "group": "Forms",
+      "summary": "Champ de saisie une ligne."
+    },
+    {
+      "name": "Label",
+      "group": "Forms",
+      "summary": "Libellé de champ (Radix Label)."
+    },
+    {
+      "name": "Popover",
+      "group": "Overlays",
+      "summary": "Bulle flottante ancrée, contenu interactif court."
+    },
+    {
+      "name": "Progress",
+      "group": "Display",
+      "summary": "Barre de progression."
+    },
+    {
+      "name": "Select",
+      "group": "Forms",
+      "summary": "Liste déroulante (Radix Select)."
+    },
+    {
+      "name": "Separator",
+      "group": "Layout",
+      "summary": "Filet horizontal ou vertical."
+    },
+    {
+      "name": "Sheet",
+      "group": "Overlays",
+      "summary": "Panneau latéral glissant."
+    },
+    {
+      "name": "Sortable",
+      "group": "Data",
+      "summary": "Liste réordonnable par glisser-déposer (dnd-kit)."
+    },
+    {
+      "name": "Switch",
+      "group": "Forms",
+      "summary": "Interrupteur on/off."
+    },
+    {
+      "name": "Table",
+      "group": "Data",
+      "summary": "Tableau de données."
+    },
+    {
+      "name": "Tabs",
+      "group": "Layout",
+      "summary": "Onglets en pastille ou soulignés."
+    },
+    {
+      "name": "Textarea",
+      "group": "Forms",
+      "summary": "Zone de texte multiligne auto-extensible."
+    },
+    {
+      "name": "Tooltip",
+      "group": "Overlays",
+      "summary": "Infobulle au survol ou au focus."
+    },
+    {
+      "name": "EmptyState",
+      "group": "Patterns",
+      "summary": "État vide : emplacement à bordure pointillée, icône lucide estompée, un constat et une action.",
+      "page": true
+    },
+    {
+      "name": "TrackCard",
+      "group": "Patterns",
+      "summary": "Carte morceau : pochette, titre, artiste, métadonnées et action « Lancer la course ».",
+      "page": true
+    }
+  ],
+  "assetGroups": [
+    {
+      "name": "Logos",
+      "tile": "l",
+      "order": [
+        "riff-racer-r-capture.png"
+      ],
+      "files": [
+        {
+          "path": "assets/Logos/riff-racer-r-capture.png",
+          "id": "c2a089224032d60478db3fff572e9971"
+        }
+      ]
+    },
+    {
+      "name": "Images",
+      "tile": "l",
+      "order": [
+        "riff-racer-key-art.png"
+      ],
+      "files": [
+        {
+          "path": "assets/Images/riff-racer-key-art.png",
+          "id": "b543d09e1e918326374a3b6ca8348f50"
+        }
+      ]
+    }
+  ],
+  "storage": {
+    "files": {
+      "assets/Images/riff-racer-key-art.png": {
+        "store": "blob",
+        "id": "b543d09e1e918326374a3b6ca8348f50",
+        "bytes": 154881,
+        "type": "image/png"
+      },
+      "assets/Logos/riff-racer-r-capture.png": {
+        "store": "blob",
+        "id": "c2a089224032d60478db3fff572e9971",
+        "bytes": 2983,
+        "type": "image/png"
+      }
+    },
+    "blobBytesUsed": 157864
+  }
+}

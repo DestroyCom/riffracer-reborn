@@ -1,0 +1,14 @@
+<!-- @dsCard group="Forms" height=300 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6 items-start"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  return h(S.Select,{defaultValue:"normal",defaultOpen:true},
+    h(S.SelectTrigger,{className:"w-[240px]"}, h(S.SelectValue,{placeholder:"Difficulté"})),
+    h(S.SelectContent,null, h(S.SelectGroup,null, h(S.SelectLabel,null,"Difficulté"),
+      h(S.SelectItem,{value:"chill"},"Chill"), h(S.SelectItem,{value:"normal"},"Normal"), h(S.SelectItem,{value:"insane"},"Insane"))));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

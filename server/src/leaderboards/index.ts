@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { ServerModule } from "../module.js";
 import { gameStore } from "../store.js";
+import { buildProfile } from "./profile.js";
 import { Leaderboards } from "./stats.js";
 
 /**
@@ -9,7 +10,7 @@ import { Leaderboards } from "./stats.js";
  *
  * - GET /api/leaderboards: tracks (most played first) and players (most first places);
  * - GET /api/leaderboards/tracks/:id: ranking of a track;
- * - GET /api/leaderboards/players/:id: best scores of a player.
+ * - GET /api/players/:id: player profile shown by `/players/<id>` (profile.ts).
  */
 export const leaderboardsModule: ServerModule = {
   name: "leaderboards",
@@ -34,9 +35,13 @@ export const leaderboardsModule: ServerModule = {
       return result ? reply.headers(json).send(result) : reply.code(404).send({ error: "Track not found." });
     });
 
-    app.get<{ Params: { id: string } }>("/api/leaderboards/players/:id", async (req, reply) => {
-      const result = boards().player(req.params.id);
-      return result ? reply.headers(json).send(result) : reply.code(404).send({ error: "Player not found." });
+    app.get<{ Params: { id: string } }>("/api/players/:id", async (req, reply) => {
+      const result = buildProfile(
+        boards(),
+        { profiles: store.all("Profile_Steam"), ghosts: store.all("ghost_v18"), tracks: store.all("Track") },
+        req.params.id,
+      );
+      return result ? reply.headers(json).send(result) : reply.code(404).headers(json).send({ error: "Player not found." });
     });
   },
 };

@@ -1,0 +1,12 @@
+<!-- @dsCard group="Display" height=110 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  return h("div",{className:"grid gap-3 w-[360px]"}, h("div",{className:"flex justify-between text-sm"},h("span",null,"Analyse de la piste"),h("span",{className:"text-muted-foreground"},"65 %")),
+    h(S.Progress,{value:65}));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

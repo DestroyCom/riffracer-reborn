@@ -1,0 +1,15 @@
+<!-- @dsCard group="Layout" height=260 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6 flex flex-wrap items-center gap-3"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  return h(S.Card,{className:"w-[380px]"},
+    h(S.CardHeader,null, h(S.CardTitle,null,"Mode Marathon"), h(S.CardDescription,null,"Toute une playlist, une seule course."),
+      h(S.CardAction,null,h(S.Badge,{variant:"secondary"},"Nouveau"))),
+    h(S.CardContent,null, h("p",{className:"text-sm"},"Les morceaux s'enchaînent sans pause, la piste suit l'énergie de chaque titre.")),
+    h(S.CardFooter,{className:"gap-2"}, h(S.Button,null,"Jouer"), h(S.Button,{variant:"outline"},"Choisir la playlist")));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

@@ -1,0 +1,13 @@
+{
+  "name": "Riff Racer Reborn",
+  "short_name": "Riff Racer Reborn",
+  "description": "Community server and mods that bring Riff Racer back online.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#14000C",
+  "theme_color": "#14000C",
+  "icons": [
+    { "src": "/brand/riff-racer-reborn-app-icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/brand/riff-racer-reborn-app-icon-1024.png", "sizes": "1024x1024", "type": "image/png" }
+  ]
+}

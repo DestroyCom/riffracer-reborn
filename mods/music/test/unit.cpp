@@ -1,5 +1,6 @@
-// Unit tests of the platform-independent parts of the mod (JSON reader, file names).
-// Native build: g++ -std=c++17 -Isrc test/unit.cpp src/json.cpp src/names.cpp -o unit && ./unit
+// Unit tests of the platform-independent parts of the mod (JSON reader, file names, YouTube data).
+// Native build:
+//   g++ -std=c++17 -Isrc test/unit.cpp src/json.cpp src/names.cpp src/youtube_data.cpp -o unit && ./unit
 
 #include <cstdio>
 #include <string>
@@ -7,6 +8,7 @@
 
 #include "json.h"
 #include "names.h"
+#include "youtube_data.h"
 
 static int g_failures = 0;
 #define CHECK(cond, what)                                   \
@@ -53,6 +55,123 @@ int main() {
   std::vector<std::wstring> list = {L"Song.mp3", L"song.mp3", L"Folder", L"folder"};
   mod::names::makeUnique(list, {true, true, false, false});
   CHECK(list[1] == L"song (2).mp3" && list[3] == L"folder (2)", "duplicates numbered");
+
+  // --- YouTube data -----------------------------------------------------------------
+  namespace yt = mod::youtube;
+  yt::Listing listing;
+  ok = yt::parseListing(
+      R"({"_type":"playlist","id":"Canalla","title":"Canalla","extractor":"youtube:search","entries":[)"
+      R"({"id":"abc","title":"Canalla","channel":"Romeo Santos","duration":224.0},)"
+      R"({"id":"live1","title":"Radio","channel":"X","duration":0,"live_status":"is_live"},)"
+      R"({"id":"nodur","title":"Unknown","channel":"X","duration":null},)"
+      R"({"id":"-dash","title":"Je suis un noob","uploader":"Mokotz","duration":181.5}]})",
+      listing, error);
+  CHECK(ok && listing.videos.size() == 2, "search: live and duration-less entries dropped");
+  CHECK(listing.title.empty(), "search: the query is not kept as a title");
+  CHECK(listing.videos.size() == 2 && listing.videos[0].id == "abc" && listing.videos[0].duration == 224.0,
+        "search: first video");
+  CHECK(listing.videos.size() == 2 && listing.videos[1].channel == "Mokotz", "channel falls back to uploader");
+  ok = yt::parseListing(
+      R"({"_type":"playlist","title":"Road trip","entries":[{"id":"a","title":"T","channel":"C","duration":10},)"
+      R"({"id":"b","title":"Soon","channel":"C","duration":10,"live_status":"is_upcoming"},)"
+      R"({"id":"c","title":"T2","channel":"C","duration":10,"is_live":true}]})",
+      listing, error);
+  CHECK(ok && listing.title == "Road trip" && listing.videos.size() == 1, "playlist: title, upcoming and live dropped");
+  ok = yt::parseListing(R"({"entries":[{"id":"..\\x","title":"T","duration":10},{"id":"ok_1-","title":"T","duration":10}]})",
+                        listing, error);
+  CHECK(ok && listing.videos.size() == 1 && listing.videos[0].id == "ok_1-", "invalid video id dropped");
+  CHECK(!yt::validId("") && !yt::validId("a/b") && !yt::validId(std::string(65, 'a')) && yt::validId("-x_Y9"),
+        "video id rules");
+  CHECK(!yt::parseListing("{\"entries\":[", listing, error) && !error.empty(), "invalid yt-dlp output rejected");
+  CHECK(!yt::parseListing("[]", listing, error) && !error.empty(), "output without entries rejected");
+
+  yt::Video canalla{"x", "Canalla", "Romeo Santos", 224};
+  CHECK(yt::fileName(canalla) == L"Romeo Santos - Canalla.mp3", "file name");
+  CHECK(yt::fileName({"x", "AC/DC: \"Live\"?", "", 1}) == L"AC_DC_ _Live__.mp3", "file name sanitised, no channel");
+  CHECK(yt::fileName({"x", "\xEC\x95\x88\xEB\x85\x95", "C", 1}) == L"C - \uC548\uB155.mp3", "file name from UTF-8");
+  CHECK(yt::playlistFileName(canalla, 0, 12) == L"01 - Romeo Santos - Canalla.mp3", "playlist name, 2 digits");
+  CHECK(yt::playlistFileName(canalla, 99, 120).rfind(L"100 - ", 0) == 0, "playlist name, 3 digits");
+  CHECK(yt::playlistFileName(canalla, 4, 120).rfind(L"005 - ", 0) == 0, "playlist name, padded");
+  CHECK(yt::estimatedSize(canalla) == 5376000, "estimated size");
+
+  std::vector<yt::Video> stored = {canalla, {"-dash", "Je suis\tun noob", "Mokotz", 181.5}};
+  int64_t storedAt = 0;
+  std::string storedTitle;
+  std::vector<yt::Video> back;
+  ok = yt::parseStoredVideos(yt::serializeVideos(1765500000, "Road\ttrip", stored), storedAt, storedTitle, back);
+  CHECK(ok && storedAt == 1765500000 && storedTitle == "Road trip", "stored results: time and title");
+  CHECK(back.size() == 2 && back[1].id == "-dash" && back[1].title == "Je suis un noob" && back[1].duration == 181.5,
+        "stored results: videos");
+  CHECK(!yt::parseStoredVideos("garbage", storedAt, storedTitle, back), "stored results: invalid file rejected");
+  yt::Video renamed = canalla;
+  renamed.title = "Canalla (Live)";
+  std::vector<yt::Video> index = yt::parseIndex(yt::indexLine(canalla) + "garbage\n" + yt::indexLine(renamed));
+  CHECK(index.size() == 1 && index[0].title == "Canalla (Live)", "index: malformed lines skipped, last line wins");
+
+  CHECK(yt::sha256For("AB12  yt-dlp.exe\ncd34 *ffmpeg.zip\n", "ffmpeg.zip") == "cd34", "checksum with *");
+  CHECK(yt::sha256For("AB12  yt-dlp.exe\r\n", "yt-dlp.exe") == "ab12", "checksum lowercased, CRLF");
+  CHECK(yt::sha256For("AB12  yt-dlp.exe\n", "yt-dlp") == "", "checksum absent");
+
+  CHECK(yt::quoteArg(L"ytsearch20:say \"hi\" \\") == L"\"ytsearch20:say \\\"hi\\\" \\\\\"", "argument quoted");
+  CHECK(yt::quoteArg(L"C:\\a b\\") == L"\"C:\\a b\\\\\"", "trailing backslash doubled");
+  CHECK(yt::quoteArg(L"plain") == L"plain", "plain argument untouched");
+  CHECK(yt::quoteArg(L"") == L"\"\"", "empty argument");
+  CHECK(yt::watchUrl("-abc") == "https://www.youtube.com/watch?v=-abc", "watch URL");
+
+  // Fetch command: tagged MP3, the URL last after "--".
+  const std::wstring fetch = yt::fetchCommand(L"C:\\t\\yt-dlp.exe", L"C:\\t", L"C:\\y\\tmp\\%(id)s.%(ext)s", "-abc");
+  CHECK(fetch.rfind(L"C:\\t\\yt-dlp.exe ", 0) == 0, "fetch command starts with yt-dlp");
+  CHECK(fetch.find(L" -x --audio-format mp3 --audio-quality 192K --ffmpeg-location C:\\t ") != std::wstring::npos,
+        "fetch command converts to MP3 with ffmpeg");
+  CHECK(fetch.find(L" --embed-metadata --parse-metadata \"title:(?P<artist>.+?) - (?P<title>.+)\" ") !=
+            std::wstring::npos,
+        "fetch command embeds the tags, artist from the title");
+  CHECK(fetch.find(L" --replace-in-metadata title (?i)") != std::wstring::npos, "fetch command cleans the title");
+  CHECK(fetch.find(L" \"artist,uploader,channel,creator\"") == std::wstring::npos &&
+            fetch.find(L" artist,uploader,channel,creator \" - Topic$\" \"\" ") != std::wstring::npos,
+        "fetch command removes \" - Topic\" from the artist");
+  CHECK(fetch.find(L" --parse-metadata :(?P<meta_description>) ") != std::wstring::npos,
+        "fetch command drops the description");
+  const std::wstring tail = L" -o C:\\y\\tmp\\%(id)s.%(ext)s -- https://www.youtube.com/watch?v=-abc";
+  CHECK(fetch.size() > tail.size() && fetch.compare(fetch.size() - tail.size(), tail.size(), tail) == 0,
+        "fetch command ends with the output and the URL after --");
+
+  // Tags of fetched songs.
+  CHECK(yt::hasArtistTag(std::string("ID3\x04\x00\x00\x00\x00\x01\x00TPE1\x00\x00\x00\x0a", 18)), "ID3 tag with an artist");
+  CHECK(!yt::hasArtistTag("ID3\x04\x00\x00\x00\x00\x00\x23TSSE"), "ID3 tag without an artist");
+  CHECK(!yt::hasArtistTag("\xff\xfb\x90\x64TPE1"), "no ID3 tag");
+  CHECK(!yt::hasArtistTag(""), "empty file");
+  CHECK(yt::pendingFolderName(true) != yt::pendingFolderName(false) &&
+            yt::failedFolderName(false).find(L"riffracer-reborn.log") != std::wstring::npos,
+        "placeholder folder names");
+
+  // YouTube addresses typed in the search.
+  CHECK(yt::videoIdFromUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ") == "dQw4w9WgXcQ", "watch address");
+  CHECK(yt::videoIdFromUrl(" youtube.com/watch?feature=share&v=dQw4w9WgXcQ#t=10 ") == "dQw4w9WgXcQ",
+        "watch address without scheme, v not first");
+  CHECK(yt::videoIdFromUrl("https://youtu.be/dQw4w9WgXcQ?si=abc") == "dQw4w9WgXcQ", "youtu.be address");
+  CHECK(yt::videoIdFromUrl("https://m.youtube.com/shorts/dQw4w9WgXcQ") == "dQw4w9WgXcQ", "shorts address");
+  CHECK(yt::videoIdFromUrl("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RDAMVM") == "dQw4w9WgXcQ",
+        "YouTube Music address");
+  CHECK(yt::videoIdFromUrl("daft punk").empty(), "words are no address");
+  CHECK(yt::videoIdFromUrl("https://example.com/watch?v=dQw4w9WgXcQ").empty(), "other site");
+  CHECK(yt::videoIdFromUrl("https://www.youtube.com/watch?v=../../x").empty(), "invalid id");
+  CHECK(yt::videoIdFromUrl("https://www.youtube.com/playlist?list=PLx").empty(), "playlist has no video");
+  CHECK(yt::isPlaylistUrl("https://www.youtube.com/playlist?list=PLx"), "playlist address");
+  CHECK(!yt::isPlaylistUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), "video is no playlist");
+  CHECK(!yt::isPlaylistUrl("list=PLx"), "words are no playlist");
+  CHECK(yt::videoUrl("abc") == "https://www.youtube.com/watch?v=abc", "video address");
+  {
+    yt::Listing single;
+    std::string error;
+    bool ok = yt::parseListing(
+        R"({"_type":"video","id":"dQw4w9WgXcQ","title":"Never","channel":"Rick","duration":213})", single, error);
+    CHECK(ok && single.title == "Never" && single.videos.size() == 1 && single.videos[0].id == "dQw4w9WgXcQ" &&
+              single.videos[0].channel == "Rick",
+          "single video listing");
+    ok = yt::parseListing(R"({"id":"live9","title":"Live","duration":null,"is_live":true})", single, error);
+    CHECK(ok && single.videos.empty() && single.title == "Live", "single live video is left out");
+  }
 
   printf("%d failure(s)\n", g_failures);
   return g_failures == 0 ? 0 : 1;
