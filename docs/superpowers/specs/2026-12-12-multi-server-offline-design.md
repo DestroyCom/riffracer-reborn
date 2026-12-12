@@ -1,6 +1,6 @@
 # Several servers and offline play (mod): design
 
-Status: draft, waiting for the owner's approval (2026-12-12).
+Status: approved by the owner, 2026-12-12.
 
 ## Intent
 
@@ -62,6 +62,7 @@ Today a player chooses a server by patching `ParseOctane.dll` (`/connect`), once
 ### Relay
 
 - Listens on `127.0.0.1:<port>` (`[network] port`, default 5146, next free one up to +9 like the settings page). Separate from the settings page listener: the game's requests carry none of its anti-CSRF headers.
+- **ReRiff installed:** ReRiff rewrites `ParseOctane.dll` so that it asks `ReRiff.ClientConfig.dll` for its server, and already has its own server list and fallback. When `ReRiff.ClientConfig.dll` is next to `Game.exe` (or the slot is not found), the relay stays off and the DLL is not redirected; the music drive keeps working. The owner does not want to compete head-on with ReRiff.
 - If the relay cannot listen, the DLL is not redirected and the game uses the address in its own DLL, as without the mod.
 - Forwards to the active server with WinHTTP: method, path, query, body, `Content-Type` and every `X-Parse-*` header; returns status, `Content-Type` and body.
 - File URLs: in responses, every Parse file URL (`{"__type":"File","url":...}` and the `/files/<name>` upload answer) is rewritten to `http://127.0.0.1:<port>/_file?u=<encoded URL>`, which the relay fetches. So the game never needs to reach the server itself (HTTPS, other hosts).
