@@ -122,3 +122,21 @@ test("unknown id", () => {
   const boards = new Leaderboards(tracks, scores, SECRET);
   assert.equal(buildProfile(boards, { profiles: [], ghosts: [], tracks }, "nope"), undefined);
 });
+
+test("genre: scores without finishes do not count", () => {
+  const extra = [
+    track("pop1", "Pop 1", "A", "pop", 1),
+    track("pop2", "Pop 2", "B", "pop", 1),
+    track("rock", "Rock", "C", "rock", 1),
+  ];
+  const p = profileOf(DEST, {
+    profiles: [],
+    tracks: extra,
+    scores: [
+      score("pop1", DEST, "Dest", 10, 0, "2026-12-01T10:00:00.000Z"),
+      score("pop2", DEST, "Dest", 10, 0, "2026-12-01T11:00:00.000Z"),
+      score("rock", DEST, "Dest", 10, 1, "2026-12-01T12:00:00.000Z"),
+    ],
+  })!;
+  assert.equal(p.highlights?.genre, "rock");
+});

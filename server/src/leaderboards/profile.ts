@@ -182,7 +182,7 @@ export function buildProfile(
     const perGenre = new Map<string, number>();
     for (const [song, f] of finishes) {
       const genre = text(tracks.get(song)?.Genre);
-      if (genre) perGenre.set(genre, (perGenre.get(genre) ?? 0) + Math.max(f.count, 1));
+      if (genre && f.count > 0) perGenre.set(genre, (perGenre.get(genre) ?? 0) + f.count);
     }
     const genre =
       [...perGenre.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ??
