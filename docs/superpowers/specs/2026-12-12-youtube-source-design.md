@@ -16,6 +16,7 @@ The README lists "YouTube in game" as Planned. The server is used by its owner a
 ## Non-goals
 
 - Live streams, private videos, signed-in YouTube accounts (age-restricted or members-only videos).
+- Proton/Wine (Steam Deck, Linux): Windows first. The YouTube source only has to work on Windows for now; Proton is looked at later.
 - A text field drawn inside the game (an overlay hooking DirectX). Possible later if the window turns out to be a real nuisance.
 - Server-side downloading or a cache shared between players.
 
@@ -27,7 +28,7 @@ The README lists "YouTube in game" as Planned. The server is used by its owner a
 
 ## Constraints
 
-- The mod is a 32-bit Windows DLL (`xinput1_3.dll`) built with MinGW; it also runs under Proton/Wine (Steam Deck). See `mods/music/README.md`.
+- The mod is a 32-bit Windows DLL (`xinput1_3.dll`) built with MinGW. See `mods/music/README.md`. The rest of the mod also runs under Proton; YouTube targets Windows only for now, but must not break the mod there (when the tools cannot run, the YouTube folder shows the error, as other sources do).
 - The game only decodes MP3, FLAC, WAV and Ogg Vorbis; YouTube serves Opus/WebM and AAC/M4A, so a conversion is required.
 - The game's file browser shows folder and file names only and has no text input; it waits while the mod works (as for `R:\Settings` and Jellyfin downloads).
 - Naming rules of `docs/IN-GAME.md` (ASCII, Windows-valid names, `<Channel> - <Title>.mp3`, `NN - ` prefixes in playlists).
@@ -81,7 +82,7 @@ R:\YouTube\
 - `yt-dlp.exe` and `ffmpeg.exe` are downloaded by the mod into `riffracer-reborn-tools\` next to the game, from their official GitHub releases (yt-dlp: `yt-dlp/yt-dlp`; ffmpeg: a Windows build published on GitHub such as `yt-dlp/FFmpeg-Builds`), and checked against the SHA-256 checksums published with the release.
 - Download happens when the player enables YouTube in the settings window (with progress shown there), or at first use if the tools are missing.
 - yt-dlp updates itself (`-U`) at most once a day, on first use; the settings window has an "Update tools" button and shows the installed version.
-- ffmpeg comes as a zip: it is extracted by the mod itself (a small zip library such as miniz in `third_party/`), because `tar.exe` does not exist under Wine/Proton.
+- ffmpeg comes as a zip. Windows 10 and later ship `tar.exe`, which extracts zip files: using it is fine for now. A zip library in `third_party/` (e.g. miniz) is the option for when Proton support is looked at.
 
 ### Settings window
 
@@ -105,5 +106,5 @@ Unit tests for naming and the search/playlist result parsing (yt-dlp JSON), and 
 
 - Exact yt-dlp command lines and output parsing.
 - Ini format for the lists, file names of the stored results and index.
-- Choice of the ffmpeg build (must be a reputable GitHub release with published checksums) and of the zip library (license compatible with GPL-3.0).
+- Choice of the ffmpeg build (must be a reputable GitHub release with published checksums).
 - Whether listing `New search` can return results directly in practice; if the game does not re-list the folder, fall back to showing the new folder under `Search\`.
