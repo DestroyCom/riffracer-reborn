@@ -549,9 +549,9 @@ function renderNet() {
   net.servers.forEach((url, i) => {
     const probe = relay.probes.find(p => p.server === url);
     const buttons = [];
-    if (i > 0) buttons.push([T.up, () => saveNet({ servers: move(net.servers, i, -1) })]);
-    if (i < net.servers.length - 1) buttons.push([T.down, () => saveNet({ servers: move(net.servers, i, 1) })]);
-    buttons.push([T.remove, () => saveNet({ servers: net.servers.filter((_, j) => j !== i) }), true]);
+    if (i > 0) buttons.push([T.up, () => saveNet(n => ({ servers: move(n.servers, n.servers.indexOf(url), -1) }))]);
+    if (i < net.servers.length - 1) buttons.push([T.down, () => saveNet(n => ({ servers: move(n.servers, n.servers.indexOf(url), 1) }))]);
+    buttons.push([T.remove, () => saveNet(n => ({ servers: n.servers.filter(x => x !== url) })), true]);
     list.appendChild(li(url + (probe ? " \u2014 " + probe.result : ""), buttons));
   });
   $("net-none").hidden = net.servers.length > 0;
@@ -560,11 +560,19 @@ function renderNet() {
 }
 function move(list, i, by) {
   const out = list.slice();
+  if (i < 0 || i + by < 0 || i + by >= out.length) return out;
   [out[i], out[i + by]] = [out[i + by], out[i]];
   return out;
 }
-async function saveNet(change) {
-  const body = Object.assign({ servers: net.servers, offline: net.offline, offlineOnly: net.offlineOnly }, change);
+// Edits are queued, each built from the answer to the previous one: quick clicks are not lost.
+let netQueue = Promise.resolve();
+function saveNet(change) {
+  const run = () => saveNetNow(change);
+  netQueue = netQueue.then(run, run);
+  return netQueue;
+}
+async function saveNetNow(change) {
+  const body = Object.assign({ servers: net.servers, offline: net.offline, offlineOnly: net.offlineOnly }, change(net));
   try {
     net = await api("POST", "/api/network", body);
     renderNet();
@@ -576,10 +584,10 @@ $("net-form").addEventListener("submit", async ev => {
   ev.preventDefault();
   const url = $("net-url").value.trim().replace(/\/+$/, "");
   if (!/^https?:\/\//i.test(url)) { show($("net-status"), T.netBad, "error"); return; }
-  if (await saveNet({ servers: net.servers.concat([url]) })) $("net-url").value = "";
+  if (await saveNet(n => ({ servers: n.servers.concat([url]) }))) $("net-url").value = "";
 });
-$("net-offline").addEventListener("change", e => saveNet({ offline: e.target.checked }));
-$("net-offline-only").addEventListener("change", e => saveNet({ offlineOnly: e.target.checked }));
+$("net-offline").addEventListener("change", e => { const v = e.target.checked; saveNet(() => ({ offline: v })); });
+$("net-offline-only").addEventListener("change", e => { const v = e.target.checked; saveNet(() => ({ offlineOnly: v })); });
 async function loadNet() {
   net = await api("GET", "/api/network");
   renderNet();

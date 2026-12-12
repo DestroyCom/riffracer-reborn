@@ -337,6 +337,7 @@ void handle(SOCKET s, const Request& r) {
     return json(s, 200, stateJson());
   }
   if (r.path == "/api/network") {
+    UpdateLocked update;  // one save at a time: concurrent saves would mix their lists
     network::NetworkSettings n = savedNetworkSettings();
     n.servers.clear();
     for (const json::Value& v : body["servers"].array) {
@@ -424,7 +425,10 @@ void handle(SOCKET s, const Request& r) {
     if (!saveResample(resample)) return fail(s, 500, "cannot write riffracer-reborn.ini");
     log(L"resampling of songs above 44.1 kHz %ls from the settings page", resample ? L"on" : L"off");
     const DWORD a = GetFileAttributesW(youtube::tools::ffmpeg().c_str());
-    if (resample && (a == INVALID_FILE_ATTRIBUTES || (a & FILE_ATTRIBUTE_DIRECTORY))) startTools(reinterpret_cast<void*>(2));
+    if (resample && (a == INVALID_FILE_ATTRIBUTES || (a & FILE_ATTRIBUTE_DIRECTORY)) &&
+        !startTools(reinterpret_cast<void*>(2))) {
+      return fail(s, 409, "ffmpeg not installed: the tools are busy, turn the switch off and on again in a moment");
+    }
     return json(s, 200, "{\"audio\":" + audioJson() + ",\"tools\":" + toolsJson() + "}");
   }
   fail(s, 404, "not found");

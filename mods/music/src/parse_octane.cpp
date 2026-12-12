@@ -23,6 +23,7 @@ bool validUrl(const std::string& url) {
 }
 
 std::optional<size_t> checked(const std::string& dll, size_t start) {
+  if (start + kSlotSize + kAfter.size() > dll.size()) return std::nullopt;
   if (dll.compare(start + kSlotSize, kAfter.size(), kAfter) != 0) return std::nullopt;
   return start;
 }

@@ -102,6 +102,33 @@ std::string safeFileName(const std::string& name) {
   return out.empty() ? "file" : out;
 }
 
+// Stored names of uploaded files: generated as <id>_<safe name>, never a path.
+bool validStoredName(const std::string& name) {
+  if (name.empty() || name.size() > 128 || name[0] == '.') return false;
+  for (char c : name) {
+    const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' ||
+                    c == '_' || c == '-';
+    if (!ok) return false;
+  }
+  return true;
+}
+
+// File URLs of this store point to the relay's port at upload time; the port can change
+// between launches (next free one), so they are rebuilt from the current address.
+void rebaseFiles(Value& v, const std::string& base) {
+  if (v.isObject()) {
+    if (v["__type"].str() == "File") {
+      if (Value* url = v.find("url"); url && url->isString() && url->string.rfind("http://127.0.0.1:", 0) == 0) {
+        const size_t at = url->string.find("/files/data/");
+        if (at != std::string::npos) url->string = base + url->string.substr(at);
+      }
+    }
+    for (auto& member : v.object) rebaseFiles(member.second, base);
+  } else if (v.isArray()) {
+    for (auto& item : v.array) rebaseFiles(item, base);
+  }
+}
+
 // Removes internal fields (password hash, sessions) from an object sent to the game.
 Value visible(const Value& object) {
   Value out = Value::emptyObject();
@@ -238,10 +265,16 @@ std::vector<Value>& Store::objects(const std::string& cls) {
   return list;
 }
 
-void Store::save(const std::string& cls) {
+bool Store::save(const std::string& cls) {
   Value array = Value::emptyArray();
   array.array = objects(cls);
-  files_.write(dir_ + cls + ".json", json::write(array));
+  return files_.write(dir_ + cls + ".json", json::write(array));
+}
+
+void Store::commit(const std::string& cls, std::vector<Value>&& backup) {
+  if (save(cls)) return;
+  objects(cls) = std::move(backup);
+  throw ParseError{500, 1, "Cannot save the offline data."};
 }
 
 std::string Store::newId() {
@@ -285,7 +318,8 @@ void Store::resetCounters(int64_t nowMs) {
       tracksChanged = true;
     }
   }
-  if (tracksChanged) save(kTrackClass);
+  // The period is marked done only once the tracks are saved: otherwise it is tried again.
+  if (tracksChanged && !save(kTrackClass)) return;
   if (metaChanged) files_.write(dir_ + kMetaFile, json::write(meta));
 }
 
@@ -319,8 +353,9 @@ Value Store::createObject(const std::string& cls, const Value& body, int64_t now
   for (const auto& member : fields.object)
     if (member.first != "objectId" && member.first != "createdAt" && member.first != "updatedAt")
       object.object.push_back(member);
+  std::vector<Value> backup = objects(cls);
   objects(cls).push_back(object);
-  save(cls);
+  commit(cls, std::move(backup));
   Value out = Value::emptyObject();
   out.set("objectId", object["objectId"]);
   out.set("createdAt", object["createdAt"]);
@@ -337,23 +372,29 @@ Value Store::updateObject(const std::string& cls, const std::string& id, const V
   if (cls == kUserClass) {
     const Value* user = sessionUser(token);
     if (!user || (*user)["objectId"].str() != id) throw ParseError{403, 206, "Cannot modify user."};
+  }
+  // The whole update is applied to a copy: a rejected one changes nothing.
+  Value staged = *object;
+  if (cls == kUserClass) {
     if (const Value* password = body.find("password"); password && password->isString()) {
       char salt[33];
       for (int i = 0; i < 32; ++i) salt[i] = "0123456789abcdef"[random_() % 16];
       salt[32] = 0;
-      object->set("_hashed_password", Value::ofString(std::string(salt) + ":" + hash_(password->string, salt)));
+      staged.set("_hashed_password", Value::ofString(std::string(salt) + ":" + hash_(password->string, salt)));
     }
     body.erase("password");
   }
-  applyUpdate(*object, body);
-  object->set("updatedAt", Value::ofString(isoDate(nowMs)));
+  applyUpdate(staged, body);
+  staged.set("updatedAt", Value::ofString(isoDate(nowMs)));
   Value response = Value::emptyObject();
-  response.set("updatedAt", (*object)["updatedAt"]);
+  response.set("updatedAt", staged["updatedAt"]);
   // The new value of incremented fields, as Parse returns it.
   for (const auto& member : body.object)
     if (member.second.isObject() && member.second["__op"].str() == "Increment")
-      response.set(member.first, (*object)[member.first.c_str()]);
-  save(cls);
+      response.set(member.first, staged[member.first.c_str()]);
+  std::vector<Value> backup = objects(cls);
+  *object = std::move(staged);
+  commit(cls, std::move(backup));
   return response;
 }
 
@@ -362,8 +403,9 @@ Value Store::deleteObject(const std::string& cls, const std::string& id) {
   auto& list = objects(cls);
   for (auto it = list.begin(); it != list.end(); ++it) {
     if ((*it)["objectId"].str() == id) {
+      std::vector<Value> backup = list;
       list.erase(it);
-      save(cls);
+      commit(cls, std::move(backup));
       return Value::emptyObject();
     }
   }
@@ -381,6 +423,7 @@ Value* Store::sessionUser(const std::string& token) {
 Value Store::withSession(Value& user, int64_t nowMs) {
   std::string token = "r:";
   for (int i = 0; i < 32; ++i) token += "0123456789abcdef"[random_() % 16];
+  std::vector<Value> backup = objects(kUserClass);
   Value sessions = Value::emptyArray();
   const auto& old = user["_sessions"].array;
   for (size_t i = old.size() > 9 ? old.size() - 9 : 0; i < old.size(); ++i) sessions.array.push_back(old[i]);
@@ -388,7 +431,7 @@ Value Store::withSession(Value& user, int64_t nowMs) {
   user.set("_sessions", sessions);
   user.set("updatedAt", Value::ofString(isoDate(nowMs)));
   Value out = visible(user);
-  save(kUserClass);
+  commit(kUserClass, std::move(backup));
   out.set("sessionToken", Value::ofString(token));
   return out;
 }
@@ -418,7 +461,13 @@ Value Store::signup(const Value& body, int64_t nowMs) {
   user.set("_hashed_password", Value::ofString(std::string(salt) + ":" + hash_(password, salt)));
   auto& users = objects(kUserClass);
   users.push_back(user);
-  Value withToken = withSession(users.back(), nowMs);
+  Value withToken;
+  try {
+    withToken = withSession(users.back(), nowMs);
+  } catch (...) {
+    objects(kUserClass).pop_back();  // not saved: the account is not created
+    throw;
+  }
   Value out = Value::emptyObject();
   out.set("objectId", user["objectId"]);
   out.set("createdAt", user["createdAt"]);
@@ -445,8 +494,10 @@ Value Store::login(const std::string& username, const std::string& password, int
 HttpResponse Store::handle(const HttpRequest& request, int64_t nowMs) {
   HttpResponse response;
   auto json = [&](unsigned status, const Value& v) {
+    Value out = v;
+    rebaseFiles(out, baseUrl_);
     response.status = status;
-    response.body = json::write(v);
+    response.body = json::write(out);
   };
   try {
     resetCounters(nowMs);
@@ -465,9 +516,9 @@ HttpResponse Store::handle(const HttpRequest& request, int64_t nowMs) {
       return response;
     }
     if (first == "files" && n == 3 && parts[1] == "data" && method == "GET") {
-      const std::string name = safeFileName(parts[2]);
+      const std::string& name = parts[2];
       std::optional<std::string> data;
-      if (name == parts[2] && name[0] != '.') data = files_.read(dir_ + "files/" + name);
+      if (validStoredName(name)) data = files_.read(dir_ + "files/" + name);
       if (!data) throw ParseError{404, 101, "File not found."};
       response.body = std::move(*data);
       response.contentType = "application/octet-stream";
@@ -492,8 +543,9 @@ HttpResponse Store::handle(const HttpRequest& request, int64_t nowMs) {
         Value kept = Value::emptyArray();
         for (const auto& t : (*user)["_sessions"].array)
           if (t.str() != request.sessionToken) kept.array.push_back(t);
+        std::vector<Value> backup = objects(kUserClass);
         user->set("_sessions", kept);
-        save(kUserClass);
+        commit(kUserClass, std::move(backup));
       }
       json(200, Value::emptyObject());
       return response;

@@ -140,14 +140,16 @@ network::NetworkSettings savedNetworkSettings() { return readNetwork(g_config.in
 bool saveNetworkSettings(const network::NetworkSettings& settings) {
   const wchar_t* ini = g_config.iniPath.c_str();
   bool ok = true;
-  // Numbered keys are rewritten from 1, then the old ones past the end removed.
-  const auto old = readList(g_config.iniPath, L"network", L"server");
+  // Numbered keys are rewritten from 1, then every old one past the end removed (a list
+  // written by hand may have gaps: up to server99 is checked).
   for (size_t i = 0; i < settings.servers.size(); ++i) {
     ok &= WritePrivateProfileStringW(L"network", (L"server" + std::to_wstring(i + 1)).c_str(),
                                      settings.servers[i].c_str(), ini) != 0;
   }
-  for (size_t i = settings.servers.size(); i < old.size() + 1; ++i) {
-    WritePrivateProfileStringW(L"network", (L"server" + std::to_wstring(i + 1)).c_str(), nullptr, ini);
+  for (size_t i = settings.servers.size(); i < 99; ++i) {
+    const std::wstring key = L"server" + std::to_wstring(i + 1);
+    if (readIni(ini, L"network", key.c_str(), L"\x01") == L"\x01") continue;
+    ok &= WritePrivateProfileStringW(L"network", key.c_str(), nullptr, ini) != 0;
   }
   // An empty list is kept as "server1=" (offline only), not replaced by the default server.
   if (settings.servers.empty()) ok &= WritePrivateProfileStringW(L"network", L"server1", L"", ini) != 0;
@@ -362,7 +364,10 @@ std::string sha256File(const std::wstring& path) {
     std::vector<char> buffer(64 * 1024);
     DWORD got = 0;
     bool ok = true;
-    while (ok && ReadFile(f, buffer.data(), static_cast<DWORD>(buffer.size()), &got, nullptr) && got > 0) {
+    for (;;) {
+      // A read error is not the end of the file: no hash rather than the hash of a part.
+      if (!ReadFile(f, buffer.data(), static_cast<DWORD>(buffer.size()), &got, nullptr)) ok = false;
+      if (!ok || got == 0) break;
       ok = BCryptHashData(hash, reinterpret_cast<PUCHAR>(buffer.data()), got, 0) == 0;
     }
     unsigned char digest[32];

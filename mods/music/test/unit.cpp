@@ -41,6 +41,7 @@ static std::string fakeParseOctane(const std::string& url, bool withAfter = true
 }
 
 static void parseOctaneTests() {
+  CHECK(!mod::parseoctane::findSlot(std::string("system\0\0http", 12)), "slot: truncated file rejected");
   namespace po = mod::parseoctane;
   std::string dll = fakeParseOctane("https://parseapi.back4app.com");
   const size_t size = dll.size();
@@ -304,6 +305,19 @@ static void offlineStoreTests() {
   CHECK(file.status == 200 && file.body == "GHOST\x01" "DATA" && file.contentType == "application/octet-stream",
         "offline: file read back");
   CHECK(call("GET", "/files/data/..%2Fsecret").status == 404, "offline: file names cannot leave the folder");
+  auto longUpload = call("POST", "/files/" + std::string(90, 'n'), "LONG");
+  const std::string longUrl = parsed(longUpload.body)["url"].str();
+  CHECK(call("GET", longUrl.substr(std::string("http://127.0.0.1:5146").size())).body == "LONG",
+        "offline: file with a long name read back");
+  auto ghost = call("POST", "/classes/GhostRun",
+                    R"({"G":{"__type":"File","name":"x","url":"http://127.0.0.1:5147/files/data/x"}})");
+  auto ghostBack = call("GET", "/classes/GhostRun/" + parsed(ghost.body)["objectId"].str());
+  CHECK(parsed(ghostBack.body)["G"]["url"].str() == "http://127.0.0.1:5146/files/data/x",
+        "offline: stored file URLs follow the relay's current port");
+  auto rejected = call("PUT", "/classes/GhostRun/" + parsed(ghost.body)["objectId"].str(),
+                       R"({"N":{"__op":"Increment","amount":1},"x":{"__op":"Bad"}})");
+  auto afterRejected = call("GET", "/classes/GhostRun/" + parsed(ghost.body)["objectId"].str());
+  CHECK(rejected.status == 400 && parsed(afterRejected.body)["N"].isNull(), "offline: rejected update changes nothing");
 
   call("POST", "/classes/Track", R"({"Title":"T","PlaysDaily":5,"PlaysWeekly":7})", "", day1);
   auto again = offlineStore(dir);
@@ -327,6 +341,26 @@ static void offlineStoreTests() {
         "offline: unreadable class file kept aside, class empty");
   r.path = "/classes/..%2Fx";
   CHECK(again.handle(r, day1).status == 400, "offline: invalid class name refused");
+
+  // A write that fails is not acknowledged, and changes nothing in memory.
+  mod::parse::FileAccess failing = nativeFiles();
+  failing.write = [](const std::string&, const std::string&) { return false; };
+  mod::parse::Store readOnly(tempDir(), "http://127.0.0.1:5146", failing,
+                             [](const std::string& p, const std::string& salt) { return salt + "#" + p; });
+  HttpRequest w;
+  w.method = "POST";
+  w.path = "/classes/Score";
+  w.body = R"({"Score":1})";
+  auto notSaved = readOnly.handle(w, day1);
+  w.method = "GET";
+  w.body.clear();
+  CHECK(notSaved.status == 500 && parsed(readOnly.handle(w, day1).body)["results"].size() == 0,
+        "offline: failed save reported, nothing kept");
+  w.method = "POST";
+  w.path = "/users";
+  w.body = R"({"username":"u","password":"p"})";
+  CHECK(readOnly.handle(w, day1).status == 500 && readOnly.handle(w, day1).status == 500,
+        "offline: failed signup reported, no half-created account");
 }
 
 static void trackHashTests() {
@@ -407,6 +441,17 @@ static void audioInfoTests() {
   CHECK(sampleRate(flacHeader(96000).substr(0, 18)) == 0, "sample rate: truncated FLAC");
   CHECK(sampleRate(wavHeader(96000).substr(0, 30)) == 0, "sample rate: truncated WAV");
   CHECK(sampleRate("") == 0, "sample rate: empty");
+  CHECK(sampleRate(std::string("RIFF\x0c\x00\x00\x00WAVEJUNK\xf8\xff\xff\xff", 20)) == 0,
+        "sample rate: oversized WAV chunk rejected");
+  // Metadata larger than any fixed prefix: the reader seeks past it.
+  std::string bigList = wavHeader(96000);
+  bigList.insert(12, std::string("LIST\x00\x18\x01\x00", 8) + std::string(70 * 1024, 'm'));
+  int reads = 0;
+  CHECK(sampleRate([&](uint64_t offset, size_t size) {
+          ++reads;
+          return offset >= bigList.size() ? std::string() : bigList.substr(offset, size);
+        }) == 96000 && reads < 10,
+        "sample rate: WAV with a 70 KiB chunk before fmt, read in a few small reads");
 }
 
 int main() {

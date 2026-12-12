@@ -354,4 +354,6 @@ std::optional<std::wstring> localCopy(const std::wstring& serverPath) {
   return local;
 }
 
+void trimCacheKeeping(const std::wstring& keep) { trimCache(keep); }
+
 }  // namespace mod::vfs

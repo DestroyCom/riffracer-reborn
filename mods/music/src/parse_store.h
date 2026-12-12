@@ -51,7 +51,10 @@ class Store {
 
  private:
   std::vector<json::Value>& objects(const std::string& cls);
-  void save(const std::string& cls);
+  bool save(const std::string& cls);
+  // Saves a changed class; on failure puts `backup` back and throws (500): no change is
+  // acknowledged that would be lost at the next launch, nor applied twice when retried.
+  void commit(const std::string& cls, std::vector<json::Value>&& backup);
   std::string newId();
   void resetCounters(int64_t nowMs);
 

@@ -5,6 +5,7 @@
 #include <cwchar>
 
 #include "audio_info.h"
+#include "vfs.h"
 #include "common.h"
 #include "process.h"
 #include "youtube_data.h"
@@ -42,16 +43,23 @@ std::optional<std::wstring> resampled(const std::wstring& path) {
   HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                          OPEN_EXISTING, 0, nullptr);
   if (f == INVALID_HANDLE_VALUE) return std::nullopt;
-  std::string head(64 * 1024, '\0');
-  DWORD got = 0;
   BY_HANDLE_FILE_INFORMATION info{};
-  const bool read = ReadFile(f, &head[0], static_cast<DWORD>(head.size()), &got, nullptr) &&
-                    GetFileInformationByHandle(f, &info);
+  // Small reads at the header positions: metadata before them can be of any size.
+  const unsigned rate = sampleRate([&](uint64_t offset, size_t size) {
+    std::string data(size, '\0');
+    LARGE_INTEGER at;
+    at.QuadPart = static_cast<LONGLONG>(offset);
+    DWORD got = 0;
+    if (!SetFilePointerEx(f, at, nullptr, FILE_BEGIN) ||
+        !ReadFile(f, &data[0], static_cast<DWORD>(size), &got, nullptr)) {
+      return std::string();
+    }
+    data.resize(got);
+    return data;
+  });
+  const bool known = GetFileInformationByHandle(f, &info);
   CloseHandle(f);
-  if (!read) return std::nullopt;
-  head.resize(got);
-  const unsigned rate = sampleRate(head);
-  if (rate <= 44100) return std::nullopt;
+  if (!known || rate <= 44100) return std::nullopt;
 
   const std::wstring ffmpeg = youtube::tools::ffmpeg();
   if (!exists(ffmpeg)) {
@@ -59,7 +67,8 @@ std::optional<std::wstring> resampled(const std::wstring& path) {
         fileName(path).c_str(), rate);
     return std::nullopt;
   }
-  // One copy per file version: path, size and write time.
+  // One copy per file version: path, size and write time; for songs of the cache, whose write
+  // time is refreshed at each opening (most recently played), the creation time instead.
   uint64_t key = 1469598103934665603ull;
   auto mix = [&](const void* data, size_t size) {
     for (size_t i = 0; i < size; ++i) key = (key ^ static_cast<const unsigned char*>(data)[i]) * 1099511628211ull;
@@ -68,7 +77,8 @@ std::optional<std::wstring> resampled(const std::wstring& path) {
   mix(lowered.data(), lowered.size() * sizeof(wchar_t));
   mix(&info.nFileSizeHigh, sizeof info.nFileSizeHigh);
   mix(&info.nFileSizeLow, sizeof info.nFileSizeLow);
-  mix(&info.ftLastWriteTime, sizeof info.ftLastWriteTime);
+  const bool inCache = lowered.rfind(lower(config().cacheDir), 0) == 0;
+  mix(inCache ? &info.ftCreationTime : &info.ftLastWriteTime, sizeof info.ftLastWriteTime);
   wchar_t hex[17];
   swprintf(hex, 17, L"%016llx", static_cast<unsigned long long>(key));
   const std::wstring ext = extensionOf(path);
@@ -92,6 +102,7 @@ std::optional<std::wstring> resampled(const std::wstring& path) {
     return std::nullopt;
   }
   log(L"%ls resampled from %u Hz to 44100 Hz (%lu ms)", fileName(path).c_str(), rate, GetTickCount() - started);
+  vfs::trimCacheKeeping(out);  // the copies count in the cache size
   return out;
 }
 

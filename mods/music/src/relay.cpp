@@ -121,7 +121,7 @@ bool readFile(const std::wstring& path, std::string& out) {
                          nullptr);
   if (f == INVALID_HANDLE_VALUE) return false;
   LARGE_INTEGER size;
-  bool ok = GetFileSizeEx(f, &size) && size.QuadPart < 64 * 1024 * 1024;
+  bool ok = GetFileSizeEx(f, &size) && size.QuadPart <= static_cast<LONGLONG>(kMaxBody);
   if (ok) {
     out.resize(static_cast<size_t>(size.QuadPart));
     DWORD read = 0;
@@ -356,7 +356,13 @@ DWORD WINAPI clientThread(void* param) {
   setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof timeout);
   httpd::Request r;
   if (httpd::readRequest(s, r, kMaxBody) && !r.path.empty() && r.path[0] == '/') {
-    WaitForSingleObject(g_ready, kProbeTimeoutMs + 1000);
+    if (WaitForSingleObject(g_ready, kProbeTimeoutMs + 1000) != WAIT_OBJECT_0) {
+      // Still choosing the server: the routing state is not published yet.
+      reply(s, 503, "application/json; charset=utf-8", "{\"code\":100,\"error\":\"Relay starting, try again.\"}");
+      shutdown(s, SD_SEND);
+      closesocket(s);
+      return 0;
+    }
     bool hashed = false;
     trackhash::applyToRequest(r.method, r.path, r.query, r.body, [&]() {
       const std::string sha = recentAudioHash();
