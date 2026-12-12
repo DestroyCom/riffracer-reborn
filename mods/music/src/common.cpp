@@ -65,8 +65,21 @@ bool ensureUtf16(const std::wstring& path) {
   std::string bytes;
   char buffer[4096];
   DWORD got = 0;
-  while (ReadFile(f, buffer, sizeof buffer, &got, nullptr) && got > 0) bytes.append(buffer, got);
+  DWORD readError = 0;
+  for (;;) {
+    if (!ReadFile(f, buffer, sizeof buffer, &got, nullptr)) {
+      readError = GetLastError();
+      break;
+    }
+    if (got == 0) break;
+    bytes.append(buffer, got);
+  }
   CloseHandle(f);
+  // A partial read must not replace the ini.
+  if (readError != 0) {
+    log(L"cannot read %ls (error %lu)", path.c_str(), readError);
+    return false;
+  }
   if (bytes.size() >= 2 && static_cast<unsigned char>(bytes[0]) == 0xFF && static_cast<unsigned char>(bytes[1]) == 0xFE) {
     return true;
   }
