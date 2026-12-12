@@ -54,7 +54,7 @@ export class Store {
   }
 
   all(className: string): ParseObject[] {
-    const rows = this.db.prepare("SELECT data FROM objects WHERE class = ?").all(className) as { data: string }[];
+    const rows = this.db.prepare("SELECT data FROM objects WHERE class = ? ORDER BY rowid").all(className) as { data: string }[];
     return rows.map((r) => JSON.parse(r.data) as ParseObject);
   }
 

@@ -99,7 +99,8 @@ export class Leaderboards {
       // Display name: the alias of the most recent score of the player.
       const id = this.playerId(owner);
       const known = this.players.get(id);
-      if (!known || s.updatedAt > known.lastPlayed) {
+      // Same timestamp: the later object wins (objects come in insertion order).
+      if (!known || s.updatedAt >= known.lastPlayed) {
         this.players.set(id, { name: text(s.PlayerAlias) || known?.name || "?", lastPlayed: s.updatedAt });
       }
     }

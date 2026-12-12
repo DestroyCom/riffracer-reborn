@@ -70,6 +70,8 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0
 const same = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "accent" }) === 0;
 /** Most recent object first. */
 const byRecent = (a: ParseObject, b: ParseObject) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt);
+/** Most recent first; same timestamp: the later object first (lists come in insertion order). */
+const newestFirst = <T extends ParseObject>(list: T[]): T[] => [...list].reverse().sort(byRecent);
 
 const paintView = (paint: Paint | undefined): ProfilePaint | null =>
   paint ? { name: paint.name, colors: [...paint.colors] } : null;
@@ -88,9 +90,9 @@ export function buildProfile(
   const owner = [...owners].find((o) => boards.playerId(o) === id);
   if (owner === undefined) return undefined;
 
-  const scores = boards.scores.filter((s) => ownerOf(s.Owner) === owner).sort(byRecent);
-  const game = data.profiles.filter((p) => ownerOf(p.SystemID) === owner).sort(byRecent)[0];
-  const ghosts = data.ghosts.filter((g) => ownerOf(g.user) === owner && carByCode(g.car)).sort(byRecent);
+  const scores = newestFirst(boards.scores.filter((s) => ownerOf(s.Owner) === owner));
+  const game = newestFirst(data.profiles.filter((p) => ownerOf(p.SystemID) === owner))[0];
+  const ghosts = newestFirst(data.ghosts.filter((g) => ownerOf(g.user) === owner && carByCode(g.car)));
   const created = data.tracks.filter((t) => ownerOf(t.UploaderID) === owner);
   const tracks = new Map(data.tracks.map((t) => [t.objectId, t]));
 
@@ -106,7 +108,7 @@ export function buildProfile(
 
   const entries = boards.entriesOf(id);
   const level = game ? levelInfo(game.DriverLevel) : undefined;
-  const latestUpload = [...created].sort(byRecent)[0];
+  const latestUpload = newestFirst(created)[0];
   const name = text(scores[0]?.PlayerAlias) || text(game?.Username) || text(latestUpload?.Uploader) || "?";
   const firstScore = scores.reduce<string | null>((min, s) => (min === null || s.createdAt < min ? s.createdAt : min), null);
 
