@@ -34,11 +34,12 @@ struct Listing {
   std::vector<Node> children;
 };
 
-CRITICAL_SECTION g_lock;          // protects g_listings, g_jellyfin, g_server, g_generation
+CRITICAL_SECTION g_lock;          // protects g_listings, g_jellyfin, g_server, g_youtube, g_generation
 CRITICAL_SECTION g_downloadLock;  // one download at a time
 std::map<std::pair<sources::Source*, std::string>, Listing> g_listings;
 std::shared_ptr<sources::Source> g_jellyfin;
 std::shared_ptr<sources::Source> g_server;
+std::shared_ptr<sources::Source> g_youtube;
 unsigned g_generation = 0;  // incremented when the sources change
 
 uint64_t fnv1a(const std::wstring& s) {
@@ -50,31 +51,38 @@ uint64_t fnv1a(const std::wstring& s) {
   return h;
 }
 
-// Children of a folder of the drive. The root holds "Jellyfin" (the player's server)
-// and the folders shared by the Riff Racer Reborn server; a server folder whose name
-// is already taken gets " (server)" appended.
-bool children(const Node& parent, std::vector<Node>& out, const std::wstring& path) {
+// Children of a folder of the drive. The root holds "Jellyfin" (the player's server),
+// "YouTube" and the folders shared by the Riff Racer Reborn server; a server folder whose
+// name is already taken gets " (server)" appended.
+// `opened`: the game lists this folder itself (not on the way to a file); a folder whose
+// listing is not cacheable is then asked with Source::open, and `settingsChanged` tells
+// whether that changed the settings.
+bool children(const Node& parent, std::vector<Node>& out, const std::wstring& path, bool opened = false,
+              bool* settingsChanged = nullptr) {
   out.clear();
   if (isSettings(parent)) return true;
 
   const auto cacheKey = std::make_pair(parent.source.get(), parent.key);
-  std::shared_ptr<sources::Source> jellyfin, server;
+  const bool cacheable = !parent.source || parent.source->cacheable(parent.key);
+  std::shared_ptr<sources::Source> jellyfin, server, youtube;
   unsigned generation;
   {
     Lock lock(g_lock);
     auto it = g_listings.find(cacheKey);
-    if (it != g_listings.end() && GetTickCount() - it->second.at < kListingTtlMs) {
+    if (cacheable && it != g_listings.end() && GetTickCount() - it->second.at < kListingTtlMs) {
       out = it->second.children;
       return true;
     }
     jellyfin = g_jellyfin;
     server = g_server;
+    youtube = g_youtube;
     generation = g_generation;
   }
 
   std::string error;
   if (!parent.source) {
     if (jellyfin) out.push_back({Entry{L"Jellyfin", true, 0}, jellyfin, ""});
+    if (youtube) out.push_back({Entry{L"YouTube", true, 0}, youtube, ""});
     std::vector<sources::Item> items;
     if (server && !server->list("", items, error)) {
       log(L"server music unavailable: %hs", error.c_str());
@@ -92,7 +100,11 @@ bool children(const Node& parent, std::vector<Node>& out, const std::wstring& pa
     out.push_back({Entry{kSettingsName, true, 0}, nullptr, kSettingsKey});
   } else {
     std::vector<sources::Item> items;
-    if (!parent.source->list(parent.key, items, error)) {
+    bool changed = false;
+    bool listed = opened && !cacheable ? parent.source->open(parent.key, items, error, changed)
+                                       : parent.source->list(parent.key, items, error);
+    if (settingsChanged) *settingsChanged = changed;
+    if (!listed) {
       log(L"list \"%ls\" failed: %hs", path.c_str(), error.c_str());
       return false;
     }
@@ -111,7 +123,7 @@ bool children(const Node& parent, std::vector<Node>& out, const std::wstring& pa
 
   Lock lock(g_lock);
   // Listings made with sources replaced in the meantime are not kept.
-  if (generation == g_generation) g_listings[cacheKey] = {GetTickCount(), out};
+  if (cacheable && generation == g_generation) g_listings[cacheKey] = {GetTickCount(), out};
   return true;
 }
 
@@ -122,7 +134,11 @@ void logSources(const SourceSettings& s) {
         s.jellyfinApiKey.empty() ? L"password" : L"API key");
   }
   if (s.serverEnabled()) log(L"server music: %ls", s.serverUrl.c_str());
-  if (!s.jellyfinEnabled() && !s.serverEnabled()) {
+  if (s.youtubeEnabled) {
+    log(L"YouTube: %u saved searches, %u playlists", static_cast<unsigned>(s.youtubeSearches.size()),
+        static_cast<unsigned>(s.youtubePlaylists.size()));
+  }
+  if (!s.jellyfinEnabled() && !s.serverEnabled() && !s.youtubeEnabled) {
     log(L"no music source yet: open %lc:\\%ls in the game, or fill riffracer-reborn.ini", config().driveLetter,
         kSettingsName);
   }
@@ -192,6 +208,7 @@ void init() {
   logSources(settings);
   g_jellyfin = sources::createJellyfin(settings);
   g_server = sources::createServer(settings);
+  g_youtube = sources::createYoutube(settings);
   InitializeCriticalSection(&g_lock);
   InitializeCriticalSection(&g_downloadLock);
   ReentryGuard guard;
@@ -240,9 +257,11 @@ void reload() {
   logSources(settings);
   auto jellyfin = sources::createJellyfin(settings);
   auto server = sources::createServer(settings);
+  auto youtube = sources::createYoutube(settings);
   Lock lock(g_lock);
   g_jellyfin = std::move(jellyfin);
   g_server = std::move(server);
+  g_youtube = std::move(youtube);
   ++g_generation;
   g_listings.clear();
 }
@@ -256,7 +275,10 @@ bool list(const std::wstring& serverPath, std::vector<Entry>& entries) {
     return true;
   }
   std::vector<Node> list;
-  if (!children(*node, list, serverPath)) return false;
+  bool settingsChanged = false;
+  if (!children(*node, list, serverPath, true, &settingsChanged)) return false;
+  // A new YouTube search was saved: the saved searches folder shows it.
+  if (settingsChanged) reload();
   entries.clear();
   for (const Node& c : list) entries.push_back(c.entry);
   return true;
@@ -272,6 +294,25 @@ std::optional<std::wstring> localCopy(const std::wstring& serverPath) {
   std::optional<Node> node = resolve(serverPath);
   if (!node || node->entry.directory || !node->source) return std::nullopt;
   const Entry* entry = &node->entry;
+
+  // Files kept for good by their source (YouTube songs): outside the trimmed cache.
+  if (std::optional<std::wstring> permanent = node->source->permanentFile(node->key)) {
+    ReentryGuard guard;
+    Lock lock(g_downloadLock);
+    WIN32_FILE_ATTRIBUTE_DATA data;
+    if (GetFileAttributesExW(permanent->c_str(), GetFileExInfoStandard, &data) &&
+        (data.nFileSizeLow != 0 || data.nFileSizeHigh != 0)) {
+      return permanent;
+    }
+    log(L"fetching \"%ls\"", serverPath.c_str());
+    http::Result r = node->source->download(node->key, *permanent);
+    if (!r.ok) {
+      log(L"fetching \"%ls\" failed: %hs", serverPath.c_str(), r.error.c_str());
+      return std::nullopt;
+    }
+    log(L"fetched \"%ls\"", serverPath.c_str());
+    return permanent;
+  }
 
   std::wstring ext;
   size_t dot = entry->name.rfind(L'.');

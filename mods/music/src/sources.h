@@ -1,12 +1,14 @@
 // Music sources shown on the drive:
 // - JellyfinSource: the Jellyfin server of the player ([jellyfin] in the ini), queried directly;
-// - ServerSource: music shared by a Riff Racer Reborn server ([server] in the ini, optional).
+// - ServerSource: music shared by a Riff Racer Reborn server ([server] in the ini, optional);
+// - YoutubeSource: YouTube search and playlists fetched with yt-dlp ([youtube], off by default).
 #pragma once
 
 #include <windows.h>
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,11 +31,23 @@ class Source {
   virtual bool list(const std::string& key, std::vector<Item>& items, std::string& error) = 0;
   // Downloads a file returned by list.
   virtual http::Result download(const std::string& key, const std::wstring& file) = 0;
+  // Where the file of `key` is kept for good, outside the cache trimmed by [cache]
+  // max_size_mb; nullopt to use that cache. Never downloaded again once present.
+  virtual std::optional<std::wstring> permanentFile(const std::string& /*key*/) { return std::nullopt; }
+  // False for a folder whose listing the drive must not keep (a folder that opens a window).
+  virtual bool cacheable(const std::string& /*key*/) { return true; }
+  // Lists a folder the game opened (not a folder looked up on the way to a file). Only
+  // called for folders that are not cacheable; returns true if the settings changed.
+  virtual bool open(const std::string& key, std::vector<Item>& items, std::string& error, bool& settingsChanged) {
+    settingsChanged = false;
+    return list(key, items, error);
+  }
 };
 
 // Sources for the given settings (null when that source is not configured).
 // A source keeps its own copy of the settings: new settings mean new sources.
 std::shared_ptr<Source> createJellyfin(const SourceSettings& settings);
 std::shared_ptr<Source> createServer(const SourceSettings& settings);
+std::shared_ptr<Source> createYoutube(const SourceSettings& settings);
 
 }  // namespace mod::sources

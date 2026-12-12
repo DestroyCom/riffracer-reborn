@@ -73,7 +73,7 @@ std::vector<std::string> lines(const std::string& text) {
 
 bool parseVideoLine(const std::string& line, Video& v) {
   std::vector<std::string> f = split(line, '\t');
-  if (f.size() != 4 || f[0].empty()) return false;
+  if (f.size() != 4 || !validId(f[0])) return false;
   char* end = nullptr;
   double duration = std::strtod(f[3].c_str(), &end);
   if (end == f[3].c_str() || *end != '\0' || !(duration > 0)) return false;
@@ -87,6 +87,15 @@ std::wstring baseName(const Video& v) {
 }
 
 }  // namespace
+
+bool validId(const std::string& id) {
+  if (id.empty() || id.size() > 64) return false;
+  for (char c : id) {
+    bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+    if (!ok) return false;
+  }
+  return true;
+}
 
 bool parseListing(const std::string& ytdlpJson, Listing& out, std::string& error) {
   json::Value root;
@@ -107,7 +116,7 @@ bool parseListing(const std::string& ytdlpJson, Listing& out, std::string& error
                   live == "is_upcoming";
     double duration = e["duration"].num();
     std::string id = e["id"].str();
-    if (isLive || !(duration > 0) || id.empty()) continue;
+    if (isLive || !(duration > 0) || !validId(id)) continue;
     out.videos.push_back(Video{id, e["title"].str(), e["channel"].str(e["uploader"].str()), duration});
   }
   return true;

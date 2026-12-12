@@ -24,6 +24,11 @@ add_library(xinput1_3 SHARED
   src/names.cpp
   src/jellyfin.cpp
   src/server_source.cpp
+  src/youtube_data.cpp
+  src/youtube_tools.cpp
+  src/youtube_source.cpp
+  src/process.cpp
+  src/search_dialog.cpp
   src/vfs.cpp
   src/settings_dialog.cpp
   src/hooks.cpp

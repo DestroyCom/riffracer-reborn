@@ -20,8 +20,11 @@ struct Listing {
   std::vector<Video> videos;
 };
 
+// A YouTube video id: 1 to 64 characters among A-Z a-z 0-9 _ - (it names a file).
+bool validId(const std::string& id);
+
 // Reads the output of `yt-dlp --flat-playlist -J` (search or playlist). Live streams,
-// upcoming streams and entries without a duration are dropped.
+// upcoming streams, entries without a duration and invalid ids are dropped.
 bool parseListing(const std::string& ytdlpJson, Listing& out, std::string& error);
 
 // "<Channel> - <Title>.mp3" (no channel: "<Title>.mp3"), valid on Windows.

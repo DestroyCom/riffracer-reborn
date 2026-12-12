@@ -77,6 +77,11 @@ int main() {
       R"({"id":"c","title":"T2","channel":"C","duration":10,"is_live":true}]})",
       listing, error);
   CHECK(ok && listing.title == "Road trip" && listing.videos.size() == 1, "playlist: title, upcoming and live dropped");
+  ok = yt::parseListing(R"({"entries":[{"id":"..\\x","title":"T","duration":10},{"id":"ok_1-","title":"T","duration":10}]})",
+                        listing, error);
+  CHECK(ok && listing.videos.size() == 1 && listing.videos[0].id == "ok_1-", "invalid video id dropped");
+  CHECK(!yt::validId("") && !yt::validId("a/b") && !yt::validId(std::string(65, 'a')) && yt::validId("-x_Y9"),
+        "video id rules");
   CHECK(!yt::parseListing("{\"entries\":[", listing, error) && !error.empty(), "invalid yt-dlp output rejected");
   CHECK(!yt::parseListing("[]", listing, error) && !error.empty(), "output without entries rejected");
 

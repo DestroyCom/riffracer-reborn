@@ -16,12 +16,20 @@ trap 'kill "${server_pid:-}" 2>/dev/null || true; rm -rf "$work"' EXIT
 cmake -S "$mod" -B "$mod/build" -DCMAKE_TOOLCHAIN_FILE="$mod/cmake/mingw-i686.cmake" -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build "$mod/build" >/dev/null
 i686-w64-mingw32-g++ -std=c++17 -O1 -static -o "$work/harness.exe" "$here/harness.cpp"
+i686-w64-mingw32-g++ -std=c++17 -O1 -static -o "$work/fake-ytdlp.exe" "$here/fake-ytdlp.cpp"
+mkdir -p "$work/riffracer-reborn-tools"
+cp "$work/fake-ytdlp.exe" "$work/riffracer-reborn-tools/yt-dlp.exe"
+cp "$work/fake-ytdlp.exe" "$work/riffracer-reborn-tools/ffmpeg.exe"
 
 cp "$mod/build/xinput1_3.dll" "$work/"
 cat >"$work/riffracer-reborn.ini" <<EOF
 [server]
 url=http://127.0.0.1:$port
 token=test-token
+[youtube]
+enabled=1
+search1=Canalla
+playlist1=https://www.youtube.com/playlist?list=PLtest
 [drive]
 letter=R
 EOF

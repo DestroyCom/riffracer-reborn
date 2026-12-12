@@ -105,8 +105,9 @@ std::wstring text(HWND window, int id) {
   return value;
 }
 
+// The settings shown in the window; the others (YouTube searches...) are kept as they are.
 SourceSettings fromWindow(HWND window) {
-  SourceSettings s;
+  SourceSettings s = sourceSettings();
   s.jellyfinUrl = text(window, kJellyfinUrl);
   s.jellyfinUser = text(window, kJellyfinUser);
   s.jellyfinPassword = text(window, kJellyfinPassword);
