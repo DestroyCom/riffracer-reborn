@@ -42,6 +42,10 @@ struct Config {
   unsigned youtubePrefetch = 3;  // [youtube] prefetch: first songs of a listing fetched in advance (0 to 20)
   unsigned webPort = 5145;       // [web] port of the settings page (the next free one up to +9)
   bool webBrowser = true;        // [web] browser: open the settings page in the web browser
+  // [network]: the game's server requests go through the relay of the mod.
+  bool networkEnabled = true;
+  unsigned relayPort = 5146;            // the next free one up to +9
+  std::vector<std::wstring> servers;    // server1, server2... (default: the Riff Racer Reborn server)
 };
 
 const Config& config();

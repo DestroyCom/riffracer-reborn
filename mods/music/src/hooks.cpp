@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "common.h"
+#include "relay.h"
 #include "vfs.h"
 
 namespace mod::hooks {
@@ -216,9 +217,34 @@ HANDLE openVirtual(const std::wstring& serverPath, DWORD access, DWORD share, LP
   return lowest(oCreateFileW)(local->c_str(), access, share | FILE_SHARE_READ, sa, OPEN_EXISTING, flags, nullptr);
 }
 
+// ParseOctane.dll of the game, opened for reading: the copy that points to the relay
+// (see relay.h). Any other file, or the same file opened for writing, is left alone.
+std::wstring g_parseOctane;  // full path, lowercase
+
+std::optional<std::wstring> parseOctaneRedirect(const wchar_t* name, DWORD access, DWORD disposition) {
+  if (!name || ReentryGuard::active() || g_parseOctane.empty()) return std::nullopt;
+  const size_t length = wcslen(name);
+  static const wchar_t kName[] = L"parseoctane.dll";
+  const size_t nameLength = wcslen(kName);
+  if (length < nameLength || _wcsicmp(name + length - nameLength, kName) != 0) return std::nullopt;
+  const DWORD writeAccess = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
+  if ((access & writeAccess) || disposition != OPEN_EXISTING) return std::nullopt;
+  wchar_t full[MAX_PATH];
+  const DWORD n = GetFullPathNameW(name, MAX_PATH, full, nullptr);
+  if (n == 0 || n >= MAX_PATH) return std::nullopt;
+  std::wstring path = lower(std::wstring(full, n));
+  if (path.rfind(L"\\\\?\\", 0) == 0) path.erase(0, 4);
+  if (path != g_parseOctane) return std::nullopt;
+  ReentryGuard guard;
+  return relay::parseOctaneCopy();
+}
+
 template <int M>
 HANDLE WINAPI hCreateFileW(LPCWSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disposition,
                            DWORD flags, HANDLE templ) {
+  if (auto copy = parseOctaneRedirect(name, access, disposition)) {
+    return oCreateFileW[M](copy->c_str(), access, share, sa, disposition, flags, templ);
+  }
   auto path = virtualPath(name);
   if (!path) return oCreateFileW[M](name, access, share, sa, disposition, flags, templ);
   return openVirtual(*path, access, share, sa, disposition, flags);
@@ -228,6 +254,9 @@ template <int M>
 HANDLE WINAPI hCreateFileA(LPCSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disposition,
                            DWORD flags, HANDLE templ) {
   std::wstring wide = fromAnsi(name);
+  if (auto copy = parseOctaneRedirect(wide.c_str(), access, disposition)) {
+    return lowest(oCreateFileW)(copy->c_str(), access, share, sa, disposition, flags, templ);
+  }
   auto path = virtualPath(wide.c_str());
   if (!path) return oCreateFileA[M](name, access, share, sa, disposition, flags, templ);
   return openVirtual(*path, access, share, sa, disposition, flags);
@@ -335,6 +364,12 @@ bool hook(const char* name, T kernel32Detour, T kernelbaseDetour, T (&originals)
 
 bool install() {
   InitializeCriticalSection(&g_findLock);
+  wchar_t exe[MAX_PATH];
+  const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+  if (n > 0 && n < MAX_PATH) {
+    std::wstring dir(exe, n);
+    g_parseOctane = lower(dir.substr(0, dir.find_last_of(L"\\/") + 1) + L"ParseOctane.dll");
+  }
   if (MH_Initialize() != MH_OK) {
     log(L"MinHook initialisation failed");
     return false;

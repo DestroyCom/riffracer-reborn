@@ -123,8 +123,16 @@ struct HttpReply {
 
 // One request to the settings page. `changeHeader`: the X-Riff-Reborn header that every
 // change needs; `host` replaces the Host header (checks against other sites).
+static HttpReply httpTo(unsigned port, const char* method, const std::string& path, const std::string& body,
+                        bool changeHeader, const std::string& host);
+
 static HttpReply http(const char* method, const std::string& path, const std::string& body = "",
                       bool changeHeader = true, const std::string& host = "") {
+  return httpTo(g_webPort, method, path, body, changeHeader, host);
+}
+
+static HttpReply httpTo(unsigned port, const char* method, const std::string& path, const std::string& body,
+                        bool changeHeader, const std::string& host) {
   HttpReply reply;
   SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
   if (s == INVALID_SOCKET) return reply;
@@ -132,14 +140,14 @@ static HttpReply http(const char* method, const std::string& path, const std::st
   setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof timeout);
   sockaddr_in address = {};
   address.sin_family = AF_INET;
-  address.sin_port = htons(static_cast<u_short>(g_webPort));
+  address.sin_port = htons(static_cast<u_short>(port));
   address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   if (connect(s, reinterpret_cast<sockaddr*>(&address), sizeof address) != 0) {
     closesocket(s);
     return reply;
   }
   std::string request = std::string(method) + " " + path + " HTTP/1.1\r\nHost: " +
-                        (host.empty() ? "127.0.0.1:" + std::to_string(g_webPort) : host) + "\r\nConnection: close\r\n";
+                        (host.empty() ? "127.0.0.1:" + std::to_string(port) : host) + "\r\nConnection: close\r\n";
   if (changeHeader) request += "X-Riff-Reborn: 1\r\n";
   if (!body.empty()) request += "Content-Type: application/json\r\n";
   request += "Content-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
@@ -366,6 +374,64 @@ static void youtubeDrive(const std::wstring& dir) {
         "YouTube songs are not in the trimmed cache");
 }
 
+// --- Relay -------------------------------------------------------------------------------
+// ParseOctane.dll written next to the harness before the mod is loaded: the address slot
+// between its neighbouring strings, as in the game's file (see src/parse_octane.cpp).
+static std::string fakeParseOctane() {
+  std::string slot = "https://parseapi.back4app.com";
+  slot.resize(32, '\0');
+  return std::string("MZ fake ParseOctane ", 20) + std::string("system\0\0", 8) + slot + std::string("User\0", 5) +
+         "end of the fake file";
+}
+
+static std::string readThrough(const std::wstring& path) {
+  HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+  if (h == INVALID_HANDLE_VALUE) return "";
+  std::string out(4096, '\0');
+  DWORD read = 0;
+  ReadFile(h, &out[0], static_cast<DWORD>(out.size()), &read, nullptr);
+  CloseHandle(h);
+  out.resize(read);
+  return out;
+}
+
+static std::string slotOf(const std::string& dll) {
+  size_t at = dll.find(std::string("system\0\0", 8));
+  if (at == std::string::npos) return "";
+  return std::string(dll.c_str() + at + 8);
+}
+
+static void relayChecks(const std::wstring& dir) {
+  const unsigned relayPort = 5146;
+  wchar_t cwd[MAX_PATH];
+  GetCurrentDirectoryW(MAX_PATH, cwd);
+  SetCurrentDirectoryW(dir.c_str());
+  const std::string relative = slotOf(readThrough(L"ParseOctane.dll"));
+  SetCurrentDirectoryW(cwd);
+  CHECK(relative == "http://127.0.0.1:5146", "ParseOctane.dll (relative path) points to the relay (\"%s\")",
+        relative.c_str());
+  CHECK(slotOf(readThrough(dir + L"PARSEOCTANE.DLL")) == "http://127.0.0.1:5146",
+        "ParseOctane.dll (other case) points to the relay");
+  CHECK(slotOf(readThrough(L"\\\\?\\" + dir + L"ParseOctane.dll")) == "http://127.0.0.1:5146",
+        "ParseOctane.dll (\\\\?\\ path) points to the relay");
+  CreateDirectoryW((dir + L"sub").c_str(), nullptr);
+  FILE* f = _wfopen((dir + L"sub\\ParseOctane.dll").c_str(), L"wb");
+  if (f) {
+    const std::string fake = fakeParseOctane();
+    fwrite(fake.data(), 1, fake.size(), f);
+    fclose(f);
+  }
+  CHECK(slotOf(readThrough(dir + L"sub\\ParseOctane.dll")) == "https://parseapi.back4app.com",
+        "another ParseOctane.dll is not redirected");
+
+  HttpReply version = httpTo(relayPort, "GET", "/classes/Version", "", false, "");
+  CHECK(version.status == 200 && has(version.body, "\"Ver\":100"), "relay: Version from the server (%d)",
+        version.status);
+  HttpReply missing = httpTo(relayPort, "PUT", "/classes/Track/nope", "{\"Plays\":1}", false, "");
+  CHECK(missing.status == 404 && has(missing.body, "\"code\":101"),
+        "relay: Parse errors reach the game unchanged (%d %s)", missing.status, missing.body.c_str());
+}
+
 int main(int argc, char** argv) {
   WSADATA wsa;
   WSAStartup(MAKEWORD(2, 2), &wsa);
@@ -373,6 +439,13 @@ int main(int argc, char** argv) {
   GetModuleFileNameW(nullptr, exe, MAX_PATH);
   std::wstring dir(exe);
   dir.erase(dir.find_last_of(L"\\/") + 1);
+
+  // Before the mod: it prepares its copy of ParseOctane.dll when it starts.
+  if (FILE* po = _wfopen((dir + L"ParseOctane.dll").c_str(), L"wb")) {
+    const std::string fake = fakeParseOctane();
+    fwrite(fake.data(), 1, fake.size(), po);
+    fclose(po);
+  }
 
   HMODULE mod = LoadLibraryW((dir + L"xinput1_3.dll").c_str());
   CHECK(mod != nullptr, "mod DLL loaded");
@@ -384,6 +457,21 @@ int main(int argc, char** argv) {
   BYTE state[16] = {};
   DWORD xr = getState ? getState(0, state) : 0xFFFFFFFF;
   CHECK(xr == ERROR_SUCCESS || xr == ERROR_DEVICE_NOT_CONNECTED, "XInputGetState forwarded (result %lu)", xr);
+
+  relayChecks(dir);
+  {
+    // Opened for writing, the file is never redirected: this is the file on disk.
+    HANDLE h = CreateFileW((dir + L"ParseOctane.dll").c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                           OPEN_EXISTING, 0, nullptr);
+    std::string disk(4096, '\0');
+    DWORD read = 0;
+    if (h != INVALID_HANDLE_VALUE) {
+      ReadFile(h, &disk[0], static_cast<DWORD>(disk.size()), &read, nullptr);
+      CloseHandle(h);
+    }
+    disk.resize(read);
+    CHECK(disk == fakeParseOctane(), "ParseOctane.dll on disk unchanged");
+  }
 
   // Drive list.
   CHECK(GetLogicalDrives() & (1u << ('R' - 'A')), "drive R: listed by GetLogicalDrives");

@@ -32,6 +32,7 @@
 #include <vector>
 
 #include "common.h"
+#include "http_server.h"
 #include "json.h"
 #include "sources.h"
 #include "vfs.h"
@@ -45,7 +46,6 @@ extern const char* const kPage;  // web_page.cpp
 namespace {
 
 constexpr DWORD kReopenMs = 15 * 1000;
-constexpr size_t kMaxHeader = 16 * 1024;
 constexpr size_t kMaxBody = 1024 * 1024;
 
 SRWLOCK g_lock = SRWLOCK_INIT;
@@ -85,80 +85,11 @@ unsigned port() {
 
 // --- HTTP -------------------------------------------------------------------------
 
-struct Request {
-  std::string method;
-  std::string path;
-  std::string query;
-  std::map<std::string, std::string> headers;  // names in lowercase
-  std::string body;
-};
-
-std::string lowerAscii(std::string s) {
-  for (char& c : s) {
-    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-  }
-  return s;
-}
-
-std::string trimAscii(const std::string& s) {
-  size_t a = s.find_first_not_of(" \t");
-  if (a == std::string::npos) return "";
-  size_t b = s.find_last_not_of(" \t");
-  return s.substr(a, b - a + 1);
-}
-
-bool readRequest(SOCKET s, Request& r) {
-  std::string data;
-  char buffer[4096];
-  size_t end;
-  while ((end = data.find("\r\n\r\n")) == std::string::npos) {
-    if (data.size() > kMaxHeader) return false;
-    int n = recv(s, buffer, sizeof buffer, 0);
-    if (n <= 0) return false;
-    data.append(buffer, static_cast<size_t>(n));
-  }
-  size_t lineEnd = data.find("\r\n");
-  const std::string first = data.substr(0, lineEnd);
-  size_t sp1 = first.find(' '), sp2 = first.rfind(' ');
-  if (sp1 == std::string::npos || sp2 == sp1) return false;
-  r.method = first.substr(0, sp1);
-  std::string target = first.substr(sp1 + 1, sp2 - sp1 - 1);
-  size_t q = target.find('?');
-  r.path = target.substr(0, q);
-  if (q != std::string::npos) r.query = target.substr(q + 1);
-
-  size_t at = lineEnd + 2;
-  while (at < end) {
-    size_t next = data.find("\r\n", at);
-    const std::string line = data.substr(at, next - at);
-    at = next + 2;
-    size_t colon = line.find(':');
-    if (colon == std::string::npos) continue;
-    r.headers[lowerAscii(trimAscii(line.substr(0, colon)))] = trimAscii(line.substr(colon + 1));
-  }
-
-  size_t length = 0;
-  auto cl = r.headers.find("content-length");
-  if (cl != r.headers.end()) length = strtoul(cl->second.c_str(), nullptr, 10);
-  if (length > kMaxBody) return false;
-  r.body = data.substr(end + 4);
-  while (r.body.size() < length) {
-    int n = recv(s, buffer, sizeof buffer, 0);
-    if (n <= 0) return false;
-    r.body.append(buffer, static_cast<size_t>(n));
-  }
-  r.body.resize(length);
-  return true;
-}
-
-void sendAll(SOCKET s, const std::string& data) {
-  size_t sent = 0;
-  while (sent < data.size()) {
-    int n = send(s, data.data() + sent, static_cast<int>(data.size() - sent), 0);
-    if (n <= 0) return;
-    sent += static_cast<size_t>(n);
-  }
-}
+using httpd::lowerAscii;
+using httpd::percentDecode;
+using httpd::queryParam;
+using httpd::sendAll;
+using Request = httpd::Request;
 
 void respond(SOCKET s, int status, const char* type, const std::string& body) {
   const char* reason = status == 200   ? "OK"
@@ -182,35 +113,6 @@ void respond(SOCKET s, int status, const char* type, const std::string& body) {
 void json(SOCKET s, int status, const std::string& body) { respond(s, status, "application/json; charset=utf-8", body); }
 
 void fail(SOCKET s, int status, const std::string& error) { json(s, status, "{\"error\":" + json::quote(error) + "}"); }
-
-std::string percentDecode(const std::string& s) {
-  std::string out;
-  for (size_t i = 0; i < s.size(); ++i) {
-    if (s[i] == '+') {
-      out += ' ';
-    } else if (s[i] == '%' && i + 2 < s.size() && isxdigit(static_cast<unsigned char>(s[i + 1])) &&
-               isxdigit(static_cast<unsigned char>(s[i + 2]))) {
-      out += static_cast<char>(strtoul(s.substr(i + 1, 2).c_str(), nullptr, 16));
-      i += 2;
-    } else {
-      out += s[i];
-    }
-  }
-  return out;
-}
-
-std::string queryParam(const std::string& query, const std::string& name) {
-  size_t at = 0;
-  while (at <= query.size()) {
-    size_t end = query.find('&', at);
-    if (end == std::string::npos) end = query.size();
-    const std::string pair = query.substr(at, end - at);
-    size_t eq = pair.find('=');
-    if (percentDecode(pair.substr(0, eq)) == name) return eq == std::string::npos ? "" : percentDecode(pair.substr(eq + 1));
-    at = end + 1;
-  }
-  return "";
-}
 
 // --- Page data ----------------------------------------------------------------------
 
@@ -477,7 +379,7 @@ DWORD WINAPI clientThread(void* param) {
   DWORD timeout = 10 * 1000;
   setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof timeout);
   Request r;
-  if (readRequest(s, r)) handle(s, r);
+  if (httpd::readRequest(s, r, kMaxBody)) handle(s, r);
   shutdown(s, SD_SEND);
   closesocket(s);
   return 0;
@@ -490,24 +392,8 @@ DWORD WINAPI serverThread(void*) {
     log(L"settings page unavailable: Winsock cannot start");
     return 0;
   }
-  SOCKET listener = INVALID_SOCKET;
   unsigned chosen = 0;
-  for (unsigned p = config().webPort; p < config().webPort + 10 && listener == INVALID_SOCKET; ++p) {
-    SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (s == INVALID_SOCKET) break;
-    BOOL exclusive = TRUE;
-    setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&exclusive), sizeof exclusive);
-    sockaddr_in address = {};
-    address.sin_family = AF_INET;
-    address.sin_port = htons(static_cast<u_short>(p));
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    if (bind(s, reinterpret_cast<sockaddr*>(&address), sizeof address) == 0 && listen(s, 16) == 0) {
-      listener = s;
-      chosen = p;
-    } else {
-      closesocket(s);
-    }
-  }
+  SOCKET listener = httpd::listenLoopback(config().webPort, chosen);
   if (listener == INVALID_SOCKET) {
     log(L"settings page unavailable: ports %u to %u are taken", config().webPort, config().webPort + 9);
     return 0;
@@ -517,20 +403,8 @@ DWORD WINAPI serverThread(void*) {
     g_port = chosen;
   }
   log(L"settings page: http://127.0.0.1:%u/", chosen);
-  for (;;) {
-    SOCKET client = accept(listener, nullptr, nullptr);
-    if (client == INVALID_SOCKET) {
-      Sleep(100);
-      continue;
-    }
-    HANDLE thread = CreateThread(nullptr, 0, clientThread, reinterpret_cast<void*>(static_cast<UINT_PTR>(client)), 0,
-                                 nullptr);
-    if (thread) {
-      CloseHandle(thread);
-    } else {
-      closesocket(client);
-    }
-  }
+  httpd::acceptLoop(listener, clientThread);
+  return 0;
 }
 
 DWORD WINAPI browserThread(void* param) {

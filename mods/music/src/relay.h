@@ -1,0 +1,24 @@
+// Relay between the game and its server.
+//
+// The game reads its server address from ParseOctane.dll. When the game opens that file, the
+// hooks hand it a copy whose address is http://127.0.0.1:<relay port> (the original is never
+// written). The relay forwards every request of the game to the server chosen by the mod,
+// over HTTP or HTTPS.
+#pragma once
+
+#include <optional>
+#include <string>
+
+namespace mod::relay {
+
+// Starts the relay on a thread of its own: listens, then prepares the copy of ParseOctane.dll.
+void start();
+
+// Path of the copy of ParseOctane.dll to hand to the game, or nothing when the game must keep
+// its own (relay off, ReRiff installed, unknown file...). Waits for the relay to be ready (5 s at most).
+std::optional<std::wstring> parseOctaneCopy();
+
+// Listening port, 0 when the relay is off.
+unsigned port();
+
+}  // namespace mod::relay

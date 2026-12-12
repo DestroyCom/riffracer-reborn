@@ -148,6 +148,15 @@ void loadConfig(HMODULE self) {
   unsigned long port = wcstoul(trim(readIni(ini, L"web", L"port", L"5145")).c_str(), nullptr, 10);
   if (port >= 1024 && port <= 65000) g_config.webPort = static_cast<unsigned>(port);
   g_config.webBrowser = trim(readIni(ini, L"web", L"browser", L"1")) != L"0";
+  g_config.networkEnabled = trim(readIni(ini, L"network", L"enabled", L"1")) != L"0";
+  unsigned long relayPort = wcstoul(trim(readIni(ini, L"network", L"port", L"5146")).c_str(), nullptr, 10);
+  if (relayPort >= 1024 && relayPort <= 65000) g_config.relayPort = static_cast<unsigned>(relayPort);
+  for (std::wstring server : readList(ini, L"network", L"server")) {
+    server = trim(server);
+    while (!server.empty() && server.back() == L'/') server.pop_back();
+    if (!server.empty()) g_config.servers.push_back(server);
+  }
+  if (g_config.servers.empty()) g_config.servers.push_back(L"https://riffracer.stroyco.eu");
 
   std::wstring letter = trim(readIni(ini, L"drive", L"letter", L"R"));
   if (!letter.empty() && iswalpha(letter[0])) g_config.driveLetter = towupper(letter[0]);

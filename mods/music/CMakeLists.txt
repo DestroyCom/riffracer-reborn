@@ -30,6 +30,8 @@ add_library(xinput1_3 SHARED
   src/youtube_source.cpp
   src/process.cpp
   src/vfs.cpp
+  src/http_server.cpp
+  src/relay.cpp
   src/web.cpp
   src/web_page.cpp
   src/hooks.cpp

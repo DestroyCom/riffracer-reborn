@@ -108,6 +108,9 @@ jobs:
           [web]
           port=5150
           browser=0
+          [network]
+          port=5146
+          server1=http://127.0.0.1:5199
           EOF
           mkdir -p tools/good tools/stage/ffmpeg-test/bin
           cp work/fake-ytdlp.exe tools/good/yt-dlp.exe
@@ -139,13 +142,21 @@ jobs:
             echo "::error::a secret was written to the mod log"; status=1
           fi
           # Second run with YouTube disabled: no YouTube folder.
-          printf '[server]\r\nurl=http://127.0.0.1:5199\r\ntoken=test-token\r\n[youtube]\r\nenabled=0\r\n' > work/riffracer-reborn.ini
+          printf '[server]\r\nurl=http://127.0.0.1:5199\r\ntoken=test-token\r\n[youtube]\r\nenabled=0\r\n[network]\r\nserver1=http://127.0.0.1:5199\r\n' > work/riffracer-reborn.ini
           (cd work && ./harness.exe --youtube-off) || status=$?
           # Third run: tools with a wrong checksum are rejected.
           rm -rf work/riffracer-reborn-tools work/riffracer-reborn-youtube
-          printf '[youtube]\r\nenabled=1\r\nsearch1=Canalla\r\ntools_url=http://127.0.0.1:5201/bad\r\n' > work/riffracer-reborn.ini
+          printf '[youtube]\r\nenabled=1\r\nsearch1=Canalla\r\ntools_url=http://127.0.0.1:5201/bad\r\n[network]\r\nserver1=http://127.0.0.1:5199\r\n' > work/riffracer-reborn.ini
           (cd work && ./harness.exe --tools-bad) || status=$?
           annotate "Mod log (bad tools)" work/riffracer-reborn.log
+          # The real .NET runtime loads the mod's copy of ParseOctane.dll (the game's path).
+          csc=/c/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe
+          rm -f work/ParseOctane.dll
+          "$csc" -nologo -target:library -platform:x86 -out:work/ParseOctane.dll mods/music/test/clr-probe/ParseOctane.cs
+          "$csc" -nologo -platform:x86 -r:work/ParseOctane.dll -out:work/Probe.exe mods/music/test/clr-probe/Probe.cs
+          printf '[network]\r\nport=5146\r\nserver1=http://127.0.0.1:5199\r\n' > work/riffracer-reborn.ini
+          (cd work && ./Probe.exe) || { status=1; echo "::error title=CLR probe::the .NET runtime did not load the relay's copy of ParseOctane.dll"; }
+          annotate "Mod log (CLR probe)" work/riffracer-reborn.log
           exit $status
 
   release:
