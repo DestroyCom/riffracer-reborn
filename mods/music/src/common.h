@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace mod {
 
@@ -19,6 +20,10 @@ struct SourceSettings {
   // [server]: music shared by a Riff Racer Reborn server (optional).
   std::wstring serverUrl;  // e.g. http://riff.example.com
   std::wstring token;      // MUSIC_TOKEN of the server
+  // [youtube]: YouTube search and playlists, fetched with yt-dlp on this PC (off by default).
+  bool youtubeEnabled = false;
+  std::vector<std::wstring> youtubeSearches;   // saved queries (search1, search2...), in order
+  std::vector<std::wstring> youtubePlaylists;  // playlist URLs (playlist1, playlist2...), in order
 
   bool jellyfinEnabled() const { return !jellyfinUrl.empty() && !jellyfinUser.empty(); }
   bool serverEnabled() const { return !serverUrl.empty() && !token.empty(); }
@@ -31,6 +36,9 @@ struct Config {
   std::wstring modDir;     // directory of the DLL, with trailing backslash
   std::wstring cacheDir;   // with trailing backslash
   std::wstring iniPath;    // riffracer-reborn.ini next to the DLL
+  std::wstring youtubeDir;  // songs fetched from YouTube, never trimmed (trailing backslash)
+  std::wstring toolsDir;    // yt-dlp.exe and ffmpeg.exe (trailing backslash)
+  std::wstring toolsUrl;    // [youtube] tools_url: where the tools are downloaded from (empty: GitHub)
 };
 
 const Config& config();

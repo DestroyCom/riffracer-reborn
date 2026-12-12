@@ -30,6 +30,54 @@ std::wstring trim(std::wstring s, bool keepQuotes = false) {
   s.erase(s.find_last_not_of(spaces) + 1);
   return s;
 }
+
+// Numbered keys of a section (search1, search2...), read until the first missing number.
+std::vector<std::wstring> readList(const std::wstring& file, const wchar_t* section, const wchar_t* prefix) {
+  std::vector<std::wstring> out;
+  for (int i = 1;; ++i) {
+    std::wstring key = prefix + std::to_wstring(i);
+    std::wstring value = readIni(file, section, key.c_str(), L"\x01");
+    if (value == L"\x01") return out;
+    value = trim(value, true);
+    if (!value.empty()) out.push_back(value);
+  }
+}
+
+// GetPrivateProfileString removes one pair of quotes around a value: values that start
+// and end with a quote are written with an extra pair, so they read back unchanged.
+std::wstring iniValue(const std::wstring& value) {
+  return value.size() >= 2 && value.front() == L'"' && value.back() == L'"' ? L'"' + value + L'"' : value;
+}
+
+// WritePrivateProfileString keeps the encoding of an existing file: an ANSI file loses
+// the characters outside its code page (Korean song titles in saved searches...). The
+// file is converted once to UTF-16, read as UTF-8 when it is valid UTF-8, ANSI otherwise.
+void ensureUtf16(const std::wstring& path) {
+  HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+  if (f == INVALID_HANDLE_VALUE) return;
+  std::string bytes;
+  char buffer[4096];
+  DWORD got = 0;
+  while (ReadFile(f, buffer, sizeof buffer, &got, nullptr) && got > 0) bytes.append(buffer, got);
+  CloseHandle(f);
+  if (bytes.size() >= 2 && static_cast<unsigned char>(bytes[0]) == 0xFF && static_cast<unsigned char>(bytes[1]) == 0xFE) return;
+  if (bytes.size() >= 3 && bytes.compare(0, 3, "\xEF\xBB\xBF") == 0) bytes.erase(0, 3);
+  UINT codePage = CP_UTF8;
+  int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), static_cast<int>(bytes.size()), nullptr, 0);
+  if (length == 0 && !bytes.empty()) {
+    codePage = CP_ACP;
+    length = MultiByteToWideChar(CP_ACP, 0, bytes.data(), static_cast<int>(bytes.size()), nullptr, 0);
+  }
+  std::wstring text(length, L'\0');
+  if (length > 0) MultiByteToWideChar(codePage, 0, bytes.data(), static_cast<int>(bytes.size()), &text[0], length);
+  f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (f == INVALID_HANDLE_VALUE) return;
+  DWORD written;
+  const unsigned char bom[] = {0xFF, 0xFE};
+  WriteFile(f, bom, sizeof bom, &written, nullptr);
+  WriteFile(f, text.data(), static_cast<DWORD>(text.size() * sizeof(wchar_t)), &written, nullptr);
+  CloseHandle(f);
+}
 }  // namespace
 
 const Config& config() { return g_config; }
@@ -58,6 +106,11 @@ void loadConfig(HMODULE self) {
   g_settings.jellyfinApiKey = trim(readIni(ini, L"jellyfin", L"api_key", L""));
   g_settings.serverUrl = url(L"server");
   g_settings.token = trim(readIni(ini, L"server", L"token", L""));
+  g_settings.youtubeEnabled = trim(readIni(ini, L"youtube", L"enabled", L"0")) == L"1";
+  g_settings.youtubeSearches = readList(ini, L"youtube", L"search");
+  g_settings.youtubePlaylists = readList(ini, L"youtube", L"playlist");
+  g_config.toolsUrl = trim(readIni(ini, L"youtube", L"tools_url", L""));
+  while (!g_config.toolsUrl.empty() && g_config.toolsUrl.back() == L'/') g_config.toolsUrl.pop_back();
 
   std::wstring letter = trim(readIni(ini, L"drive", L"letter", L"R"));
   if (!letter.empty() && iswalpha(letter[0])) g_config.driveLetter = towupper(letter[0]);
@@ -67,6 +120,8 @@ void loadConfig(HMODULE self) {
   if (mb > 0) g_config.cacheMaxBytes = mb * 1024 * 1024;
 
   g_config.cacheDir = dir + L"riffracer-reborn-cache\\";
+  g_config.youtubeDir = dir + L"riffracer-reborn-youtube\\";
+  g_config.toolsDir = dir + L"riffracer-reborn-tools\\";
 }
 
 SourceSettings sourceSettings() {
@@ -83,6 +138,18 @@ bool saveSourceSettings(const SourceSettings& input) {
   settings.jellyfinUser = trim(settings.jellyfinUser);
   settings.jellyfinApiKey = trim(settings.jellyfinApiKey);
   settings.token = trim(settings.token);
+  for (auto* list : {&settings.youtubeSearches, &settings.youtubePlaylists}) {
+    std::vector<std::wstring> kept;
+    for (const std::wstring& item : *list) {
+      std::wstring value = trim(item, true);
+      // A line break would end the ini value: it becomes a space.
+      for (wchar_t& c : value) {
+        if (c == L'\r' || c == L'\n') c = L' ';
+      }
+      if (!value.empty()) kept.push_back(value);
+    }
+    *list = kept;
+  }
 
   ReentryGuard guard;
   const std::wstring& ini = g_config.iniPath;
@@ -95,6 +162,8 @@ bool saveSourceSettings(const SourceSettings& input) {
       WriteFile(f, bom, sizeof(bom), &written, nullptr);
       CloseHandle(f);
     }
+  } else {
+    ensureUtf16(ini);
   }
   const struct {
     const wchar_t* section;
@@ -107,6 +176,27 @@ bool saveSourceSettings(const SourceSettings& input) {
   };
   for (const auto& v : values) {
     if (!WritePrivateProfileStringW(v.section, v.key, v.value.c_str(), ini.c_str())) return false;
+  }
+  if (!WritePrivateProfileStringW(L"youtube", L"enabled", settings.youtubeEnabled ? L"1" : L"0", ini.c_str())) {
+    return false;
+  }
+  // Numbered keys: the old ones are removed (up to the first gap), then the list is written.
+  const struct {
+    const wchar_t* prefix;
+    const std::vector<std::wstring>& items;
+  } lists[] = {{L"search", settings.youtubeSearches}, {L"playlist", settings.youtubePlaylists}};
+  for (const auto& list : lists) {
+    for (int i = 1;; ++i) {
+      std::wstring key = list.prefix + std::to_wstring(i);
+      if (readIni(ini, L"youtube", key.c_str(), L"\x01") == L"\x01") break;
+      WritePrivateProfileStringW(L"youtube", key.c_str(), nullptr, ini.c_str());
+    }
+    for (size_t i = 0; i < list.items.size(); ++i) {
+      std::wstring key = list.prefix + std::to_wstring(i + 1);
+      if (!WritePrivateProfileStringW(L"youtube", key.c_str(), iniValue(list.items[i]).c_str(), ini.c_str())) {
+        return false;
+      }
+    }
   }
   Lock lock(g_settingsLock);
   g_settings = settings;
