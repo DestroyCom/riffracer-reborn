@@ -601,6 +601,8 @@ int main(int argc, char** argv) {
     CHECK(http("GET", "/api/youtube/results?key=s%2Fq%2FCanalla").status == 409, "YouTube disabled: no results asked");
     CHECK(http("POST", "/api/youtube/search", R"({"query":"Canalla"})").status == 409,
           "YouTube disabled: no search sent");
+    // [audio] resample is off by default: a 96 kHz song is opened as is.
+    CHECK(firstBytesOf(writeHiResFlac(dir)).rfind("fLaC", 0) == 0, "resampling off: 96 kHz FLAC opened as is");
     printf("%d failure(s)\n", g_failures);
     if (g_ci && g_failures) printf("::error title=%d failed check(s)::%s\n", g_failures, g_failed.c_str() + 3);
     return g_failures == 0 ? 0 : 1;
