@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import type { FastifyRequest } from "fastify";
 import type { ServerModule } from "../module.js";
 
@@ -135,7 +135,14 @@ export const webModule: ServerModule = {
     const origin = (req: FastifyRequest) => siteOrigin(config.web.publicUrl, req.headers, req.protocol, req.host);
 
     const modArchive = new URL(MUSIC_MOD_ARCHIVE, downloadsDir);
-    const modAvailable = existsSync(modArchive);
+    // Read once: checking for the file then reading it could fail if it is removed in between.
+    let archive: Buffer | null = null;
+    try {
+      archive = readFileSync(modArchive);
+    } catch {
+      archive = null;
+    }
+    const modAvailable = archive !== null;
     const musicSources = config.music.jellyfin ? ["Jellyfin"] : [];
 
     const pages: Record<string, string> = {
@@ -168,14 +175,14 @@ export const webModule: ServerModule = {
         .send(withOrigin(playerPage, origin(req), `/players/${encodeURIComponent(req.params.id)}`));
     });
 
-    if (modAvailable) {
-      const archive = readFileSync(modArchive);
+    if (archive) {
+      const body = archive;
       app.get(`/downloads/${MUSIC_MOD_ARCHIVE}`, async (_req, reply) =>
         reply
           .type("application/zip")
           .header("content-disposition", `attachment; filename="${MUSIC_MOD_ARCHIVE}"`)
           .header("cache-control", PAGE_CACHE)
-          .send(archive),
+          .send(body),
       );
     }
 
