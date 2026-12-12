@@ -106,9 +106,13 @@ Constraints:
 - **Terms of service**: downloading from YouTube is against YouTube's terms of service. The YouTube source is therefore opt-in and off by default, runs only on the player's PC (never on a server, never for other players), uses no account and supports no private content. The tools are downloaded from their official releases and checked against the published SHA-256 sums.
 - **Mod loading**: the game loads `XINPUT1_3.dll` from its own folder first. A DLL with this name placed next to `Game.exe` is therefore loaded automatically and forwards controller calls to the Windows DLL. Steam file verification does not remove it, since it is not part of the game.
 
+### Game servers (relay of the mod)
+
+The mod hooks `CreateFileW`/`CreateFileA`: when the game opens its `ParseOctane.dll` for reading, it gets a copy (`%LOCALAPPDATA%\RiffRacerReborn\ParseOctane-<hash>\`, same file dates, which the .NET loader requires) whose address slot holds `http://127.0.0.1:5146`. Behind that address, the relay (`mods/music/src/relay.cpp`) forwards each request to the server chosen at launch (first of `[network]` that answers `GET /classes/Version`, HTTPS allowed since WinHTTP does the TLS), rewriting Parse file URLs so that ghosts are fetched through it. When none answers, `mods/music/src/parse_store.cpp` answers instead: a C++ port of `server/src/parse` storing JSON files on the player's PC. The relay adds `AudioSha256` to the tracks the game creates (`track_hash.cpp`). It stays off when ReRiff is installed (it rewrites `ParseOctane.dll` itself).
+
 ## Game constraints
 
-- **Server address in `ParseOctane.dll`**: 31 characters maximum, `http://` only. See `server/src/web/public/patch-dll.js`.
+- **Server address in `ParseOctane.dll`**: 31 characters maximum, `http://` only. See `server/src/web/public/patch-dll.js` (and `mods/music/src/parse_octane.cpp`, same rules, for the mod's copy).
 - **Game network client**: .NET Framework 4.5 (2015). Modern HTTPS is not supported: the server must be reachable over plain HTTP.
 - **In-game news panel**: plain text only, no accented characters.
 - **Game files** (`*.dll`, `Game.exe`...) belong to their publisher and must never be committed.
