@@ -9,6 +9,7 @@
 #include "json.h"
 #include "names.h"
 #include "parse_octane.h"
+#include "parse_query.h"
 #include "youtube_data.h"
 
 static int g_failures = 0;
@@ -57,6 +58,99 @@ static void parseOctaneTests() {
   CHECK(!po::patch(again, "http://abcdefghijklmnopqrst.ex:1"), "32-character address refused");
   CHECK(!po::patch(again, "http://a/b"), "address with a path refused");
   CHECK(po::readUrl(again) == "https://parseapi.back4app.com", "refused patch leaves the DLL unchanged");
+}
+
+static Value parsed(const std::string& text) {
+  Value v;
+  std::string error;
+  if (!mod::json::parse(text, v, error)) printf("bad test JSON: %s\n", error.c_str());
+  return v;
+}
+
+static bool where(const std::string& object, const std::string& condition) {
+  return mod::parse::matches(parsed(object), parsed(condition));
+}
+
+static std::string ids(const Value& found) {
+  std::string out;
+  for (const Value& r : found["results"].array) out += r["objectId"].str() + ",";
+  return out;
+}
+
+static void parseQueryTests() {
+  using mod::json::write;
+  CHECK(write(parsed(R"({"a":[1,2.5,-3,true,null,"x\"y"],"b":{}})")) == R"({"a":[1,2.5,-3,true,null,"x\"y"],"b":{}})",
+        "json write round trip");
+  CHECK(write(parsed("123456789012")) == "123456789012", "large integer written without exponent");
+  Value obj = parsed(R"({"a":1})");
+  obj.set("b", parsed("2"));
+  obj.set("a", parsed("3"));
+  obj.erase("b");
+  CHECK(write(obj) == R"({"a":3})", "set replaces, erase removes");
+
+  const std::string score = R"({"objectId":"s1","Score":500,"Name":"Bob","Tags":["a","b"],"Track":{"__type":"Pointer","className":"Track","objectId":"t1"},"Day":{"__type":"Date","iso":"2026-12-01T00:00:00.000Z"}})";
+  CHECK(where(score, R"({"Name":"Bob"})") && !where(score, R"({"Name":"bob"})"), "equality is case-sensitive");
+  CHECK(where(score, R"({"Tags":"a"})") && !where(score, R"({"Tags":"c"})"), "equality on an array means contains");
+  CHECK(where(score, R"({"Score":{"$gt":100,"$lte":500}})") && !where(score, R"({"Score":{"$lt":500}})"),
+        "$gt $lte $lt");
+  CHECK(where(score, R"({"Score":{"$gte":500}})") && where(score, R"({"Score":{"$ne":1}})"), "$gte $ne");
+  CHECK(where(score, R"({"Name":{"$in":["Al","Bob"]}})") && !where(score, R"({"Name":{"$nin":["Bob"]}})"),
+        "$in $nin");
+  CHECK(where(score, R"({"Tags":{"$all":["b","a"]}})") && !where(score, R"({"Tags":{"$all":["a","z"]}})"), "$all");
+  CHECK(where(score, R"({"Name":{"$exists":true},"Gone":{"$exists":false}})"), "$exists");
+  CHECK(where(score, R"({"Name":{"$regex":"^b","$options":"i"}})") && !where(score, R"({"Name":{"$regex":"^b"}})"),
+        "$regex with options");
+  CHECK(where(score, R"({"Track":{"__type":"Pointer","className":"Track","objectId":"t1"}})"), "pointer equality");
+  CHECK(where(score, R"({"Day":{"$lt":{"__type":"Date","iso":"2026-12-02T00:00:00.000Z"}}})"), "date comparison");
+  CHECK(where(score, R"({"$or":[{"Name":"Al"},{"Score":500}]})") && !where(score, R"({"$and":[{"Name":"Bob"},{"Score":1}]})"),
+        "$or $and");
+  CHECK(!where(score, R"({"Missing":{"$lt":5}})"), "comparison on a missing field fails");
+  bool threw = false;
+  try {
+    where(score, R"({"Score":{"$near":1}})");
+  } catch (const mod::parse::QueryError&) {
+    threw = true;
+  }
+  CHECK(threw, "unknown operator rejected");
+
+  std::vector<Value> rows;
+  for (int i = 0; i < 120; ++i) {
+    rows.push_back(parsed("{\"objectId\":\"o" + std::to_string(i) + "\",\"Score\":" + std::to_string(i % 3) +
+                          ",\"N\":" + std::to_string(i) +
+                          ",\"createdAt\":\"2026-01-01T00:00:00.000Z\",\"Big\":\"x\"}"));
+  }
+  std::vector<const Value*> all;
+  for (const Value& r : rows) all.push_back(&r);
+  mod::parse::FindOptions o;
+  Value found = mod::parse::find(all, o);
+  CHECK(found["results"].size() == 100 && found["count"].isNull(), "default limit 100, no count");
+  Value w = parsed(R"({"Score":2})");
+  o.where = &w;
+  o.order = "-N";
+  o.limit = 2;
+  o.skip = 1;
+  o.count = true;
+  o.keys = "Score";
+  found = mod::parse::find(all, o);
+  CHECK(found["count"].num() == 40, "count of every match");
+  CHECK(ids(found) == "o116,o113,", "order, skip and limit");
+  CHECK(found["results"].at(0)["Big"].isNull() && found["results"].at(0)["Score"].num() == 2 &&
+            !found["results"].at(0)["createdAt"].isNull(),
+        "keys keep objectId, createdAt and updatedAt");
+  mod::parse::FindOptions two;
+  two.order = "Score,-objectId";
+  two.limit = 1;
+  CHECK(ids(mod::parse::find(all, two)) == "o99,", "order on two keys");
+
+  Value object = parsed(R"({"objectId":"x","Plays":2,"List":["a"],"Gone":1})");
+  mod::parse::applyUpdate(object, parsed(R"({"Plays":{"__op":"Increment","amount":3},"New":{"__op":"Increment"},)"
+                                         R"("Gone":{"__op":"Delete"},"List":{"__op":"AddUnique","objects":["a","b"]},)"
+                                         R"("objectId":"hack","_secret":1,"Name":"N"})"));
+  CHECK(write(object) == R"({"objectId":"x","Plays":5,"List":["a","b"],"New":1,"Name":"N"})",
+        "update operations");
+  mod::parse::applyUpdate(object, parsed(R"({"List":{"__op":"Remove","objects":["a"]}})"));
+  mod::parse::applyUpdate(object, parsed(R"({"List":{"__op":"Add","objects":["b"]}})"));
+  CHECK(write(object["List"]) == R"(["b","b"])", "Remove then Add");
 }
 
 int main() {
@@ -210,6 +304,7 @@ int main() {
   }
 
   parseOctaneTests();
+  parseQueryTests();
 
   printf("%d failure(s)\n", g_failures);
   return g_failures == 0 ? 0 : 1;

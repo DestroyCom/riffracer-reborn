@@ -23,6 +23,7 @@ add_library(xinput1_3 SHARED
   src/json.cpp
   src/names.cpp
   src/parse_octane.cpp
+  src/parse_query.cpp
   src/jellyfin.cpp
   src/server_source.cpp
   src/youtube_data.cpp
