@@ -161,16 +161,22 @@ bool installed() {
   return exists(ytdlp()) && exists(ffmpeg());
 }
 
-void updateIfDue() {
+bool update() {
   ReentryGuard guard;
-  if (!exists(ytdlp())) return;
-  const std::wstring stamp = config().toolsDir + L"last-update.txt";
-  const std::string date = today();
-  if (readSmallFile(stamp).rfind(date, 0) == 0) return;
+  if (!exists(ytdlp())) return false;
   process::Result r = process::run(quoteArg(ytdlp()) + L" -U", 120 * 1000);
   log(L"yt-dlp update: %ls", !r.started ? L"cannot start" : r.timedOut ? L"timed out"
                                     : r.exitCode == 0 ? L"done" : L"failed");
-  if (r.started && !r.timedOut) writeSmallFile(stamp, date);
+  if (!r.started || r.timedOut) return false;
+  writeSmallFile(config().toolsDir + L"last-update.txt", today());
+  return r.exitCode == 0;
+}
+
+void updateIfDue() {
+  ReentryGuard guard;
+  if (!exists(ytdlp())) return;
+  if (readSmallFile(config().toolsDir + L"last-update.txt").rfind(today(), 0) == 0) return;
+  update();
 }
 
 std::wstring version() {

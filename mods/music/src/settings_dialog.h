@@ -13,6 +13,13 @@ enum ControlId : int {
   kServerUrl = 105,
   kServerToken = 106,
   kStatus = 110,
+  kYoutubeEnabled = 130,      // checkbox
+  kYoutubeTools = 131,        // static: yt-dlp version, or "not installed"
+  kYoutubeUpdate = 132,       // button: install or update the tools
+  kYoutubeList = 133,         // listbox: saved searches and playlists
+  kYoutubeRemove = 134,       // button: removes the selected line
+  kYoutubePlaylistUrl = 135,  // edit: playlist URL
+  kYoutubeAddPlaylist = 136,  // button: adds the URL (must contain "list=")
   kTest = 120,
   kSave = 121,
   kCancel = 122,

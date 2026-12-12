@@ -136,7 +136,7 @@ jobs:
           printf '[server]\r\nurl=http://127.0.0.1:5199\r\ntoken=test-token\r\n[youtube]\r\nenabled=0\r\n' > work/riffracer-reborn.ini
           (cd work && ./harness.exe --youtube-off) || status=$?
           # Third run: tools with a wrong checksum are rejected.
-          rm -rf work/riffracer-reborn-tools
+          rm -rf work/riffracer-reborn-tools work/riffracer-reborn-youtube
           printf '[youtube]\r\nenabled=1\r\nsearch1=Canalla\r\ntools_url=http://127.0.0.1:5201/bad\r\n' > work/riffracer-reborn.ini
           (cd work && ./harness.exe --tools-bad) || status=$?
           annotate "Mod log (bad tools)" work/riffracer-reborn.log

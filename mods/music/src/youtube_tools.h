@@ -14,6 +14,8 @@ bool installed();
 // Runs "yt-dlp -U" when it was not run today (YouTube changes often: an old yt-dlp stops
 // working). The date of the last update is kept in <toolsDir>last-update.txt.
 void updateIfDue();
+// Runs "yt-dlp -U" now (the "Update tools" button). Returns false if yt-dlp cannot run.
+bool update();
 // Version printed by "yt-dlp --version", empty when it cannot run.
 std::wstring version();
 

@@ -141,12 +141,11 @@ static DWORD WINAPI closeWindowIfShown(void* param) {
 }
 
 // The YouTube folder. The tools (fake-ytdlp.cpp as yt-dlp.exe, an archive holding it as
-// ffmpeg.exe) are installed from the fake tools server at the first search.
+// ffmpeg.exe) were installed from the fake tools server by the settings window.
 static void youtubeDrive(const std::wstring& dir) {
   const std::wstring songs = dir + L"riffracer-reborn-youtube\\";
   const std::wstring tools = dir + L"riffracer-reborn-tools\\";
   const std::wstring ini = dir + L"riffracer-reborn.ini";
-  CHECK(!fileExists(tools + L"yt-dlp.exe"), "no YouTube tools before the first search");
 
   auto yt = entries(L"R:\\YouTube\\*");
   CHECK(yt.size() == 3 && contains(yt, L"Search") && contains(yt, L"Playlists") && contains(yt, L"Downloaded"),
@@ -161,16 +160,15 @@ static void youtubeDrive(const std::wstring& dir) {
   auto canalla = entries(L"R:\\YouTube\\Search\\Canalla\\*");
   CHECK(canalla.size() == 1 && canalla[0] == L"Fake Channel - Canalla.mp3",
         "saved search: one result, the live stream dropped (got %u entries)", static_cast<unsigned>(canalla.size()));
-  CHECK(fileExists(tools + L"yt-dlp.exe") && fileExists(tools + L"ffmpeg.exe") && !fileExists(tools + L"ffmpeg.zip.part") &&
-            GetFileAttributesW((tools + L"tmp").c_str()) == INVALID_FILE_ATTRIBUTES,
-        "tools installed, checked and extracted, nothing left over");
   WIN32_FIND_DATAW data;
   HANDLE h = FindFirstFileW(result, &data);
   CHECK(h != INVALID_HANDLE_VALUE && data.nFileSizeLow == 200 * 24000, "result size estimated from its duration");
   if (h != INVALID_HANDLE_VALUE) FindClose(h);
 
+  // The fake yt-dlp names every playlist "Road trip": the second one is numbered.
   auto playlists = entries(L"R:\\YouTube\\Playlists\\*");
-  CHECK(playlists.size() == 1 && playlists[0] == L"Road trip", "playlist folder named by its title");
+  CHECK(playlists.size() == 2 && contains(playlists, L"Road trip") && contains(playlists, L"Road trip (2)"),
+        "playlist folders named by their title (got %u entries)", static_cast<unsigned>(playlists.size()));
   auto trip = entries(L"R:\\YouTube\\Playlists\\Road trip\\*");
   CHECK(trip.size() == 3 && contains(trip, L"01 - Band - First.mp3") && contains(trip, L"03 - Band - Broken.mp3"),
         "playlist songs numbered in order (got %u entries)", static_cast<unsigned>(trip.size()));
@@ -256,6 +254,9 @@ static void youtubeDrive(const std::wstring& dir) {
 struct SettingsRun {
   bool found = false;
   std::wstring status;  // status line after the test
+  bool youtubeChecked = false;
+  bool badPlaylistKept = false;  // the invalid URL stays in its field
+  int listLines = 0;             // searches and playlists listed before the removal
 };
 
 static DWORD WINAPI fillSettings(void* param) {
@@ -273,6 +274,21 @@ static DWORD WINAPI fillSettings(void* param) {
   SetDlgItemTextW(w, kJellyfinUrl, L"http://127.0.0.1:5200");
   SetDlgItemTextW(w, kJellyfinUser, L"Player");
   SetDlgItemTextW(w, kJellyfinPassword, L"s3cret \"quoted\"");
+  // YouTube section: checked (from the ini); a playlist added, an invalid one refused,
+  // a temporary one added then removed.
+  run->youtubeChecked = SendDlgItemMessageW(w, kYoutubeEnabled, BM_GETCHECK, 0, 0) == BST_CHECKED;
+  auto addPlaylist = [&](const wchar_t* url) {
+    SetDlgItemTextW(w, kYoutubePlaylistUrl, url);
+    SendMessageW(w, WM_COMMAND, MAKEWPARAM(kYoutubeAddPlaylist, BN_CLICKED), 0);
+  };
+  addPlaylist(L"https://www.youtube.com/playlist?list=PLsecond");
+  addPlaylist(L"https://example.com/not-a-playlist");
+  run->badPlaylistKept = !windowText(GetDlgItem(w, kYoutubePlaylistUrl)).empty();
+  addPlaylist(L"https://www.youtube.com/playlist?list=PLtemp");
+  LRESULT lines = SendDlgItemMessageW(w, kYoutubeList, LB_GETCOUNT, 0, 0);
+  run->listLines = static_cast<int>(lines);
+  SendDlgItemMessageW(w, kYoutubeList, LB_SETCURSEL, static_cast<WPARAM>(lines - 1), 0);
+  SendMessageW(w, WM_COMMAND, MAKEWPARAM(kYoutubeRemove, BN_CLICKED), 0);
   PostMessageW(w, WM_COMMAND, MAKEWPARAM(kTest, BN_CLICKED), 0);
   // The test runs on a thread of the mod; its result replaces "Testing...".
   for (int i = 0; i < 300; ++i) {
@@ -364,7 +380,19 @@ int main(int argc, char** argv) {
   GetPrivateProfileStringW(L"jellyfin", L"user", L"", saved, 256, (dir + L"riffracer-reborn.ini").c_str());
   CHECK(std::wstring(saved) == L"Player", "settings written to riffracer-reborn.ini");
   GetPrivateProfileStringW(L"youtube", L"search1", L"", saved, 256, (dir + L"riffracer-reborn.ini").c_str());
-  CHECK(std::wstring(saved) == L"Canalla", "settings window keeps the YouTube settings");
+  CHECK(std::wstring(saved) == L"Canalla", "settings window keeps the saved searches");
+  CHECK(run.youtubeChecked, "YouTube box checked from the ini");
+  CHECK(run.badPlaylistKept, "an address without list= is refused");
+  CHECK(run.listLines == 4, "searches and playlists listed (%d lines)", run.listLines);
+  GetPrivateProfileStringW(L"youtube", L"playlist2", L"", saved, 256, (dir + L"riffracer-reborn.ini").c_str());
+  CHECK(std::wstring(saved) == L"https://www.youtube.com/playlist?list=PLsecond", "playlist added from the window");
+  GetPrivateProfileStringW(L"youtube", L"playlist3", L"", saved, 256, (dir + L"riffracer-reborn.ini").c_str());
+  CHECK(std::wstring(saved).empty(), "playlist removed from the window");
+  const std::wstring toolsDir = dir + L"riffracer-reborn-tools\\";
+  CHECK(fileExists(toolsDir + L"yt-dlp.exe") && fileExists(toolsDir + L"ffmpeg.exe") &&
+            !fileExists(toolsDir + L"ffmpeg.zip.part") &&
+            GetFileAttributesW((toolsDir + L"tmp").c_str()) == INVALID_FILE_ATTRIBUTES,
+        "Save installs the YouTube tools (checked, extracted, nothing left over)");
   // Listing it again right away (the game does) does not reopen the window.
   bool reopened = false;
   HANDLE closer = CreateThread(nullptr, 0, closeIfShown, &reopened, 0, nullptr);
