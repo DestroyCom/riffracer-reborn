@@ -1,7 +1,7 @@
-Libellé de champ (Radix Label).
+Field label (Radix Label).
 
-**Quand l'utiliser** : Au-dessus d'un champ ou à côté d'un Switch.
+**When to use it**: Above a field or next to a Switch.
 
-**Ce que fournit le consommateur** : `htmlFor` + enfants.
+**What the consumer provides**: `htmlFor` + children.
 
-Source : shadcn/ui, `components/ui/label.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Label`.
+Source: shadcn/ui, `components/ui/label.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Label`.

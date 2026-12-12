@@ -1,7 +1,7 @@
-Bulle flottante ancrée, contenu interactif court.
+Floating anchored bubble, short interactive content.
 
-**Quand l'utiliser** : Détails d'un morceau (BPM, durée), mini-réglages.
+**When to use it**: Song details (BPM, duration), small settings.
 
-**Ce que fournit le consommateur** : `PopoverTrigger asChild` + `PopoverContent align sideOffset`. Largeur `w-72`.
+**What the consumer provides**: `PopoverTrigger asChild` + `PopoverContent align sideOffset`. Width `w-72`.
 
-Source : shadcn/ui, `components/ui/popover.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Popover`.
+Source: shadcn/ui, `components/ui/popover.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Popover`.

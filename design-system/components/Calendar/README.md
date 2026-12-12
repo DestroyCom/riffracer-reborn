@@ -1,9 +1,9 @@
-Calendrier (react-day-picker 9).
+Calendar (react-day-picker 9).
 
-**Quand l'utiliser** : Défis datés, filtre d'historique de courses.
+**When to use it**: Dated challenges, race history filter.
 
-**Ce que fournit le consommateur** : Props de `DayPicker` : `mode`, `selected`, `onSelect`, `defaultMonth`.
+**What the consumer provides**: `DayPicker` props: `mode`, `selected`, `onSelect`, `defaultMonth`.
 
-Source : shadcn/ui, `components/ui/calendar.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Calendar`.
+Source: shadcn/ui, `components/ui/calendar.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Calendar`.
 
-> ⚠ Hérite du défaut StroyBot : syntaxe Tailwind v3 `w-[--cell-size]` → cellules écrasées en Tailwind v4. Corriger en `w-(--cell-size)` dans le projet.
+> ⚠ Inherits a StroyBot defect: Tailwind v3 syntax `w-[--cell-size]` → squashed cells in Tailwind v4. Fix it as `w-(--cell-size)` in the project.

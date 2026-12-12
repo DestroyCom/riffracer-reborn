@@ -1,7 +1,7 @@
-Liaison react-hook-form : label, contrôle, description et erreur reliés.
+react-hook-form binding: label, control, description and error linked together.
 
-**Quand l'utiliser** : Tous les formulaires (profil, import par URL).
+**When to use it**: Every form (profile, import from a URL).
 
-**Ce que fournit le consommateur** : `Form {...useForm()}` > `FormField control name render` > `FormItem` > `FormLabel` + `FormControl` + `FormDescription` + `FormMessage`. `useForm` est réexporté par le bundle.
+**What the consumer provides**: `Form {...useForm()}` > `FormField control name render` > `FormItem` > `FormLabel` + `FormControl` + `FormDescription` + `FormMessage`. `useForm` is re-exported by the bundle.
 
-Source : shadcn/ui, `components/ui/form.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Form`.
+Source: shadcn/ui, `components/ui/form.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Form`.

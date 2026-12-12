@@ -1,7 +1,7 @@
-Interrupteur on/off.
+On/off switch.
 
-**Quand l'utiliser** : Options immédiates (fantôme, vibrations, effets visuels).
+**When to use it**: Options that apply immediately (ghost, vibration, visual effects).
 
-**Ce que fournit le consommateur** : `checked/onCheckedChange`, `defaultChecked`, `disabled`. Toujours avec un Label.
+**What the consumer provides**: `checked/onCheckedChange`, `defaultChecked`, `disabled`. Always with a Label.
 
-Source : shadcn/ui, `components/ui/switch.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Switch`.
+Source: shadcn/ui, `components/ui/switch.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Switch`.

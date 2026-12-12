@@ -1,7 +1,7 @@
-Sections repliables (Radix Accordion).
+Collapsible sections (Radix Accordion).
 
-**Quand l'utiliser** : Options longues regroupées : audio, graphismes, contrôles.
+**When to use it**: Long option lists, grouped: audio, graphics, controls.
 
-**Ce que fournit le consommateur** : `type` ("single"|"multiple"), `collapsible`, `defaultValue` ; `AccordionItem value` → `AccordionTrigger` + `AccordionContent`.
+**What the consumer provides**: `type` ("single"|"multiple"), `collapsible`, `defaultValue`; `AccordionItem value` → `AccordionTrigger` + `AccordionContent`.
 
-Source : shadcn/ui, `components/ui/accordion.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Accordion`.
+Source: shadcn/ui, `components/ui/accordion.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Accordion`.

@@ -1,7 +1,7 @@
-Conteneur bordé pour un contenu et ses actions.
+Bordered container for content and its actions.
 
-**Quand l'utiliser** : Morceau, mode de jeu, bloc de réglages.
+**When to use it**: Song, game mode, settings block.
 
-**Ce que fournit le consommateur** : `Card` > `CardHeader` (`CardTitle`, `CardDescription`, `CardAction`) > `CardContent` > `CardFooter`.
+**What the consumer provides**: `Card` > `CardHeader` (`CardTitle`, `CardDescription`, `CardAction`) > `CardContent` > `CardFooter`.
 
-Source : shadcn/ui, `components/ui/card.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Card`.
+Source: shadcn/ui, `components/ui/card.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Card`.

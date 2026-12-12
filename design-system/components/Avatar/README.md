@@ -1,7 +1,7 @@
-Image ronde d'un joueur avec repli en initiales.
+Round picture of a player, with initials as a fallback.
 
-**Quand l'utiliser** : Classements, profil, fantômes d'amis.
+**When to use it**: Leaderboards, profile, friends' ghosts.
 
-**Ce que fournit le consommateur** : `AvatarImage src alt` + `AvatarFallback` (2 initiales). `size-8` par défaut.
+**What the consumer provides**: `AvatarImage src alt` + `AvatarFallback` (2 initials). `size-8` by default.
 
-Source : shadcn/ui, `components/ui/avatar.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Avatar`.
+Source: shadcn/ui, `components/ui/avatar.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Avatar`.

@@ -1,9 +1,9 @@
-Étiquette courte de statut ou de catégorie.
+Short status or category label.
 
-**Quand l'utiliser** : Difficulté, genre musical, « Nouveau record », statut d'analyse.
+**When to use it**: Difficulty, music genre, « Nouveau record » (new record), analysis status.
 
-**Ce que fournit le consommateur** : `variant` : default · secondary · destructive · outline · outline-valid · outline-destructive ; `asChild`.
+**What the consumer provides**: `variant`: default · secondary · destructive · outline · outline-valid · outline-destructive; `asChild`.
 
-Source : shadcn/ui, `components/ui/badge.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Badge`.
+Source: shadcn/ui, `components/ui/badge.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Badge`.
 
-> `outline-valid` utilise la palette Tailwind `green-700` codée dans le bundle (héritage StroyBot), pas le token `success`.
+> `outline-valid` uses the Tailwind `green-700` palette hard-coded in the bundle (inherited from StroyBot), not the `success` token.

@@ -1,7 +1,7 @@
-Onglets en pastille ou soulignés.
+Pill or underlined tabs.
 
-**Quand l'utiliser** : Navigation : Bibliothèque / Playlists / Records.
+**When to use it**: Navigation: Library / Playlists / Records.
 
-**Ce que fournit le consommateur** : `Tabs defaultValue` > `TabsList variant` (default|line) > `TabsTrigger value variant` ; `TabsContent`. Même `variant` sur liste et déclencheurs.
+**What the consumer provides**: `Tabs defaultValue` > `TabsList variant` (default|line) > `TabsTrigger value variant`; `TabsContent`. Same `variant` on the list and the triggers.
 
-Source : shadcn/ui, `components/ui/tabs.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Tabs`.
+Source: shadcn/ui, `components/ui/tabs.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Tabs`.

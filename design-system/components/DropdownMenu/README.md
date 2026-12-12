@@ -1,7 +1,7 @@
-Menu d'actions contextuelles.
+Menu of contextual actions.
 
-**Quand l'utiliser** : Actions sur un morceau de la bibliothèque.
+**When to use it**: Actions on a song of the library.
 
-**Ce que fournit le consommateur** : `DropdownMenuTrigger asChild` + `DropdownMenuContent` ; `DropdownMenuItem` (`variant="destructive"`), `CheckboxItem`, `Label`, `Separator`, `Shortcut`.
+**What the consumer provides**: `DropdownMenuTrigger asChild` + `DropdownMenuContent`; `DropdownMenuItem` (`variant="destructive"`), `CheckboxItem`, `Label`, `Separator`, `Shortcut`.
 
-Source : shadcn/ui, `components/ui/dropdown-menu.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.DropdownMenu`.
+Source: shadcn/ui, `components/ui/dropdown-menu.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.DropdownMenu`.

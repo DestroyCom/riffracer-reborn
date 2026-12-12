@@ -1,9 +1,9 @@
-Bouton d'action shadcn/ui.
+shadcn/ui action button.
 
-**Quand l'utiliser** : Toute action ; une seule `default` (primary) par écran — c'est elle qui peut porter `glow-magenta`.
+**When to use it**: Any action; a single `default` (primary) per screen, which is the one that may carry `glow-magenta`.
 
-**Ce que fournit le consommateur** : `variant` : default · secondary · outline · ghost · destructive · link ; `size` : default (h-9) · sm (h-8) · lg (h-10) · icon (size-9) ; `asChild` pour envelopper un lien.
+**What the consumer provides**: `variant`: default · secondary · outline · ghost · destructive · link; `size`: default (h-9) · sm (h-8) · lg (h-10) · icon (size-9); `asChild` to wrap a link.
 
-Source : shadcn/ui, `components/ui/button.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Button`.
+Source: shadcn/ui, `components/ui/button.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Button`.
 
-> Le bundle hérite de StroyBot les variantes `twitch` et `discord` : elles n'ont pas de couleur ici (tokens retirés), ne les utilisez pas. Pour le halo du CTA principal : `style={{boxShadow:'var(--glow-magenta)'}}`.
+> The bundle inherits the `twitch` and `discord` variants from StroyBot: they have no colour here (tokens removed), do not use them. For the halo of the main call to action: `style={{boxShadow:'var(--glow-magenta)'}}`.

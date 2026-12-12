@@ -1,7 +1,7 @@
-Liste réordonnable par glisser-déposer (dnd-kit).
+List reordered by drag and drop (dnd-kit).
 
-**Quand l'utiliser** : Ordre d'une playlist.
+**When to use it**: Order of a playlist.
 
-**Ce que fournit le consommateur** : `Sortable value onValueChange getItemValue` > `SortableContent` > `SortableItem value` (+ `SortableItemHandle asChild`) ; `SortableOverlay`.
+**What the consumer provides**: `Sortable value onValueChange getItemValue` > `SortableContent` > `SortableItem value` (+ `SortableItemHandle asChild`); `SortableOverlay`.
 
-Source : shadcn/ui, `components/ui/sortable.tsx (recette Dice UI)` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Sortable`.
+Source: shadcn/ui, `components/ui/sortable.tsx` (Dice UI recipe) (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Sortable`.

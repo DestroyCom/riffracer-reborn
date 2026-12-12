@@ -1,7 +1,7 @@
-Infobulle au survol ou au focus.
+Tooltip on hover or focus.
 
-**Quand l'utiliser** : Expliquer une icône du HUD ou une option.
+**When to use it**: Explaining a HUD icon or an option.
 
-**Ce que fournit le consommateur** : `TooltipProvider` > `Tooltip` > `TooltipTrigger asChild` + `TooltipContent`. Fond `primary`.
+**What the consumer provides**: `TooltipProvider` > `Tooltip` > `TooltipTrigger asChild` + `TooltipContent`. `primary` background.
 
-Source : shadcn/ui, `components/ui/tooltip.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Tooltip`.
+Source: shadcn/ui, `components/ui/tooltip.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Tooltip`.

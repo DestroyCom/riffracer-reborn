@@ -1,9 +1,9 @@
-Tableau de données.
+Data table.
 
-**Quand l'utiliser** : Classements, historique des courses.
+**When to use it**: Leaderboards, race history.
 
-**Ce que fournit le consommateur** : `Table` > `TableHeader`/`TableBody` > `TableRow` > `TableHead`/`TableCell` ; `TableCaption`.
+**What the consumer provides**: `Table` > `TableHeader`/`TableBody` > `TableRow` > `TableHead`/`TableCell`; `TableCaption`.
 
-Source : shadcn/ui, `components/ui/table.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Table`.
+Source: shadcn/ui, `components/ui/table.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Table`.
 
-> Scores et temps en `tabular-nums`, alignés à droite.
+> Scores and times in `tabular-nums`, right-aligned.

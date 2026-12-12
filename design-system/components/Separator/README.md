@@ -1,7 +1,7 @@
-Filet horizontal ou vertical.
+Horizontal or vertical rule.
 
-**Quand l'utiliser** : Séparer des groupes dans une carte ou une barre.
+**When to use it**: Separating groups in a card or a bar.
 
-**Ce que fournit le consommateur** : `orientation`, `decorative`.
+**What the consumer provides**: `orientation`, `decorative`.
 
-Source : shadcn/ui, `components/ui/separator.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Separator`.
+Source: shadcn/ui, `components/ui/separator.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Separator`.

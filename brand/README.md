@@ -1,51 +1,52 @@
-# Logo Riff Racer Reborn — consignes pour agents
+# Riff Racer Reborn logo: instructions for agents
 
 > **Not open source.** © StroyCo, all rights reserved: these files are excluded from the GPL-3.0 license of the repository. See [LICENSE.md](LICENSE.md).
 
-Tu travailles sur **Riff Racer Reborn** (marque StroyCo). Chaque fois qu'un écran, une page, un README, une icône, une image sociale ou un document doit afficher le logo, utilise **uniquement les fichiers de ce dossier**. Ne redessine pas le logo, ne le retape pas en texte et ne le génère pas.
+You are working on **Riff Racer Reborn** (StroyCo brand). Whenever a screen, page, README, icon, social image or document must show the logo, use **only the files in this folder**. Do not redraw the logo, do not retype it as text and do not generate it.
 
-## Fichiers
+## Files
 
-| Fichier | Usage |
+| File | Use |
 | --- | --- |
-| `riff-racer-reborn-logo-dark.svg` | Logo horizontal (monogramme + nom) **sur fond sombre**. C'est la version par défaut : header, écran titre, site, README. |
-| `riff-racer-reborn-logo-light.svg` | Logo horizontal **sur fond clair** (menus en thème clair, documents imprimés). |
-| `riff-racer-reborn-logo-vertical-dark.svg` / `-light.svg` | Version empilée, pour les formats carrés ou étroits (écran de chargement, carte, splash). |
-| `riff-racer-reborn-monogram-dark.svg` / `-light.svg` | Monogramme seul : favicon, avatar, petites tailles, coin d'interface. |
-| `riff-racer-reborn-app-icon.svg` + `-1024.png` | Icône d'app : monogramme sur fond nuit `#14000C`, carré. |
-| `*@2x.png` | Versions PNG transparentes, pour les cas où le SVG n'est pas accepté. |
+| `riff-racer-reborn-logo-dark.svg` | Horizontal logo (monogram + name) **on a dark background**. This is the default version: header, title screen, web site, README. |
+| `riff-racer-reborn-logo-light.svg` | Horizontal logo **on a light background** (light-theme menus, printed documents). |
+| `riff-racer-reborn-logo-vertical-dark.svg` / `-light.svg` | Stacked version, for square or narrow formats (loading screen, card, splash). |
+| `riff-racer-reborn-monogram-dark.svg` / `-light.svg` | Monogram alone: favicon, avatar, small sizes, interface corner. |
+| `riff-racer-reborn-app-icon.svg` + `-1024.png` | App icon: monogram on the night background `#14000C`, square. |
+| `*@2x.png` | Transparent PNG versions, for places where SVG is not accepted. |
+| `riff-racer-reborn-og.png` | Link preview image (1200 × 630): horizontal logo on `#14000C` with its neon halo. Rendered from `social/og-image.html` by `node brand/social/render.mjs`. |
 
-Les SVG ont le texte **vectorisé** : aucune police à charger pour afficher le logo.
+In the SVG files the text is **outlined**: no font needs to be loaded to display the logo.
 
-## Anatomie
+## Anatomy
 
-- **Monogramme** : un « S » en deux pièces. Pièce du haut magenta, pièce du bas cyan.
-- **Nom** : « Riff Racer Reborn » en **Satoshi Bold**, casse normale (R, R et R majuscules seulement), espacement des lettres normal. « Riff Racer » dans la couleur du texte, « Reborn » en cyan.
+- **Monogram**: an « S » in two pieces. Top piece magenta, bottom piece cyan.
+- **Name**: « Riff Racer Reborn » in **Satoshi Bold**, normal case (only the three R are capitals), normal letter spacing. « Riff Racer » in the text colour, « Reborn » in cyan.
 
-## Couleurs
+## Colours
 
-| | Fond sombre | Fond clair |
+| | Dark background | Light background |
 | --- | --- | --- |
-| Pièce du haut | `#FF3DFF` (riff-magenta) | `#A200A2` |
-| Pièce du bas + « Reborn » | `#32CDD5` (riff-cyan) | `#0B7C84` |
+| Top piece | `#FF3DFF` (riff-magenta) | `#A200A2` |
+| Bottom piece + « Reborn » | `#32CDD5` (riff-cyan) | `#0B7C84` |
 | « Riff Racer » | `#FFF0FC` | `#200014` |
-| Fond conseillé | `#14000C` (riff-night) | `#FFF7FD` |
+| Recommended background | `#14000C` (riff-night) | `#FFF7FD` |
 
-## Règles
+## Rules
 
-1. Choisis la version selon le fond : `-dark` sur fond sombre, `-light` sur fond clair. Le thème sombre est le thème par défaut du jeu.
-2. Ne change pas les couleurs, ne déforme pas le logo (garde ses proportions : `height` fixe, `width: auto`), ne le fais pas pivoter, n'ajoute pas de contour, d'ombre portée ni de dégradé.
-3. Ne recompose pas : ne change pas l'ordre monogramme / nom, l'écart entre eux, ni la police du nom. Pour une autre disposition, utilise la version verticale ou le monogramme seul.
-4. Laisse un espace libre autour du logo d'au moins la moitié de la largeur du monogramme.
-5. Tailles minimales : logo horizontal 120 px de large, monogramme 16 px de haut (favicon). En dessous de 200 px de large, préfère le monogramme seul.
-6. Halo néon (optionnel, fond sombre uniquement, un seul élément lumineux par écran) : `filter: drop-shadow(0 0 24px rgb(255 61 255 / 0.45));` sur le logo. Jamais sur fond clair.
-7. Texte alternatif : `alt="Riff Racer Reborn"`. Si le logo est purement décoratif à côté du nom écrit, `alt=""`.
-8. Pour écrire le nom du jeu en texte courant, écris « Riff Racer Reborn » ; n'utilise pas le logo à la place d'un mot dans une phrase.
+1. Choose the version from the background: `-dark` on a dark background, `-light` on a light one. The dark theme is the game's default theme.
+2. Do not change the colours, do not distort the logo (keep its proportions: fixed `height`, `width: auto`), do not rotate it, do not add an outline, a drop shadow or a gradient.
+3. Do not recompose it: do not change the monogram / name order, the gap between them or the font of the name. For another layout, use the vertical version or the monogram alone.
+4. Leave clear space around the logo of at least half the width of the monogram.
+5. Minimum sizes: horizontal logo 120 px wide, monogram 16 px high (favicon). Below 200 px wide, prefer the monogram alone.
+6. Neon halo (optional, dark background only, a single glowing element per screen): `filter: drop-shadow(0 0 24px rgb(255 61 255 / 0.45));` on the logo. Never on a light background.
+7. Alternative text: `alt="Riff Racer Reborn"`. If the logo is purely decorative next to the written name, `alt=""`.
+8. To write the game's name in running text, write « Riff Racer Reborn »; do not use the logo in place of a word in a sentence.
 
-## Exemples
+## Examples
 
 ```html
-<!-- Header (fond sombre) -->
+<!-- Header (dark background) -->
 <img src="/brand/riff-racer-reborn-logo-dark.svg" alt="Riff Racer Reborn" height="40">
 
 <!-- Favicon -->
@@ -63,4 +64,4 @@ import Image from "next/image";
 <p align="center"><img src="./brand/riff-racer-reborn-logo-dark.svg" alt="Riff Racer Reborn" width="420"></p>
 ```
 
-Place les fichiers dans un dossier `brand/` du projet (par exemple `public/brand/` pour une app web) et référence-les depuis là. Si un fichier manque, demande-le au lieu de le recréer.
+Put the files in a `brand/` folder of the project (for example `public/brand/` for a web app) and reference them from there. If a file is missing, ask for it instead of recreating it.

@@ -1,9 +1,9 @@
-Choix date + heure, formaté en français (date-fns `fr`).
+Date + time picker, formatted in French (date-fns `fr`).
 
-**Quand l'utiliser** : Programmer un défi ou un tournoi.
+**When to use it**: Scheduling a challenge or a tournament.
 
-**Ce que fournit le consommateur** : `value?: Date`, `onChange(date)`, `placeholder`, `disabled`, `minDate`, `maxDate`.
+**What the consumer provides**: `value?: Date`, `onChange(date)`, `placeholder`, `disabled`, `minDate`, `maxDate`.
 
-Source : shadcn/ui, `components/ui/date-time-picker.tsx (composant maison StroyBot)` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.DateTimePicker`.
+Source: shadcn/ui, `components/ui/date-time-picker.tsx` (StroyBot's own component) (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.DateTimePicker`.
 
-> Le calendrier interne hérite du défaut de Calendar.
+> The inner calendar inherits the Calendar defect.

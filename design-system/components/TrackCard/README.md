@@ -1,9 +1,9 @@
-Carte morceau : pochette, titre, artiste, métadonnées et action « Lancer la course ».
+Song card: cover, title, artist, metadata and a « Lancer la course » (start the race) action.
 
-**Quand l'utiliser** : bibliothèque, sélection avant course. Reprend l'anatomie de la carte résultat de StroyGetter (vignette à gauche, infos à droite, action en bas à droite).
+**When to use it**: library, selection before a race. Follows the anatomy of StroyGetter's result card (thumbnail on the left, details on the right, action at the bottom right).
 
-**Ce que fournit le consommateur** : pochette (carrée, `radius-md` ; repli : carré `secondary` + icône lucide `music`), titre (`title`, 2 lignes max), artiste (`caption` italique, comme les métadonnées StroyGetter), badges (BPM, durée, difficulté), record perso en `tabular-nums`.
+**What the consumer provides**: cover (square, `radius-md`; fallback: `secondary` square + lucide `music` icon), title (`title`, 2 lines max), artist (italic `caption`, like StroyGetter's metadata), badges (BPM, duration, difficulty), personal record in `tabular-nums`.
 
-**États** : par défaut bordure `border` ; survol `accent` ; **sélectionné** bordure `primary` + `glow-magenta` (un seul morceau à la fois) ; en analyse : Progress à la place des badges.
+**States**: default `border`; hover `accent`; **selected** `primary` border + `glow-magenta` (one song at a time); analysing: Progress instead of the badges.
 
-Pattern composé à la main (pas un export du bundle) à partir de Card, Badge, Button.
+Hand-built pattern (not an export of the bundle), made of Card, Badge, Button.

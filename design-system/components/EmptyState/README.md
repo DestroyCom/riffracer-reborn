@@ -1,7 +1,7 @@
-État vide : emplacement à bordure pointillée, icône lucide estompée, un constat et une action.
+Empty state: dashed-border slot, faded lucide icon, a statement and an action.
 
-**Quand l'utiliser** : bibliothèque vide, aucun record, aucune playlist.
+**When to use it**: empty library, no record, no playlist.
 
-**Ce que fournit le consommateur** : l'icône (lucide, 32px, `muted-foreground` à 30 %), le constat (`text-sm font-medium text-muted-foreground`), l'action (Button `outline` ou phrase `text-xs`).
+**What the consumer provides**: the icon (lucide, 32px, `muted-foreground` at 30 %), the statement (`text-sm font-medium text-muted-foreground`), the action (`outline` Button or a `text-xs` sentence).
 
-Motif commun à l'écosystème Stroy : la bordure pointillée signale « ici viendra un contenu » (carte résultat de StroyGetter, états vides de StroyBot).
+Pattern shared across the Stroy ecosystem: the dashed border says « content will come here » (StroyGetter's result card, StroyBot's empty states).

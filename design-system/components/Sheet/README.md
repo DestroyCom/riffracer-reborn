@@ -1,7 +1,7 @@
-Panneau latéral glissant.
+Sliding side panel.
 
-**Quand l'utiliser** : Historique des courses, file d'attente de la playlist.
+**When to use it**: Race history, playlist queue.
 
-**Ce que fournit le consommateur** : `Sheet` > `SheetTrigger` + `SheetContent side` > `SheetHeader` (`SheetTitle`, `SheetDescription`) + `SheetFooter`.
+**What the consumer provides**: `Sheet` > `SheetTrigger` + `SheetContent side` > `SheetHeader` (`SheetTitle`, `SheetDescription`) + `SheetFooter`.
 
-Source : shadcn/ui, `components/ui/sheet.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Sheet`.
+Source: shadcn/ui, `components/ui/sheet.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Sheet`.

@@ -1,9 +1,9 @@
-Fenêtre modale.
+Modal window.
 
-**Quand l'utiliser** : Pause, confirmation d'abandon, suppression d'un morceau.
+**When to use it**: Pause, confirming that a race is abandoned, deleting a song.
 
-**Ce que fournit le consommateur** : `Dialog open/onOpenChange` > `DialogTrigger asChild` + `DialogContent` (`DialogHeader` > `DialogTitle` + `DialogDescription`, `DialogFooter`).
+**What the consumer provides**: `Dialog open/onOpenChange` > `DialogTrigger asChild` + `DialogContent` (`DialogHeader` > `DialogTitle` + `DialogDescription`, `DialogFooter`).
 
-Source : shadcn/ui, `components/ui/dialog.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Dialog`.
+Source: shadcn/ui, `components/ui/dialog.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Dialog`.
 
-> La preview l'ouvre en `modal={false}` pour rester lisible dans la carte.
+> The preview opens it with `modal={false}` so that it stays readable inside the card.

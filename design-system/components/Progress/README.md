@@ -1,7 +1,7 @@
-Barre de progression.
+Progress bar.
 
-**Quand l'utiliser** : Analyse audio d'un import, avancement dans la course.
+**When to use it**: Audio analysis of an import, progress through the race.
 
-**Ce que fournit le consommateur** : `value` (0–100). Piste `secondary`, remplissage `primary`.
+**What the consumer provides**: `value` (0–100). `secondary` track, `primary` fill.
 
-Source : shadcn/ui, `components/ui/progress.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Progress`.
+Source: shadcn/ui, `components/ui/progress.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Progress`.

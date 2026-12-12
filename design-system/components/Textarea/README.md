@@ -1,7 +1,7 @@
-Zone de texte multiligne auto-extensible.
+Auto-growing multi-line text area.
 
-**Quand l'utiliser** : Description de playlist, retour de bug.
+**When to use it**: Playlist description, bug report.
 
-**Ce que fournit le consommateur** : Props natives de `<textarea>`.
+**What the consumer provides**: Native `<textarea>` props.
 
-Source : shadcn/ui, `components/ui/textarea.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Textarea`.
+Source: shadcn/ui, `components/ui/textarea.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Textarea`.

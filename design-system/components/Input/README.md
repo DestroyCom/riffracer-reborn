@@ -1,7 +1,7 @@
-Champ de saisie une ligne.
+Single-line text field.
 
-**Quand l'utiliser** : Recherche dans la bibliothèque, pseudo, URL.
+**When to use it**: Library search, nickname, URL.
 
-**Ce que fournit le consommateur** : Props natives d'`<input>`. `aria-invalid` passe la bordure en `destructive`.
+**What the consumer provides**: Native `<input>` props. `aria-invalid` turns the border `destructive`.
 
-Source : shadcn/ui, `components/ui/input.tsx` (repris tel quel du bundle StroyBot). Utilisation : `window.RiffRacer.Input`.
+Source: shadcn/ui, `components/ui/input.tsx` (taken as is from the StroyBot bundle). Usage: `window.RiffRacer.Input`.
