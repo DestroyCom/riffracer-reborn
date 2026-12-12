@@ -134,31 +134,35 @@ bool writeFile(const std::wstring& path, const std::string& text) {
   return false;
 }
 
-bool appendFile(const std::wstring& path, const std::string& text) {
-  HANDLE f = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL,
-                         nullptr);
-  if (f == INVALID_HANDLE_VALUE) return false;
-  DWORD written = 0;
-  bool ok = WriteFile(f, text.data(), static_cast<DWORD>(text.size()), &written, nullptr) && written == text.size();
-  return CloseHandle(f) && ok;
-}
-
 // Adds a fetched song to index.tsv (R:\\YouTube\\Downloaded) unless it is there already.
-// A failure is logged; the next open of the song tries again.
+// The whole index is rewritten through writeFile(), so a failed write leaves the old file
+// intact; an unterminated last line (hand edit, older append) is closed first so the new
+// record never merges with it. A failure is logged; the next open of the song tries again.
+SRWLOCK g_indexLock = SRWLOCK_INIT;
+
 void indexSong(const std::string& id) {
   const std::wstring index = config().youtubeDir + L"index.tsv";
-  for (const Video& v : youtube::parseIndex(readFile(index))) {
-    if (v.id == id) return;
+  AcquireSRWLockExclusive(&g_indexLock);
+  std::string text = readFile(index);
+  // A read that came up short (file locked, I/O error) must not be written back as the index.
+  bool skip = text.size() != fileSize(index);
+  if (skip) log(L"YouTube: cannot read index.tsv, %hs not added this time", id.c_str());
+  for (const Video& v : youtube::parseIndex(text)) {
+    if (v.id == id) skip = true;
   }
-  Video v{id, id, "", 1};
-  {
-    Locked lock;
-    auto known = g_known.find(id);
-    if (known != g_known.end()) v = known->second;
+  if (!skip) {
+    Video v{id, id, "", 1};
+    {
+      Locked lock;
+      auto known = g_known.find(id);
+      if (known != g_known.end()) v = known->second;
+    }
+    if (!text.empty() && text.back() != '\n') text += '\n';
+    if (!writeFile(index, text + youtube::indexLine(v))) {
+      log(L"YouTube: cannot add %hs to index.tsv (error %lu)", id.c_str(), GetLastError());
+    }
   }
-  if (!appendFile(index, youtube::indexLine(v))) {
-    log(L"YouTube: cannot add %hs to index.tsv (error %lu)", id.c_str(), GetLastError());
-  }
+  ReleaseSRWLockExclusive(&g_indexLock);
 }
 
 std::wstring dirPath(const wchar_t* sub = L"") {
