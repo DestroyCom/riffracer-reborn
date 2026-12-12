@@ -7,3 +7,5 @@ downloads/
 # Design system: no artwork of the original game, no font files (Satoshi: Fontshare).
 design-system/assets/**/*.png
 design-system/fonts/
+# Local server data (default DATA_DIR of npm run dev)
+server/data/
