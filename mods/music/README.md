@@ -17,6 +17,10 @@ Game.exe ── file browser ──► xinput1_3.dll (this mod) ──► your J
 - When the game opens a song, the mod downloads it into `riffracer-reborn-cache\` next to the game, then hands the local file to the game. Later openings use the cache.
 - Optionally, a Riff Racer Reborn server can share its host's library (`GET /music/list`, `GET /music/file`, protected by a token). Its folders appear next to yours; a folder whose name is already used gets ` (server)` appended.
 
+## Without a Riff Racer Reborn server
+
+The mod does not depend on a Riff Racer Reborn server: Jellyfin and YouTube are reached from this computer, and the `[server]` section is optional. The game still needs a server, or a replacement such as [RiffRacer-Offline](https://github.com/moylien/RiffRacer-Offline), to convert a new song into a track. See [Mods without this server](../../README.md#mods-without-this-server) for the options. Only the combination with Riff Racer Reborn has been tested so far.
+
 ## Jellyfin account
 
 The mod signs in as a Jellyfin user, with either:

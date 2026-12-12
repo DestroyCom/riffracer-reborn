@@ -37,6 +37,19 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 | Shared tracks (reused by every player, `/tracks` page) | Experimental |
 | Player profiles (`/players/<id>` page: level, car, records, created tracks) | Experimental |
 
+## Mods without this server
+
+The [music mod](mods/music) does not need a Riff Racer Reborn server: the player's Jellyfin library and YouTube are reached from the player's computer. The game itself needs a server, or a replacement for it, to convert a new song into a track. Any of these works with the mod:
+
+| Option | What you get |
+|---|---|
+| A Riff Racer Reborn server | Shared tracks, leaderboards, ghosts, player profiles, and the library shared by the host |
+| [riffapi.hobune.stream](https://riffapi.hobune.stream/) by rebane2001 | Tracks are converted; no new score is saved (read-only archive of the official scores) |
+| A server run at home: [riffapi-local](https://github.com/rebane2001/riffapi-local), [ReRiff](https://github.com/Aftonstjarna/ReRiff) | Local tracks and scores |
+| [RiffRacer-Offline](https://github.com/moylien/RiffRacer-Offline) by moylien | No server at all: replaces the three Parse DLLs of the game. It does not touch `xinput1_3.dll`, so both can be installed together |
+
+The mod has been tested with Riff Racer Reborn; the other combinations are not tested yet.
+
 ## Hosting
 
 The image is published on GitHub Container Registry for `amd64` and `arm64`:
