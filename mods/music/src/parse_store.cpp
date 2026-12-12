@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "network_config.h"
 #include "parse_query.h"
 
 namespace mod::parse {
@@ -30,29 +31,7 @@ Value errorBody(int code, const std::string& message) {
   return v;
 }
 
-int hexDigit(char c) {
-  if (c >= '0' && c <= '9') return c - '0';
-  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-  return -1;
-}
-
-// Percent-decoding of a URL part; `plus` turns "+" into a space (query strings).
-std::string decode(const std::string& in, bool plus) {
-  std::string out;
-  for (size_t i = 0; i < in.size(); ++i) {
-    if (in[i] == '%' && i + 2 < in.size()) {
-      const int hi = hexDigit(in[i + 1]), lo = hexDigit(in[i + 2]);
-      if (hi >= 0 && lo >= 0) {
-        out += static_cast<char>(hi * 16 + lo);
-        i += 2;
-        continue;
-      }
-    }
-    out += (plus && in[i] == '+') ? ' ' : in[i];
-  }
-  return out;
-}
+std::string decode(const std::string& in, bool plus) { return network::percentDecode(in, plus); }
 
 // Query string as a JSON object of strings (the shape findObjects takes from a body too).
 Value queryParams(const std::string& query) {

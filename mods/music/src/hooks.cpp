@@ -193,6 +193,28 @@ BOOL WINAPI hFindClose(HANDLE h) {
   return TRUE;
 }
 
+// Audio files the game opens for reading: the relay puts the SHA-256 of the last one on the
+// tracks it creates (see relay.h). Only the path is noted here; nothing is read.
+bool isAudioFile(const wchar_t* name) {
+  const size_t length = wcslen(name);
+  for (const wchar_t* ext : {L".mp3", L".ogg", L".flac", L".wav"}) {
+    const size_t n = wcslen(ext);
+    if (length > n && _wcsicmp(name + length - n, ext) == 0) return true;
+  }
+  return false;
+}
+
+void noteAudioFile(const wchar_t* name, DWORD access, DWORD disposition) {
+  if (!name || ReentryGuard::active() || !isAudioFile(name)) return;
+  const DWORD writeAccess = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
+  if ((access & writeAccess) || disposition != OPEN_EXISTING) return;
+  ReentryGuard guard;
+  wchar_t full[MAX_PATH];
+  const DWORD n = GetFullPathNameW(name, MAX_PATH, full, nullptr);
+  if (n == 0 || n >= MAX_PATH) return;
+  relay::audioFileOpened(std::wstring(full, n));
+}
+
 HANDLE openVirtual(const std::wstring& serverPath, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa,
                    DWORD disposition, DWORD flags) {
   const DWORD writeAccess = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
@@ -214,6 +236,7 @@ HANDLE openVirtual(const std::wstring& serverPath, DWORD access, DWORD share, LP
     SetLastError(ERROR_FILE_NOT_FOUND);
     return INVALID_HANDLE_VALUE;
   }
+  noteAudioFile(local->c_str(), access, OPEN_EXISTING);
   return lowest(oCreateFileW)(local->c_str(), access, share | FILE_SHARE_READ, sa, OPEN_EXISTING, flags, nullptr);
 }
 
@@ -246,7 +269,10 @@ HANDLE WINAPI hCreateFileW(LPCWSTR name, DWORD access, DWORD share, LPSECURITY_A
     return oCreateFileW[M](copy->c_str(), access, share, sa, disposition, flags, templ);
   }
   auto path = virtualPath(name);
-  if (!path) return oCreateFileW[M](name, access, share, sa, disposition, flags, templ);
+  if (!path) {
+    noteAudioFile(name, access, disposition);
+    return oCreateFileW[M](name, access, share, sa, disposition, flags, templ);
+  }
   return openVirtual(*path, access, share, sa, disposition, flags);
 }
 
@@ -258,7 +284,10 @@ HANDLE WINAPI hCreateFileA(LPCSTR name, DWORD access, DWORD share, LPSECURITY_AT
     return lowest(oCreateFileW)(copy->c_str(), access, share, sa, disposition, flags, templ);
   }
   auto path = virtualPath(wide.c_str());
-  if (!path) return oCreateFileA[M](name, access, share, sa, disposition, flags, templ);
+  if (!path) {
+    noteAudioFile(wide.c_str(), access, disposition);
+    return oCreateFileA[M](name, access, share, sa, disposition, flags, templ);
+  }
   return openVirtual(*path, access, share, sa, disposition, flags);
 }
 

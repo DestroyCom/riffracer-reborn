@@ -444,6 +444,26 @@ static void relayChecks(const std::wstring& dir) {
     CHECK(file.status == 200 && file.body == "GHOST-DATA-123", "relay: file fetched through the relay (%d)",
           file.status);
   }
+  // Tracks carry the SHA-256 of the last audio file the game opened.
+  if (FILE* song = _wfopen((dir + L"Untagged.flac").c_str(), L"wb")) {
+    fputs("RIFF-FAKE-FLAC-AUDIO", song);
+    fclose(song);
+  }
+  CloseHandle(CreateFileW((dir + L"Untagged.flac").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0,
+                          nullptr));
+  const std::string songSha = "654266d4648fd153e59f90d50512eb7a99d5d25d65881d16868363c8cd8e34e0";
+  HttpReply track = httpTo(relayPort, "POST", "/classes/Track",
+                           R"({"Artist":"","Title":"Untagged","TitleStripped":"untagged","Plays":1})", false, "");
+  const size_t idAt = track.body.find("\"objectId\":\"");
+  const std::string trackId = idAt == std::string::npos ? "" : track.body.substr(idAt + 13, 10);
+  HttpReply stored = httpTo(5199, "GET", "/classes/Track/" + trackId, "", false, "");
+  CHECK(track.status == 201 && has(stored.body, "\"AudioSha256\":\"" + songSha + "\""),
+        "relay: created track carries the SHA-256 of its audio file (%s)", stored.body.c_str());
+  HttpReply lookup = httpTo(relayPort, "GET",
+                            "/classes/Track?where=%7B%22Artist%22%3A%22%22%2C%22TitleStripped%22%3A%22untagged%22%7D",
+                            "", false, "");
+  CHECK(has(lookup.body, trackId) && !trackId.empty(), "relay: untagged track found again with its hash (%s)",
+        lookup.body.c_str());
 }
 
 // Fourth run of the CI: no server answers, the mod's offline server answers the game.

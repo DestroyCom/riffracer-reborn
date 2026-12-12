@@ -15,6 +15,7 @@
 #include "parse_query.h"
 #include "network_config.h"
 #include "parse_store.h"
+#include "track_hash.h"
 #include "youtube_data.h"
 
 static int g_failures = 0;
@@ -327,6 +328,55 @@ static void offlineStoreTests() {
   CHECK(again.handle(r, day1).status == 400, "offline: invalid class name refused");
 }
 
+static void trackHashTests() {
+  using namespace mod::trackhash;
+  const std::string sha(64, 'a');
+  CHECK(parsed(lookupWithHash(R"({"Artist":"","TitleStripped":"track 01"})", sha))["AudioSha256"].str() == sha,
+        "track hash: untagged lookup gains the hash");
+  CHECK(parsed(lookupWithHash(R"({"TitleStripped":"track 01"})", sha))["AudioSha256"].str() == sha,
+        "track hash: lookup without artist gains the hash");
+  CHECK(lookupWithHash(R"({"Artist":"Daft Punk","TitleStripped":"one more time"})", sha) ==
+            R"({"Artist":"Daft Punk","TitleStripped":"one more time"})",
+        "track hash: tagged lookup unchanged");
+  CHECK(lookupWithHash(R"({"objectId":"abc"})", sha) == R"({"objectId":"abc"})",
+        "track hash: lookup of a known track unchanged");
+  CHECK(lookupWithHash("not json", sha) == "not json", "track hash: invalid where unchanged");
+  CHECK(parsed(addAudioHash(R"({"Artist":"A","Title":"T"})", sha))["AudioSha256"].str() == sha,
+        "track hash: created track carries the hash");
+  CHECK(parsed(addAudioHash(R"({"Title":"T","AudioSha256":"kept"})", sha))["AudioSha256"].str() == "kept",
+        "track hash: existing hash kept");
+
+  // Requests of the game, as the relay sees them.
+  int computed = 0;
+  auto shaOf = [&]() { ++computed; return sha; };
+  std::string query = "where=%7B%22Artist%22%3A%22%22%2C%22TitleStripped%22%3A%22x%22%7D&limit=1";
+  std::string body;
+  applyToRequest("GET", "/classes/Track", query, body, shaOf);
+  CHECK(query.find("limit=1") != std::string::npos &&
+            parsed(mod::network::percentDecode(query.substr(6, query.find('&') - 6), true))["AudioSha256"].str() == sha,
+        "track hash: query string rewritten");
+  body = R"({"_method":"GET","where":"{\"Artist\":\"\",\"TitleStripped\":\"x\"}"})";
+  query.clear();
+  applyToRequest("POST", "/classes/Track", query, body, shaOf);
+  CHECK(parsed(parsed(body)["where"].str())["AudioSha256"].str() == sha, "track hash: POST query rewritten");
+  body = R"({"_method":"GET","where":{"TitleStripped":"x"}})";
+  applyToRequest("POST", "/classes/Track", query, body, shaOf);
+  CHECK(parsed(body)["where"]["AudioSha256"].str() == sha, "track hash: POST query with an object where");
+  body = R"({"Artist":"","Title":"x"})";
+  applyToRequest("POST", "/classes/Track", query, body, shaOf);
+  CHECK(parsed(body)["AudioSha256"].str() == sha, "track hash: create rewritten");
+  computed = 0;
+  body = R"({"Score":1})";
+  applyToRequest("POST", "/classes/Score", query, body, shaOf);
+  query = "where=%7B%22objectId%22%3A%22x%22%7D";
+  applyToRequest("GET", "/classes/Track", query, body, shaOf);
+  CHECK(computed == 0 && body == R"({"Score":1})", "track hash: other requests untouched, no hash computed");
+  auto none = []() { return std::string(); };
+  body = R"({"Title":"x"})";
+  applyToRequest("POST", "/classes/Track", query, body, none);
+  CHECK(body == R"({"Title":"x"})", "track hash: nothing added without a recent audio file");
+}
+
 int main() {
   Value v;
   std::string error;
@@ -482,6 +532,7 @@ int main() {
   fileUrlTests();
   chooseServerTests();
   offlineStoreTests();
+  trackHashTests();
 
   printf("%d failure(s)\n", g_failures);
   return g_failures == 0 ? 0 : 1;

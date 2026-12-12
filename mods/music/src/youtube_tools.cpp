@@ -48,35 +48,6 @@ void writeSmallFile(const std::wstring& path, const std::string& text) {
 
 SRWLOCK g_installLock = SRWLOCK_INIT;
 
-// SHA-256 of a file, lowercase hex; empty on error.
-std::string sha256File(const std::wstring& path) {
-  std::string hex;
-  BCRYPT_ALG_HANDLE algorithm = nullptr;
-  BCRYPT_HASH_HANDLE hash = nullptr;
-  HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-  if (f == INVALID_HANDLE_VALUE) return hex;
-  if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) == 0 &&
-      BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0) == 0) {
-    static char buffer[64 * 1024];
-    DWORD got = 0;
-    bool ok = true;
-    while (ok && ReadFile(f, buffer, sizeof buffer, &got, nullptr) && got > 0) {
-      ok = BCryptHashData(hash, reinterpret_cast<PUCHAR>(buffer), got, 0) == 0;
-    }
-    unsigned char digest[32];
-    if (ok && BCryptFinishHash(hash, digest, sizeof digest, 0) == 0) {
-      static const char* const kHex = "0123456789abcdef";
-      for (unsigned char b : digest) {
-        hex += kHex[b >> 4];
-        hex += kHex[b & 15];
-      }
-    }
-  }
-  if (hash) BCryptDestroyHash(hash);
-  if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
-  CloseHandle(f);
-  return hex;
-}
 
 void removeTree(const std::wstring& dir) {
   WIN32_FIND_DATAW data;

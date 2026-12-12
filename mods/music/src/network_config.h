@@ -36,5 +36,7 @@ int chooseServer(const NetworkSettings& settings, const std::vector<ProbeResult>
 std::string rewriteFileUrls(const std::string& body, unsigned port);
 
 std::string percentEncode(const std::string& s);
+// Percent-decoding of a URL part; `plus` turns "+" into a space (query strings).
+std::string percentDecode(const std::string& s, bool plus);
 
 }  // namespace mod::network

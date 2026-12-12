@@ -18,6 +18,10 @@ void start();
 // its own (relay off, ReRiff installed, unknown file...). Waits for the relay to be ready (5 s at most).
 std::optional<std::wstring> parseOctaneCopy();
 
+// Called by the hooks when the game opens an audio file for reading (full path of the file
+// on disk, the local copy for the virtual drive). Its SHA-256 goes on the next tracks.
+void audioFileOpened(const std::wstring& path);
+
 // Listening port, 0 when the relay is off.
 unsigned port();
 

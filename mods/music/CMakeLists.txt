@@ -26,6 +26,7 @@ add_library(xinput1_3 SHARED
   src/parse_query.cpp
   src/network_config.cpp
   src/parse_store.cpp
+  src/track_hash.cpp
   src/jellyfin.cpp
   src/server_source.cpp
   src/youtube_data.cpp

@@ -15,6 +15,7 @@
 #include "network_config.h"
 #include "parse_octane.h"
 #include "parse_store.h"
+#include "track_hash.h"
 
 namespace mod::relay {
 
@@ -308,6 +309,46 @@ void offline(SOCKET s, const httpd::Request& r) {
   log(L"relay (offline): %hs %hs -> %u", r.method.c_str(), r.path.c_str(), response.status);
 }
 
+// Last audio file opened by the game, for the AudioSha256 of tracks (see track_hash.h).
+SRWLOCK g_audioLock = SRWLOCK_INIT;  // usable before start(): the hooks may come first
+struct AudioLock {
+  AudioLock() { AcquireSRWLockExclusive(&g_audioLock); }
+  ~AudioLock() { ReleaseSRWLockExclusive(&g_audioLock); }
+};
+std::wstring g_audioPath;
+ULONGLONG g_audioOpenedAt = 0;
+struct HashCache {
+  std::wstring path;
+  ULONGLONG size = 0;
+  ULONGLONG written = 0;
+  std::string sha;
+} g_audioHash;
+
+// SHA-256 of the audio file opened in the last 10 minutes, empty when none. Computed once per
+// file version (path, size, write time): the game opens the same song again and again.
+std::string recentAudioHash() {
+  std::wstring path;
+  {
+    AudioLock lock;
+    if (g_audioPath.empty() || GetTickCount64() - g_audioOpenedAt > 10 * 60 * 1000) return "";
+    path = g_audioPath;
+  }
+  WIN32_FILE_ATTRIBUTE_DATA data;
+  if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data)) return "";
+  const ULONGLONG size = (static_cast<ULONGLONG>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+  const ULONGLONG written =
+      (static_cast<ULONGLONG>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
+  {
+    AudioLock lock;
+    if (g_audioHash.path == path && g_audioHash.size == size && g_audioHash.written == written) return g_audioHash.sha;
+  }
+  const std::string sha = sha256File(path);
+  if (sha.empty()) return "";
+  AudioLock lock;
+  g_audioHash = {path, size, written, sha};
+  return sha;
+}
+
 DWORD WINAPI clientThread(void* param) {
   ReentryGuard guard;
   SOCKET s = static_cast<SOCKET>(reinterpret_cast<UINT_PTR>(param));
@@ -316,6 +357,13 @@ DWORD WINAPI clientThread(void* param) {
   httpd::Request r;
   if (httpd::readRequest(s, r, kMaxBody) && !r.path.empty() && r.path[0] == '/') {
     WaitForSingleObject(g_ready, kProbeTimeoutMs + 1000);
+    bool hashed = false;
+    trackhash::applyToRequest(r.method, r.path, r.query, r.body, [&]() {
+      const std::string sha = recentAudioHash();
+      hashed = !sha.empty();
+      return sha;
+    });
+    if (hashed) log(L"relay: AudioSha256 of the song added to %hs %hs", r.method.c_str(), r.path.c_str());
     if (g_choice >= 0) {
       forward(s, r);
     } else if (g_choice == -1 && g_offline) {
@@ -379,6 +427,12 @@ DWORD WINAPI relayThread(void*) {
 }
 
 }  // namespace
+
+void audioFileOpened(const std::wstring& path) {
+  AudioLock lock;
+  g_audioPath = path;
+  g_audioOpenedAt = GetTickCount64();
+}
 
 void start() {
   g_ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);

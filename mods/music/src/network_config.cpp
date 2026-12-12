@@ -77,4 +77,23 @@ std::string rewriteFileUrls(const std::string& body, unsigned port) {
   return changed ? json::write(v) : body;
 }
 
+std::string percentDecode(const std::string& in, bool plus) {
+  auto hex = [](char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+  };
+  std::string out;
+  for (size_t i = 0; i < in.size(); ++i) {
+    if (in[i] == '%' && i + 2 < in.size() && hex(in[i + 1]) >= 0 && hex(in[i + 2]) >= 0) {
+      out += static_cast<char>(hex(in[i + 1]) * 16 + hex(in[i + 2]));
+      i += 2;
+    } else {
+      out += (plus && in[i] == '+') ? ' ' : in[i];
+    }
+  }
+  return out;
+}
+
 }  // namespace mod::network

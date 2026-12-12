@@ -79,6 +79,10 @@ std::wstring fromUtf8(const std::string& s);
 std::wstring fromAnsi(const char* s);
 std::wstring lower(std::wstring s);
 
+// SHA-256 of a file, lowercase hex; empty on error. Opened through the original functions
+// only when called under a ReentryGuard.
+std::string sha256File(const std::wstring& path);
+
 // Set while the mod itself runs code that may call hooked functions,
 // so that those calls go straight to the original functions.
 struct ReentryGuard {
