@@ -1,0 +1,55 @@
+// YouTube source: platform-independent data (yt-dlp output, names, stored files, command
+// lines). Builds natively for the unit tests; the Windows plumbing is in youtube_source.cpp.
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace mod::youtube {
+
+struct Video {
+  std::string id;       // YouTube video id (may start with "-")
+  std::string title;    // UTF-8
+  std::string channel;  // UTF-8, may be empty
+  double duration = 0;  // seconds
+};
+
+struct Listing {
+  std::string title;  // playlist title, empty for a search
+  std::vector<Video> videos;
+};
+
+// Reads the output of `yt-dlp --flat-playlist -J` (search or playlist). Live streams,
+// upcoming streams and entries without a duration are dropped.
+bool parseListing(const std::string& ytdlpJson, Listing& out, std::string& error);
+
+// "<Channel> - <Title>.mp3" (no channel: "<Title>.mp3"), valid on Windows.
+std::wstring fileName(const Video& v);
+// "NN - <Channel> - <Title>.mp3": position from 0, 2 digits, 3 when `count` is above 99.
+std::wstring playlistFileName(const Video& v, size_t position, size_t count);
+// Size announced to the game before the download: duration × 24,000 bytes (192 kbit/s MP3).
+uint64_t estimatedSize(const Video& v);
+
+// Stored search or playlist results: "#<storedAtUnix>\t<title>" then one indexLine per video.
+std::string serializeVideos(int64_t storedAtUnix, const std::string& title, const std::vector<Video>& videos);
+bool parseStoredVideos(const std::string& text, int64_t& storedAtUnix, std::string& title,
+                       std::vector<Video>& videos);
+
+// Line of index.tsv (fetched songs): "id\tchannel\ttitle\tduration\n"; tabs and line
+// breaks inside the fields become spaces.
+std::string indexLine(const Video& v);
+// Reads index.tsv: malformed lines are skipped, the last line of an id wins.
+std::vector<Video> parseIndex(const std::string& text);
+
+// Hash of `fileName` in a checksum list ("<hash>  <name>" or "<hash> *<name>"), lowercase;
+// empty when absent.
+std::string sha256For(const std::string& sumsFile, const std::string& fileName);
+
+// Quotes one argument for a Windows command line (the rules of CommandLineToArgvW).
+std::wstring quoteArg(const std::wstring& arg);
+
+// Watch URL of a video: ids starting with "-" are never passed as bare arguments.
+std::string watchUrl(const std::string& id);
+
+}  // namespace mod::youtube

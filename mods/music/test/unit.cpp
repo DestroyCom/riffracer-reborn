@@ -1,5 +1,6 @@
-// Unit tests of the platform-independent parts of the mod (JSON reader, file names).
-// Native build: g++ -std=c++17 -Isrc test/unit.cpp src/json.cpp src/names.cpp -o unit && ./unit
+// Unit tests of the platform-independent parts of the mod (JSON reader, file names, YouTube data).
+// Native build:
+//   g++ -std=c++17 -Isrc test/unit.cpp src/json.cpp src/names.cpp src/youtube_data.cpp -o unit && ./unit
 
 #include <cstdio>
 #include <string>
@@ -7,6 +8,7 @@
 
 #include "json.h"
 #include "names.h"
+#include "youtube_data.h"
 
 static int g_failures = 0;
 #define CHECK(cond, what)                                   \
@@ -53,6 +55,63 @@ int main() {
   std::vector<std::wstring> list = {L"Song.mp3", L"song.mp3", L"Folder", L"folder"};
   mod::names::makeUnique(list, {true, true, false, false});
   CHECK(list[1] == L"song (2).mp3" && list[3] == L"folder (2)", "duplicates numbered");
+
+  // --- YouTube data -----------------------------------------------------------------
+  namespace yt = mod::youtube;
+  yt::Listing listing;
+  ok = yt::parseListing(
+      R"({"_type":"playlist","id":"Canalla","title":"Canalla","extractor":"youtube:search","entries":[)"
+      R"({"id":"abc","title":"Canalla","channel":"Romeo Santos","duration":224.0},)"
+      R"({"id":"live1","title":"Radio","channel":"X","duration":0,"live_status":"is_live"},)"
+      R"({"id":"nodur","title":"Unknown","channel":"X","duration":null},)"
+      R"({"id":"-dash","title":"Je suis un noob","uploader":"Mokotz","duration":181.5}]})",
+      listing, error);
+  CHECK(ok && listing.videos.size() == 2, "search: live and duration-less entries dropped");
+  CHECK(listing.title.empty(), "search: the query is not kept as a title");
+  CHECK(listing.videos.size() == 2 && listing.videos[0].id == "abc" && listing.videos[0].duration == 224.0,
+        "search: first video");
+  CHECK(listing.videos.size() == 2 && listing.videos[1].channel == "Mokotz", "channel falls back to uploader");
+  ok = yt::parseListing(
+      R"({"_type":"playlist","title":"Road trip","entries":[{"id":"a","title":"T","channel":"C","duration":10},)"
+      R"({"id":"b","title":"Soon","channel":"C","duration":10,"live_status":"is_upcoming"},)"
+      R"({"id":"c","title":"T2","channel":"C","duration":10,"is_live":true}]})",
+      listing, error);
+  CHECK(ok && listing.title == "Road trip" && listing.videos.size() == 1, "playlist: title, upcoming and live dropped");
+  CHECK(!yt::parseListing("{\"entries\":[", listing, error) && !error.empty(), "invalid yt-dlp output rejected");
+  CHECK(!yt::parseListing("[]", listing, error) && !error.empty(), "output without entries rejected");
+
+  yt::Video canalla{"x", "Canalla", "Romeo Santos", 224};
+  CHECK(yt::fileName(canalla) == L"Romeo Santos - Canalla.mp3", "file name");
+  CHECK(yt::fileName({"x", "AC/DC: \"Live\"?", "", 1}) == L"AC_DC_ _Live__.mp3", "file name sanitised, no channel");
+  CHECK(yt::fileName({"x", "\xEC\x95\x88\xEB\x85\x95", "C", 1}) == L"C - \uC548\uB155.mp3", "file name from UTF-8");
+  CHECK(yt::playlistFileName(canalla, 0, 12) == L"01 - Romeo Santos - Canalla.mp3", "playlist name, 2 digits");
+  CHECK(yt::playlistFileName(canalla, 99, 120).rfind(L"100 - ", 0) == 0, "playlist name, 3 digits");
+  CHECK(yt::playlistFileName(canalla, 4, 120).rfind(L"005 - ", 0) == 0, "playlist name, padded");
+  CHECK(yt::estimatedSize(canalla) == 5376000, "estimated size");
+
+  std::vector<yt::Video> stored = {canalla, {"-dash", "Je suis\tun noob", "Mokotz", 181.5}};
+  int64_t storedAt = 0;
+  std::string storedTitle;
+  std::vector<yt::Video> back;
+  ok = yt::parseStoredVideos(yt::serializeVideos(1765500000, "Road\ttrip", stored), storedAt, storedTitle, back);
+  CHECK(ok && storedAt == 1765500000 && storedTitle == "Road trip", "stored results: time and title");
+  CHECK(back.size() == 2 && back[1].id == "-dash" && back[1].title == "Je suis un noob" && back[1].duration == 181.5,
+        "stored results: videos");
+  CHECK(!yt::parseStoredVideos("garbage", storedAt, storedTitle, back), "stored results: invalid file rejected");
+  yt::Video renamed = canalla;
+  renamed.title = "Canalla (Live)";
+  std::vector<yt::Video> index = yt::parseIndex(yt::indexLine(canalla) + "garbage\n" + yt::indexLine(renamed));
+  CHECK(index.size() == 1 && index[0].title == "Canalla (Live)", "index: malformed lines skipped, last line wins");
+
+  CHECK(yt::sha256For("AB12  yt-dlp.exe\ncd34 *ffmpeg.zip\n", "ffmpeg.zip") == "cd34", "checksum with *");
+  CHECK(yt::sha256For("AB12  yt-dlp.exe\r\n", "yt-dlp.exe") == "ab12", "checksum lowercased, CRLF");
+  CHECK(yt::sha256For("AB12  yt-dlp.exe\n", "yt-dlp") == "", "checksum absent");
+
+  CHECK(yt::quoteArg(L"ytsearch20:say \"hi\" \\") == L"\"ytsearch20:say \\\"hi\\\" \\\\\"", "argument quoted");
+  CHECK(yt::quoteArg(L"C:\\a b\\") == L"\"C:\\a b\\\\\"", "trailing backslash doubled");
+  CHECK(yt::quoteArg(L"plain") == L"plain", "plain argument untouched");
+  CHECK(yt::quoteArg(L"") == L"\"\"", "empty argument");
+  CHECK(yt::watchUrl("-abc") == "https://www.youtube.com/watch?v=-abc", "watch URL");
 
   printf("%d failure(s)\n", g_failures);
   return g_failures == 0 ? 0 : 1;

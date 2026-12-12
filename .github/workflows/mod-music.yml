@@ -41,7 +41,8 @@ jobs:
       - name: Unit tests (JSON reader, file names)
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -Imods/music/src -o unit \
-            mods/music/test/unit.cpp mods/music/src/json.cpp mods/music/src/names.cpp
+            mods/music/test/unit.cpp mods/music/src/json.cpp mods/music/src/names.cpp \
+            mods/music/src/youtube_data.cpp
           ./unit
       - name: Build the test program
         run: i686-w64-mingw32-g++ -std=c++17 -Wall -O1 -static -o mods/music/build/harness.exe mods/music/test/harness.cpp
