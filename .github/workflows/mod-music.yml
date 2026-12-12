@@ -45,7 +45,7 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -Imods/music/src -o unit \
             mods/music/test/unit.cpp mods/music/src/json.cpp mods/music/src/names.cpp \
             mods/music/src/youtube_data.cpp mods/music/src/parse_octane.cpp \
-            mods/music/src/parse_query.cpp
+            mods/music/src/parse_query.cpp mods/music/src/network_config.cpp
           ./unit
       - name: Build the test program
         run: |

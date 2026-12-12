@@ -10,6 +10,7 @@
 #include "common.h"
 #include "http.h"
 #include "http_server.h"
+#include "network_config.h"
 #include "parse_octane.h"
 
 namespace mod::relay {
@@ -127,7 +128,29 @@ void reply(SOCKET s, unsigned status, const std::string& type, const std::string
   httpd::sendAll(s, head + body);
 }
 
+// GET /_file?u=<URL>: a file of the server (track analysis, ghost), fetched for the game.
+void fileRoute(SOCKET s, const httpd::Request& r) {
+  const DWORD started = GetTickCount();
+  const std::string url = httpd::queryParam(r.query, "u");
+  if (r.method != "GET" || (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0)) {
+    reply(s, 404, "application/json; charset=utf-8", "{\"code\":101,\"error\":\"File not found.\"}");
+    return;
+  }
+  http::Request up;
+  up.url = fromUtf8(url);
+  std::string body;
+  http::Exchange e = http::exchange(up, body, kUpstreamTimeoutMs);
+  if (e.sent) {
+    reply(s, e.status, e.contentType.empty() ? "application/octet-stream" : e.contentType, body);
+  } else {
+    reply(s, 502, "application/json; charset=utf-8", "{\"code\":100,\"error\":\"File unreachable.\"}");
+  }
+  log(L"relay: file -> %u (%lu ms, %u bytes)", e.sent ? e.status : 502, GetTickCount() - started,
+      static_cast<unsigned>(body.size()));
+}
+
 void forward(SOCKET s, const httpd::Request& r) {
+  if (r.path == "/_file") return fileRoute(s, r);
   const DWORD started = GetTickCount();
   http::Request up;
   up.method = fromUtf8(r.method);
@@ -141,6 +164,7 @@ void forward(SOCKET s, const httpd::Request& r) {
   std::string body;
   http::Exchange e = http::exchange(up, body, kUpstreamTimeoutMs);
   if (e.sent) {
+    if (e.contentType.find("json") != std::string::npos) body = network::rewriteFileUrls(body, g_port);
     reply(s, e.status, e.contentType, body);
   } else {
     reply(s, 502, "application/json; charset=utf-8",

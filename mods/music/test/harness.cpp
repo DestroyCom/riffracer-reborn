@@ -430,6 +430,20 @@ static void relayChecks(const std::wstring& dir) {
   HttpReply missing = httpTo(relayPort, "PUT", "/classes/Track/nope", "{\"Plays\":1}", false, "");
   CHECK(missing.status == 404 && has(missing.body, "\"code\":101"),
         "relay: Parse errors reach the game unchanged (%d %s)", missing.status, missing.body.c_str());
+
+  // Files (ghosts, track analysis): uploaded, then fetched through the URL the relay gives back.
+  HttpReply upload = httpTo(relayPort, "POST", "/files/run.ghost", "GHOST-DATA-123", false, "");
+  const std::string prefix = "\"url\":\"http://127.0.0.1:5146/_file?u=";
+  const size_t at = upload.body.find(prefix);
+  CHECK(upload.status == 201 && at != std::string::npos, "relay: uploaded file URL points to the relay (%s)",
+        upload.body.c_str());
+  if (at != std::string::npos) {
+    const size_t start = at + 7 + std::string("http://127.0.0.1:5146").size();
+    const std::string path = upload.body.substr(start, upload.body.find('"', start) - start);
+    HttpReply file = httpTo(relayPort, "GET", path, "", false, "");
+    CHECK(file.status == 200 && file.body == "GHOST-DATA-123", "relay: file fetched through the relay (%d)",
+          file.status);
+  }
 }
 
 int main(int argc, char** argv) {

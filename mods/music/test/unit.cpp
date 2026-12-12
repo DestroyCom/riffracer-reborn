@@ -10,6 +10,7 @@
 #include "names.h"
 #include "parse_octane.h"
 #include "parse_query.h"
+#include "network_config.h"
 #include "youtube_data.h"
 
 static int g_failures = 0;
@@ -151,6 +152,24 @@ static void parseQueryTests() {
   mod::parse::applyUpdate(object, parsed(R"({"List":{"__op":"Remove","objects":["a"]}})"));
   mod::parse::applyUpdate(object, parsed(R"({"List":{"__op":"Add","objects":["b"]}})"));
   CHECK(write(object["List"]) == R"(["b","b"])", "Remove then Add");
+}
+
+static void fileUrlTests() {
+  using mod::network::rewriteFileUrls;
+  CHECK(rewriteFileUrls(R"({"a":{"__type":"File","name":"n","url":"https://x.example/f/n"}})", 5146) ==
+            R"({"a":{"__type":"File","name":"n","url":"http://127.0.0.1:5146/_file?u=https%3A%2F%2Fx.example%2Ff%2Fn"}})",
+        "file objects point to the relay");
+  CHECK(rewriteFileUrls(R"({"results":[{"G":{"__type":"File","url":"http://s/files/data/g"}}]})", 5146) ==
+            R"({"results":[{"G":{"__type":"File","url":"http://127.0.0.1:5146/_file?u=http%3A%2F%2Fs%2Ffiles%2Fdata%2Fg"}}]})",
+        "file objects nested in results");
+  CHECK(rewriteFileUrls(R"({"name":"n","url":"http://s/files/data/n"})", 5146) ==
+            R"({"name":"n","url":"http://127.0.0.1:5146/_file?u=http%3A%2F%2Fs%2Ffiles%2Fdata%2Fn"})",
+        "upload answer points to the relay");
+  const std::string other = R"({"name":"n","url":"http://s/x","Plays":3})";
+  CHECK(rewriteFileUrls(other, 5146) == other, "url outside a file object left alone");
+  CHECK(rewriteFileUrls("not json {", 5146) == "not json {", "non-JSON body unchanged");
+  const std::string relayed = R"({"f":{"__type":"File","url":"http://127.0.0.1:5146/_file?u=x"}})";
+  CHECK(rewriteFileUrls(relayed, 5146) == relayed, "relay URLs are not rewritten twice");
 }
 
 int main() {
@@ -305,6 +324,7 @@ int main() {
 
   parseOctaneTests();
   parseQueryTests();
+  fileUrlTests();
 
   printf("%d failure(s)\n", g_failures);
   return g_failures == 0 ? 0 : 1;
