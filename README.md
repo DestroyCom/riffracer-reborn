@@ -29,7 +29,7 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 | YouTube in game | Planned |
 | Leaderboards (stored scores, daily and weekly charts, `/leaderboards` page) | Experimental |
 | Shared tracks (reused by every player, `/tracks` page) | Experimental |
-| Player profiles | Planned |
+| Player profiles (`/players/<id>` page: level, car, records, created tracks) | Experimental |
 
 ## Hosting
 
@@ -116,8 +116,9 @@ The game reads the address of its server from `ParseOctane.dll`. Each player pat
 | `/mods` | Mods, installation, and download of the music mod built into the image |
 | `/tracks` | Tracks converted by the players, searchable by song, artist and genre |
 | `/leaderboards` | Best scores per track and player rankings (JSON API: `/api/leaderboards`) |
+| `/players/<id>` | Player profile: driver level, most used car and paint, most played genre and song, key figures, records, best scores and created tracks (JSON API: `/api/players/<id>`) |
 
-The `/connect` page patches the file **in the browser**: the file is never uploaded, and the site distributes no game file. All pages are available in English and French. The leaderboards show player names only: Steam account ids are replaced by opaque identifiers.
+The `/connect` page patches the file **in the browser**: the file is never uploaded, and the site distributes no game file. All pages are available in English and French. The leaderboards and profiles show player names only: Steam account ids are replaced by opaque identifiers.
 
 ### Command line
 

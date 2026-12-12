@@ -96,7 +96,7 @@ test("a disabled module is not loaded", async () => {
 });
 
 test("pages reference versioned assets and are not cached; assets are cached", async () => {
-  for (const url of ["/", "/connect", "/mods", "/tracks", "/leaderboards"]) {
+  for (const url of ["/", "/connect", "/mods", "/tracks", "/leaderboards", "/players/abc123def456"]) {
     const page = await app.inject({ method: "GET", url });
     assert.equal(page.headers["cache-control"], "no-cache", url);
     assert.ok(!page.body.includes('"/style.css"'), `${url}: unversioned style.css`);
@@ -107,6 +107,10 @@ test("pages reference versioned assets and are not cached; assets are cached", a
     assert.equal(asset.statusCode, 200);
     assert.match(String(asset.headers["cache-control"]), /immutable/);
   }
+  assert.equal((await app.inject({ method: "GET", url: "/players/" })).statusCode, 404);
+  const players = await app.inject({ method: "GET", url: "/players/abc123def456" });
+  assert.match(players.headers["content-type"] ?? "", /text\/html/);
+  assert.match(players.body, /from "\/i18n\.js\?v=[0-9a-f]{12}"/);
   const connect = await app.inject({ method: "GET", url: "/connect" });
   assert.match(connect.body, /from "\/patch-dll\.js\?v=[0-9a-f]{12}"/);
   assert.match(connect.body, /from "\/i18n\.js\?v=[0-9a-f]{12}"/);

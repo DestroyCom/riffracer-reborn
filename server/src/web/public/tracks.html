@@ -234,7 +234,7 @@ function render() {
               el("td", { class: "num-col", text: length(tr.duration) }),
               el("td", { class: "num-col hide-sm", text: tr.tempo ? fmt(tr.tempo) : "—" }),
               el("td", { class: "num-col", text: fmt(tr.plays) }),
-              el("td", { class: "hide-sm" }, tr.best ? [el("a", { href: `/leaderboards#player/${encodeURIComponent(tr.best.playerId)}`, text: tr.best.player }), el("span", { class: "sub", text: fmt(tr.best.score) })] : "—"),
+              el("td", { class: "hide-sm" }, tr.best ? [el("a", { href: `/players/${encodeURIComponent(tr.best.playerId)}`, text: tr.best.player }), el("span", { class: "sub", text: fmt(tr.best.score) })] : "—"),
               el("td", { class: "hide-sm", text: tr.uploader || "—" }),
               el("td", { class: "num-col hide-sm", text: date(tr.createdAt) }),
             ),

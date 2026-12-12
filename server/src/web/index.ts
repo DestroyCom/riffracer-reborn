@@ -62,7 +62,8 @@ function renderModsPage(html: string, info: { publicUrl: string; musicSources: s
  * - `/mods`: mods and their installation; `/downloads/<archive>` serves the music mod
  *   when the archive is present (Docker image);
  * - `/tracks`: tracks converted by the players;
- * - `/leaderboards`: leaderboards, loaded from the leaderboards module API.
+ * - `/leaderboards`: leaderboards, loaded from the leaderboards module API;
+ * - `/players/<id>`: player profile, loaded from `/api/players/<id>` (one page for every id).
  */
 export const webModule: ServerModule = {
   name: "web",
@@ -92,6 +93,12 @@ export const webModule: ServerModule = {
         reply.type("text/html; charset=utf-8").header("cache-control", PAGE_CACHE).send(body),
       );
     }
+    const playerPage = versionAssets(read("players.html"), versions);
+    app.get<{ Params: { id: string } }>("/players/:id", async (req, reply) => {
+      if (!req.params.id) return reply.code(404).send({ error: "Not found." });
+      return reply.type("text/html; charset=utf-8").header("cache-control", PAGE_CACHE).send(playerPage);
+    });
+
     if (modAvailable) {
       const archive = readFileSync(modArchive);
       app.get(`/downloads/${MUSIC_MOD_ARCHIVE}`, async (_req, reply) =>

@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Player · Riff Racer Reborn</title>
+<meta name="description" content="Player profile on this Riff Racer server: level, records, best scores and created tracks.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%2314000C'/%3E%3Cpath d='M5 14h3l2-6 3 12 3-9 2 3h5' fill='none' stroke='%23FF3DFF' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+
+<header class="topbar">
+  <div class="container topbar__inner">
+    <a class="brand" href="/">
+      <svg class="brand__mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect class="frame" x="0.5" y="0.5" width="27" height="27" rx="7"/><path class="wave" d="M5 14h3l2-6 3 12 3-9 2 3h5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Riff Racer Reborn</span>
+    </a>
+    <nav class="nav" data-i18n-attr="aria-label:nav.label" aria-label="Main">
+      <a class="nav__link" href="/connect" data-i18n="nav.connect">Connect the game</a>
+      <a class="nav__link" href="/mods" data-i18n="nav.mods">Mods</a>
+      <a class="nav__link" href="/tracks" data-i18n="nav.tracks">Tracks</a>
+      <a class="nav__link" href="/leaderboards" data-i18n="nav.leaderboards">Leaderboards</a>
+      <a class="nav__link" href="https://github.com/DestroyCom/riffracer-reborn">GitHub<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+      <div class="lang" role="group" data-i18n-attr="aria-label:nav.lang" aria-label="Language">
+        <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="container connect profile" aria-live="polite"></main>
+
+<footer class="footer">
+  <div class="container footer__inner">
+    <p data-i18n="footer.disclaimer">Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.</p>
+    <p data-i18n-html="footer.based">Based on <a href="https://github.com/rebane2001/riffapi-local">riffapi-local</a> by rebane2001.</p>
+  </div>
+</footer>
+
+<script type="module">
+import { setupI18n } from "/i18n.js";
+
+/*
+  GET /api/players/<id>  →  200 JSON below, 404 when the id is unknown.
+
+  {
+    "player": { "id": "k3J9xQ2mP0aZ", "name": "Dest",
+                "firstRaceAt": "2026-12-01T19:02:00Z", "lastRaceAt": "2026-12-08T21:40:00Z" },
+    "profile": null | { "level": 21, "maxLevel": 40, "progress": 0.94, "xpToNext": 53240 },
+    "highlights": null | {
+      "car":   { "name": "Photon", "paint": { "name": "Haze", "colors": ["#0092CF", "#CF1400", "#CF3200"] } },
+      "genre": "Pop",
+      "song":  { "title": "Je suis un noob", "artist": "Mokotz", "trackId": "…" | null }
+    },
+    "stats": { "firsts": 14, "podiums": 31, "tracksPlayed": 58, "racesFinished": 412,
+               "tracksCreated": 7, "createdTrackPlays": 96 },
+    "records": [ { "trackId", "title", "artist", "score", "players", "date" } ],
+    "scores":  [ { "trackId", "title", "artist", "score", "rank", "players", "date",
+                   "car": null | { "name", "paint": null | { "name", "colors": [3 × "#RRGGBB"] } } } ],
+    "created": [ { "trackId", "title", "artist", "genre" | null, "duration" (seconds), "bpm",
+                   "plays", "record": null | { "playerId", "player", "score" } } ]
+  }
+
+  "profile" is null for a player who has scores but no game profile yet: no level and no
+  highlight tiles are shown then. "highlights" is null when there is not enough history.
+*/
+
+const STRINGS = {
+  en: {
+    "page.title": "Player · Riff Racer Reborn",
+    "skip": "Skip to content",
+    "nav.label": "Main",
+    "nav.connect": "Connect the game",
+    "nav.mods": "Mods",
+    "nav.tracks": "Tracks",
+    "nav.leaderboards": "Leaderboards",
+    "nav.lang": "Language",
+    "doc.player": "{name} · Riff Racer Reborn",
+    "doc.notfound": "Player not found · Riff Racer Reborn",
+    "loading": "Loading the player profile…",
+    "head.since": "Racing since {date}",
+    "head.last": "Last race {when}",
+    "level.value": "Level {level}",
+    "level.max": "Max level",
+    "level.next": "{xp} XP to level {next}",
+    "level.bar": "Progress to level {next}",
+    "level.text": "{pct}, {xp} XP to level {next}",
+    "highlights.title": "Highlights",
+    "highlights.note": "Computed from the races finished on this server. Players do not choose them.",
+    "hl.car": "Most used car",
+    "hl.genre": "Most played genre",
+    "hl.song": "Most played song",
+    "hl.paint": "{paint} paint",
+    "figures.title": "Key figures",
+    "stat.firsts": "1st places",
+    "stat.podiums": "Podiums",
+    "stat.tracks": "Tracks played",
+    "stat.races": "Races finished",
+    "stat.created": "Tracks created",
+    "stat.createdPlays": "Plays on created tracks",
+    "tabs.title": "Tracks",
+    "tabs.label": "Tracks of this player",
+    "tab.records": "Records",
+    "tab.scores": "Best scores",
+    "tab.created": "Created tracks",
+    "cap.records": "Tracks where this player holds the best score",
+    "cap.scores": "Best score of this player on each track raced",
+    "cap.created": "Tracks converted by this player",
+    "col.song": "Song",
+    "col.score": "Score",
+    "col.players": "Players",
+    "col.date": "Date",
+    "col.rank": "Rank",
+    "col.car": "Car",
+    "col.genre": "Genre",
+    "col.duration": "Duration",
+    "col.bpm": "BPM",
+    "col.plays": "Plays",
+    "col.record": "Record",
+    "rank.of": "of {total}",
+    "players.one": "{n} player",
+    "players.other": "{n} players",
+    "plays.one": "{n} play",
+    "plays.other": "{n} plays",
+    "bpm": "{bpm} BPM",
+    "more": "Show all {n}",
+    "empty.records": "No record held on this server.",
+    "empty.scores": "No race finished on this server.",
+    "empty.created": "No song converted on this server.",
+    "notfound.title": "Player not found",
+    "notfound.text": "No player of this server has this id.",
+    "notfound.back": "All leaderboards",
+    "error": "The player profile could not be loaded.",
+    "retry": "Retry",
+    "unknown": "Unknown",
+    "footer.disclaimer": "Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.",
+    "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001."
+  },
+  fr: {
+    "page.title": "Joueur · Riff Racer Reborn",
+    "skip": "Aller au contenu",
+    "nav.label": "Navigation principale",
+    "nav.connect": "Connecter le jeu",
+    "nav.mods": "Mods",
+    "nav.tracks": "Pistes",
+    "nav.leaderboards": "Classements",
+    "nav.lang": "Langue",
+    "doc.player": "{name} · Riff Racer Reborn",
+    "doc.notfound": "Joueur introuvable · Riff Racer Reborn",
+    "loading": "Chargement du profil du joueur…",
+    "head.since": "Joue depuis le {date}",
+    "head.last": "Dernière course {when}",
+    "level.value": "Niveau {level}",
+    "level.max": "Niveau maximal",
+    "level.next": "{xp} XP avant le niveau {next}",
+    "level.bar": "Progression vers le niveau {next}",
+    "level.text": "{pct}, {xp} XP avant le niveau {next}",
+    "highlights.title": "Faits marquants",
+    "highlights.note": "Calculés à partir des courses terminées sur ce serveur. Les joueurs ne les choisissent pas.",
+    "hl.car": "Voiture la plus utilisée",
+    "hl.genre": "Genre le plus joué",
+    "hl.song": "Morceau le plus joué",
+    "hl.paint": "Peinture {paint}",
+    "figures.title": "Chiffres clés",
+    "stat.firsts": "Premières places",
+    "stat.podiums": "Podiums",
+    "stat.tracks": "Pistes jouées",
+    "stat.races": "Courses terminées",
+    "stat.created": "Pistes créées",
+    "stat.createdPlays": "Parties sur les pistes créées",
+    "tabs.title": "Pistes",
+    "tabs.label": "Pistes de ce joueur",
+    "tab.records": "Records",
+    "tab.scores": "Meilleurs scores",
+    "tab.created": "Pistes créées",
+    "cap.records": "Pistes sur lesquelles ce joueur détient le meilleur score",
+    "cap.scores": "Meilleur score de ce joueur sur chaque piste courue",
+    "cap.created": "Pistes converties par ce joueur",
+    "col.song": "Morceau",
+    "col.score": "Score",
+    "col.players": "Joueurs",
+    "col.date": "Date",
+    "col.rank": "Rang",
+    "col.car": "Voiture",
+    "col.genre": "Genre",
+    "col.duration": "Durée",
+    "col.bpm": "BPM",
+    "col.plays": "Parties",
+    "col.record": "Record",
+    "rank.of": "sur {total}",
+    "players.one": "{n} joueur",
+    "players.other": "{n} joueurs",
+    "plays.one": "{n} partie",
+    "plays.other": "{n} parties",
+    "bpm": "{bpm} BPM",
+    "more": "Tout afficher ({n})",
+    "empty.records": "Aucun record détenu sur ce serveur.",
+    "empty.scores": "Aucune course terminée sur ce serveur.",
+    "empty.created": "Aucun morceau converti sur ce serveur.",
+    "notfound.title": "Joueur introuvable",
+    "notfound.text": "Aucun joueur de ce serveur n’a cet identifiant.",
+    "notfound.back": "Tous les classements",
+    "error": "Le profil du joueur n’a pas pu être chargé.",
+    "retry": "Réessayer",
+    "unknown": "Inconnu",
+    "footer.disclaimer": "Projet communautaire non officiel, sans lien avec l’éditeur de Riff Racer. Aucun fichier du jeu n’est distribué par ce site.",
+    "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001."
+  }
+};
+
+const main = document.getElementById("main");
+const PAGE_ROWS = 10;
+const TABS = ["records", "scores", "created"];
+
+// Data entered by players (names, song titles) is only ever inserted as text.
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? "" : String(v));
+  }
+  for (const child of children.flat()) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+function icon(paths, size = 24) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  for (const [k, v] of Object.entries({ width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) {
+    svg.setAttribute(k, String(v));
+  }
+  for (const d of paths) {
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
+const ICON_EMPTY = ["M3 12h4l2-5 3 10 3-7 2 2h4"];
+const ICON_ERROR = ["M12 8v5", "M12 16.5v.01", "M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"];
+
+/* ---------- Formatting ---------- */
+
+let t = (k) => k;
+let lang = "en";
+const dateLocale = () => (lang === "fr" ? "fr-FR" : "en-GB");
+const fmt = (n) => new Intl.NumberFormat(lang).format(n);
+const pct = (x) => new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 0 }).format(x);
+
+/** "1 Dec 2026" / "1er déc. 2026". */
+function longDate(iso) {
+  const parts = new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "short", year: "numeric" }).formatToParts(new Date(iso));
+  return parts.map((p) => (lang === "fr" && p.type === "day" && p.value === "1" ? "1er" : p.value)).join("");
+}
+const shortDate = longDate;
+
+/** "4 days ago", "yesterday", "il y a 4 jours", "hier". */
+function relative(iso) {
+  const days = Math.round((startOfDay(new Date()) - startOfDay(new Date(iso))) / 86400000);
+  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+  if (days < 31) return rtf.format(-Math.max(days, 0), "day");
+  if (days < 365) return rtf.format(-Math.round(days / 30.4), "month");
+  return rtf.format(-Math.round(days / 365), "year");
+}
+function startOfDay(d) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+const duration = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+function plural(base, n) {
+  const form = new Intl.PluralRules(lang).select(n) === "one" ? "one" : "other";
+  return t(`${base}.${form}`, { n: fmt(n) });
+}
+
+/** Ordinal rank as nodes: "2nd" in English, "2e" / "1re" with a raised suffix in French. */
+function ordinal(n) {
+  if (lang === "fr") return [String(n), el("span", { class: "ord", text: n === 1 ? "re" : "e" })];
+  const suffix = { one: "st", two: "nd", few: "rd", other: "th" }[new Intl.PluralRules("en", { type: "ordinal" }).select(n)];
+  return [`${n}${suffix}`];
+}
+
+/** Initials from any script: first grapheme of the first two words, or the first two graphemes. */
+function initials(name) {
+  const graphemes = (s) =>
+    typeof Intl.Segmenter === "function" ? Array.from(new Intl.Segmenter(lang, { granularity: "grapheme" }).segment(s), (x) => x.segment) : Array.from(s);
+  const words = String(name).trim().split(/[\s_\-.]+/u).filter(Boolean);
+  if (!words.length) return "?";
+  const letters = words.length > 1 ? [graphemes(words[0])[0], graphemes(words[1])[0]] : graphemes(words[0]).slice(0, 2);
+  return letters.join("").toLocaleUpperCase(lang);
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** Paint swatch: decorative; the paint name is always given as text next to it. */
+function swatch(paint, large = false) {
+  if (!paint || !Array.isArray(paint.colors) || paint.colors.length !== 3 || !paint.colors.every((c) => HEX.test(c))) return null;
+  return el(
+    "span",
+    { class: large ? "swatch swatch--lg" : "swatch", "aria-hidden": "true" },
+    paint.colors.map((c) => {
+      const stripe = el("span");
+      stripe.style.setProperty("--swatch", c);
+      return stripe;
+    }),
+  );
+}
+
+/* ---------- Links ---------- */
+
+const trackHref = (id) => `/leaderboards#track/${encodeURIComponent(id)}`;
+const playerHref = (id) => `/players/${encodeURIComponent(id)}`;
+
+function songCell(row, extra) {
+  const title = row.title || t("unknown");
+  return el(
+    "td",
+    {},
+    row.trackId ? el("a", { href: trackHref(row.trackId), dir: "auto", text: title }) : el("span", { dir: "auto", text: title }),
+    row.artist ? el("span", { class: "sub", dir: "auto", text: row.artist }) : null,
+    extra ? el("span", { class: "sub show-sm" }, extra) : null,
+  );
+}
+
+/* ---------- Building blocks ---------- */
+
+function avatar(name) {
+  return el("span", { class: "avatar", "aria-hidden": "true", dir: "auto", text: initials(name) });
+}
+
+function levelBlock(profile) {
+  const max = profile.level >= (profile.maxLevel ?? 40);
+  if (max) {
+    return el(
+      "div",
+      { class: "level" },
+      el("p", { class: "level__value", text: t("level.value", { level: fmt(profile.level) }) }),
+      el("span", { class: "badge badge--max", text: t("level.max") }),
+    );
+  }
+  const next = profile.level + 1;
+  const progress = Math.min(Math.max(Number(profile.progress) || 0, 0), 1);
+  const value = Math.floor(progress * 100);
+  const xp = fmt(profile.xpToNext);
+  const fill = el("div", { class: "progress__fill" });
+  fill.style.width = `${value}%`;
+  return el(
+    "div",
+    { class: "level" },
+    el("div", { class: "level__row" }, el("p", { class: "level__value", text: t("level.value", { level: fmt(profile.level) }) }), el("span", { class: "level__pct", "aria-hidden": "true", text: pct(value / 100) })),
+    el(
+      "div",
+      {
+        class: "progress",
+        role: "progressbar",
+        "aria-valuemin": 0,
+        "aria-valuemax": 100,
+        "aria-valuenow": value,
+        "aria-valuetext": t("level.text", { pct: pct(value / 100), xp, next: fmt(next) }),
+        "aria-label": t("level.bar", { next: fmt(next) }),
+      },
+      fill,
+    ),
+    el("p", { class: "level__next", text: t("level.next", { xp, next: fmt(next) }) }),
+  );
+}
+
+function header(data) {
+  const { player, profile } = data;
+  const name = player.name || "?";
+  const meta = el("ul", { class: "profile-head__meta" });
+  if (player.firstRaceAt) meta.append(el("li", {}, t("head.since", { date: longDate(player.firstRaceAt) })));
+  if (player.lastRaceAt) {
+    const [before, after = ""] = t("head.last").split("{when}");
+    meta.append(el("li", {}, before, el("time", { datetime: player.lastRaceAt, title: longDate(player.lastRaceAt), text: relative(player.lastRaceAt) }), after));
+  }
+  return el(
+    "header",
+    { class: "profile-head" },
+    el("div", { class: "profile-head__id" }, avatar(name), el("div", { class: "profile-head__text" }, el("h1", { class: "profile-head__name", dir: "auto", text: name }), meta)),
+    profile ? levelBlock(profile) : null,
+  );
+}
+
+function highlights(h) {
+  const tile = (label, value, sub) =>
+    el("li", { class: "feature" }, el("p", { class: "eyebrow", text: t(label) }), el("p", { class: "feature__value" }, value), sub ? el("p", { class: "feature__text", dir: "auto", text: sub }) : null);
+  const tiles = [];
+  if (h.car) {
+    tiles.push(tile("hl.car", [swatch(h.car.paint, true), el("span", { dir: "auto", text: h.car.name })], h.car.paint?.name ? t("hl.paint", { paint: h.car.paint.name }) : null));
+  }
+  if (h.genre) tiles.push(tile("hl.genre", el("span", { dir: "auto", text: h.genre })));
+  if (h.song) {
+    const title = h.song.title || t("unknown");
+    tiles.push(tile("hl.song", h.song.trackId ? el("a", { href: trackHref(h.song.trackId), dir: "auto", text: title }) : el("span", { dir: "auto", text: title }), h.song.artist));
+  }
+  if (!tiles.length) return null;
+  return el(
+    "section",
+    { class: "section", "aria-labelledby": "hl-title" },
+    el("div", { class: "section__head" }, el("h2", { class: "section-title--sm", id: "hl-title", text: t("highlights.title") }), el("p", { class: "small", text: t("highlights.note") })),
+    el("ul", { class: "features features--fit" }, tiles),
+  );
+}
+
+function figures(s) {
+  const items = [
+    ["stat.firsts", s.firsts],
+    ["stat.podiums", s.podiums],
+    ["stat.tracks", s.tracksPlayed],
+    ["stat.races", s.racesFinished],
+    ["stat.created", s.tracksCreated],
+    ["stat.createdPlays", s.createdTrackPlays],
+  ];
+  return el(
+    "section",
+    { class: "section", "aria-labelledby": "fig-title" },
+    el("h2", { class: "section-title--sm", id: "fig-title", text: t("figures.title") }),
+    el("dl", { class: "stats stats--grid" }, items.map(([k, v]) => el("div", { class: "stat" }, el("dt", { class: "eyebrow", text: t(k) }), el("dd", { class: "stat__value", text: fmt(v ?? 0) })))),
+  );
+}
+
+function empty(text) {
+  return el("div", { class: "empty" }, icon(ICON_EMPTY), el("p", { text }));
+}
+
+function table(tab, caption, headers, rows) {
+  const expanded = state.expanded.has(tab);
+  const shown = expanded ? rows : rows.slice(0, PAGE_ROWS);
+  const wrap = el(
+    "div",
+    { class: "board-wrap" },
+    el(
+      "table",
+      { class: "board" },
+      el("caption", { class: "sr-only", text: caption }),
+      el("thead", {}, el("tr", {}, headers.map(([key, cls]) => el("th", { class: cls, scope: "col", text: t(key) })))),
+      el("tbody", {}, shown),
+    ),
+  );
+  if (rows.length > shown.length) {
+    wrap.append(
+      el(
+        "div",
+        { class: "board-more" },
+        el("button", {
+          type: "button",
+          class: "btn btn--ghost btn--sm",
+          text: t("more", { n: fmt(rows.length) }),
+          onclick: () => {
+            state.expanded.add(tab);
+            renderPanel();
+            // Keep focus in the table: first newly shown row.
+            document.querySelectorAll(`#panel-${tab} tbody tr`)[PAGE_ROWS]?.querySelector("a")?.focus();
+          },
+        }),
+      ),
+    );
+  }
+  return wrap;
+}
+
+function carLabel(car) {
+  if (!car?.name) return null;
+  return el("span", { class: "car" }, swatch(car.paint), el("span", { dir: "auto", text: car.paint?.name ? `${car.name} · ${car.paint.name}` : car.name }));
+}
+
+function rankNode(rank, total) {
+  return el(
+    "span",
+    { class: "rank-of" },
+    el("span", { class: rank <= 3 ? `rank rank--${rank}` : "rank" }, ordinal(rank)),
+    " ",
+    el("span", { class: "sub", text: t("rank.of", { total: fmt(total) }) }),
+  );
+}
+
+function recordsPanel(rows) {
+  if (!rows.length) return empty(t("empty.records"));
+  return table(
+    "records",
+    t("cap.records"),
+    [["col.song"], ["col.score", "num-col"], ["col.players", "num-col hide-sm"], ["col.date", "num-col hide-sm"]],
+    rows.map((r) =>
+      el(
+        "tr",
+        {},
+        songCell(r, `${plural("players", r.players)} · ${shortDate(r.date)}`),
+        el("td", { class: "num-col", text: fmt(r.score) }),
+        el("td", { class: "num-col hide-sm", text: fmt(r.players) }),
+        el("td", { class: "num-col hide-sm", text: shortDate(r.date) }),
+      ),
+    ),
+  );
+}
+
+function scoresPanel(rows) {
+  if (!rows.length) return empty(t("empty.scores"));
+  return table(
+    "scores",
+    t("cap.scores"),
+    [["col.song"], ["col.score", "num-col"], ["col.rank"], ["col.car", "hide-sm"], ["col.date", "num-col hide-sm"]],
+    rows.map((r) => {
+      const car = carLabel(r.car);
+      return el(
+        "tr",
+        {},
+        songCell(r, car),
+        el("td", { class: "num-col", text: fmt(r.score) }),
+        el("td", {}, rankNode(r.rank, r.players)),
+        el("td", { class: "hide-sm" }, carLabel(r.car)),
+        el("td", { class: "num-col hide-sm", text: shortDate(r.date) }),
+      );
+    }),
+  );
+}
+
+function createdPanel(rows) {
+  if (!rows.length) return empty(t("empty.created"));
+  return table(
+    "created",
+    t("cap.created"),
+    [["col.song"], ["col.genre", "hide-sm"], ["col.duration", "num-col hide-sm"], ["col.bpm", "num-col hide-sm"], ["col.plays", "num-col"], ["col.record"]],
+    rows.map((r) =>
+      el(
+        "tr",
+        {},
+        songCell(r, [r.genre, duration(r.duration), t("bpm", { bpm: fmt(r.bpm) })].filter(Boolean).join(" · ")),
+        el("td", { class: "hide-sm", dir: "auto", text: r.genre ?? "" }),
+        el("td", { class: "num-col hide-sm", text: duration(r.duration) }),
+        el("td", { class: "num-col hide-sm", text: fmt(r.bpm) }),
+        el("td", { class: "num-col", text: fmt(r.plays) }),
+        el("td", {}, r.record ? [el("a", { href: playerHref(r.record.playerId), dir: "auto", text: r.record.player || "?" }), el("span", { class: "sub", text: fmt(r.record.score) })] : null),
+      ),
+    ),
+  );
+}
+
+/* ---------- Tabs (WAI-ARIA tabs pattern, automatic activation) ---------- */
+
+function tabsSection(data) {
+  const counts = { records: data.records.length, scores: data.scores.length, created: data.created.length };
+  const list = el("div", { class: "tabs tabs--fill", role: "tablist", "aria-label": t("tabs.label") });
+  for (const tab of TABS) {
+    const selected = state.tab === tab;
+    list.append(
+      el(
+        "button",
+        {
+          type: "button",
+          role: "tab",
+          id: `tab-${tab}`,
+          "aria-controls": `panel-${tab}`,
+          "aria-selected": String(selected),
+          tabindex: selected ? "0" : "-1",
+          onclick: () => selectTab(tab, false),
+        },
+        el("span", { text: t(`tab.${tab}`) }),
+        el("span", { class: "tabs__count", text: fmt(counts[tab]) }),
+      ),
+    );
+  }
+  list.addEventListener("keydown", (e) => {
+    const i = TABS.indexOf(state.tab);
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    selectTab(TABS[(next + TABS.length) % TABS.length], true);
+  });
+  const panels = TABS.map((tab) => el("div", { role: "tabpanel", id: `panel-${tab}`, "aria-labelledby": `tab-${tab}`, tabindex: "0", hidden: state.tab !== tab }));
+  return el(
+    "section",
+    { class: "section", "aria-labelledby": "tabs-title" },
+    el("h2", { class: "sr-only", id: "tabs-title", text: t("tabs.title") }),
+    el("div", { class: "board-tools" }, list),
+    panels,
+  );
+}
+
+function selectTab(tab, focus) {
+  if (!TABS.includes(tab)) return;
+  state.tab = tab;
+  history.replaceState(null, "", `#${tab}`);
+  for (const name of TABS) {
+    const button = document.getElementById(`tab-${name}`);
+    button?.setAttribute("aria-selected", String(name === tab));
+    button?.setAttribute("tabindex", name === tab ? "0" : "-1");
+    const panel = document.getElementById(`panel-${name}`);
+    if (panel) panel.hidden = name !== tab;
+  }
+  renderPanel();
+  if (focus) document.getElementById(`tab-${tab}`)?.focus();
+}
+
+function renderPanel() {
+  const panel = document.getElementById(`panel-${state.tab}`);
+  if (!panel || !state.data) return;
+  const d = state.data;
+  panel.replaceChildren(state.tab === "records" ? recordsPanel(d.records) : state.tab === "scores" ? scoresPanel(d.scores) : createdPanel(d.created));
+}
+
+/* ---------- Page states ---------- */
+
+function renderProfile(data) {
+  document.title = t("doc.player", { name: data.player.name || "?" });
+  main.removeAttribute("aria-busy");
+  // A new player (no game profile yet) gets no level and no highlight tiles at all.
+  const blocks = [header(data), data.profile && data.highlights ? highlights(data.highlights) : null, figures(data.stats ?? {}), tabsSection(data)];
+  main.replaceChildren(...blocks.filter(Boolean));
+  renderPanel();
+}
+
+function renderLoading() {
+  main.setAttribute("aria-busy", "true");
+  const bar = (w, h, extra = "") => {
+    const node = el("span", { class: `skeleton ${extra}`.trim() });
+    if (w) node.style.width = w;
+    if (h) node.style.height = h;
+    return node;
+  };
+  main.replaceChildren(
+    el("p", { class: "sr-only", text: t("loading") }),
+    el(
+      "div",
+      { class: "profile-head", "aria-hidden": "true" },
+      el("div", { class: "profile-head__id" }, bar(null, null, "skeleton--round avatar"), el("div", { class: "profile-head__text" }, bar("min(260px, 60vw)", "40px"), bar("180px", "16px"), bar("150px", "16px"))),
+      el("div", { class: "level" }, bar("96px", "24px"), bar("100%", "8px", "skeleton--round"), bar("70%", "16px")),
+    ),
+    el("ul", { class: "features features--fit", "aria-hidden": "true" }, [0, 1, 2].map(() => el("li", { class: "feature" }, bar("40%", "12px"), bar("60%", "24px")))),
+    el("div", { class: "stats stats--grid", "aria-hidden": "true" }, [0, 1, 2, 3, 4, 5].map(() => el("div", { class: "stat" }, bar("70%", "12px"), bar("40%", "32px")))),
+  );
+}
+
+function renderNotFound() {
+  document.title = t("doc.notfound");
+  main.removeAttribute("aria-busy");
+  main.replaceChildren(
+    el(
+      "header",
+      { class: "connect__intro" },
+      el("h1", { class: "connect__title", text: t("notfound.title") }),
+      el("p", { class: "prose", text: t("notfound.text") }),
+    ),
+    el("a", { class: "btn btn--outline back", href: "/leaderboards" }, `← ${t("notfound.back")}`),
+  );
+}
+
+function renderError() {
+  main.removeAttribute("aria-busy");
+  main.replaceChildren(
+    el("div", { class: "msg msg--error", role: "alert" }, icon(ICON_ERROR, 20), el("span", { text: t("error") })),
+    el("button", { type: "button", class: "btn btn--outline back", text: t("retry"), onclick: () => load() }),
+  );
+}
+
+function render() {
+  if (state.status === "loading") renderLoading();
+  else if (state.status === "notfound") renderNotFound();
+  else if (state.status === "error") renderError();
+  else renderProfile(state.data);
+}
+
+/* ---------- Data ---------- */
+
+const ID = /^[A-Za-z0-9_-]{12}$/;
+const playerId = decodeURIComponent(location.pathname.replace(/\/+$/, "").split("/").pop() || "");
+
+const state = {
+  status: "loading",
+  data: null,
+  tab: TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "records",
+  expanded: new Set(),
+};
+
+async function load() {
+  if (!ID.test(playerId)) {
+    state.status = "notfound";
+    render();
+    return;
+  }
+  state.status = "loading";
+  render();
+  try {
+    const res = await fetch(`/api/players/${encodeURIComponent(playerId)}`, { headers: { accept: "application/json" } });
+    if (res.status === 404) {
+      state.status = "notfound";
+    } else if (!res.ok) {
+      throw new Error(String(res.status));
+    } else {
+      const data = await res.json();
+      state.data = { ...data, records: data.records ?? [], scores: data.scores ?? [], created: data.created ?? [] };
+      state.status = "ready";
+    }
+  } catch {
+    state.status = "error";
+  }
+  render();
+}
+
+window.addEventListener("hashchange", () => {
+  const tab = location.hash.slice(1);
+  if (TABS.includes(tab) && tab !== state.tab) selectTab(tab, false);
+});
+
+let started = false;
+setupI18n(STRINGS, {
+  onChange(next, translate) {
+    lang = next;
+    t = translate;
+    if (!started) {
+      started = true;
+      load();
+    } else {
+      render();
+    }
+  },
+});
+</script>
+</body>
+</html>

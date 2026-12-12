@@ -79,8 +79,6 @@ const STRINGS = {
     "col.firsts": "1st places",
     "col.podiums": "Podiums",
     "col.tracks": "Tracks",
-    "col.position": "Rank",
-    "rank.of": "{rank} / {total}",
     "empty.tracks": "No track yet. Tracks appear here once a player has converted a song in the game.",
     "empty.players": "No score yet. Scores appear here at the end of the first race.",
     "empty.search": "No track matches this search.",
@@ -90,9 +88,6 @@ const STRINGS = {
     "track.plays": "Plays",
     "track.week": "This week",
     "track.uploader": "Converted by",
-    "player.firsts": "1st places",
-    "player.podiums": "Podiums",
-    "player.tracks": "Tracks played",
     "loading": "Loading…",
     "error": "The leaderboards could not be loaded.",
     "notfound": "This page does not exist on this server.",
@@ -127,8 +122,6 @@ const STRINGS = {
     "col.firsts": "1res places",
     "col.podiums": "Podiums",
     "col.tracks": "Pistes",
-    "col.position": "Rang",
-    "rank.of": "{rank} / {total}",
     "empty.tracks": "Aucune piste pour l’instant. Les pistes apparaissent ici dès qu’un joueur a converti un morceau dans le jeu.",
     "empty.players": "Aucun score pour l’instant. Les scores apparaissent ici à la fin de la première course.",
     "empty.search": "Aucune piste ne correspond à cette recherche.",
@@ -138,9 +131,6 @@ const STRINGS = {
     "track.plays": "Parties",
     "track.week": "Cette semaine",
     "track.uploader": "Convertie par",
-    "player.firsts": "1res places",
-    "player.podiums": "Podiums",
-    "player.tracks": "Pistes jouées",
     "loading": "Chargement…",
     "error": "Les classements n’ont pas pu être chargés.",
     "notfound": "Cette page n’existe pas sur ce serveur.",
@@ -207,7 +197,7 @@ function table(headers, rows) {
 
 const trackLink = (id, titleText, artist) =>
   el("td", {}, el("a", { href: `#track/${encodeURIComponent(id)}`, text: titleText || t("unknown") }), artist ? el("span", { class: "sub", text: artist }) : null);
-const playerLink = (id, name) => el("a", { href: `#player/${encodeURIComponent(id)}`, text: name || "?" });
+const playerLink = (id, name) => el("a", { href: `/players/${encodeURIComponent(id)}`, text: name || "?" });
 
 function message(text) {
   return el("p", { class: "prose", text });
@@ -333,39 +323,17 @@ function renderTrack(data) {
   view.replaceChildren(backLink(), info, content);
 }
 
-function renderPlayer(data) {
-  const { player, scores } = data;
-  setHeading(player.name || "?", "");
-  const info = stats([
-    ["player.firsts", fmt(player.firsts)],
-    ["player.podiums", fmt(player.podiums)],
-    ["player.tracks", fmt(player.entries)],
-  ]);
-  const content = table(
-    [["col.song"], ["col.position", "num-col"], ["col.score", "num-col"], ["col.date", "num-col hide-sm"]],
-    scores.map((s) =>
-      el(
-        "tr",
-        {},
-        trackLink(s.trackId, s.title, s.artist),
-        el("td", { class: "num-col" }, el("span", { class: s.rank <= 3 ? `rank rank--${s.rank}` : "rank", text: s.rank }), " ", el("span", { class: "sub", text: t("rank.of", { rank: s.rank, total: s.entries }) })),
-        el("td", { class: "num-col", text: fmt(s.score) }),
-        el("td", { class: "num-col hide-sm", text: date(s.date) }),
-      ),
-    ),
-  );
-  view.replaceChildren(backLink(), info, content);
-}
-
 let renderId = 0;
 async function render() {
   const id = ++renderId;
   const [kind, raw] = location.hash.replace(/^#\/?/, "").split("/");
   const key = raw ? decodeURIComponent(raw) : "";
-  const url =
-    kind === "track" && key ? `/api/leaderboards/tracks/${encodeURIComponent(key)}`
-    : kind === "player" && key ? `/api/leaderboards/players/${encodeURIComponent(key)}`
-    : "/api/leaderboards";
+  // Old player links (#player/<id>): the profile now has its own page.
+  if (kind === "player" && key) {
+    location.replace(`/players/${encodeURIComponent(key)}`);
+    return;
+  }
+  const url = kind === "track" && key ? `/api/leaderboards/tracks/${encodeURIComponent(key)}` : "/api/leaderboards";
   if (!state.cache.has(url)) view.replaceChildren(message(t("loading")));
   try {
     const data = await load(url);
@@ -374,7 +342,6 @@ async function render() {
       setHeading(t("intro.title"), "");
       view.replaceChildren(backLink(), message(t("notfound")));
     } else if (kind === "track" && key) renderTrack(data);
-    else if (kind === "player" && key) renderPlayer(data);
     else renderOverview(data);
   } catch {
     if (id !== renderId) return;
