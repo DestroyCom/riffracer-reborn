@@ -9,7 +9,7 @@
 // without results yet shows a "Searching" folder; the game lists the folder again when the
 // player comes back to it.
 //
-// Keys: "" root, "s" saved searches, "s/new" new search (opens the search window),
+// Keys: "" root, "s" saved searches, "s/new" new search (opens the settings page),
 // "s/q/<query>" a search, "p" playlists, "p/<url>" a playlist, "d" fetched songs,
 // "v/<id>" a song, "x" a placeholder folder. Queries and URLs are UTF-8.
 
@@ -25,8 +25,8 @@
 #include "common.h"
 #include "names.h"
 #include "process.h"
-#include "search_dialog.h"
 #include "sources.h"
+#include "web.h"
 #include "youtube_data.h"
 #include "youtube_tools.h"
 
@@ -39,7 +39,6 @@ using youtube::Video;
 constexpr int64_t kRefreshSeconds = 24 * 60 * 60;
 constexpr DWORD kListTimeoutMs = 60 * 1000;
 constexpr DWORD kFetchTimeoutMs = 10 * 60 * 1000;
-constexpr DWORD kReopenDelayMs = 5000;
 constexpr DWORD kRetryMs = 30 * 1000;                         // a failed listing is tried again after this
 constexpr int64_t kPrefetchKeepSeconds = 7 * 24 * 60 * 60;    // songs fetched in advance and never opened
 constexpr size_t kTagBytes = 64 * 1024;                       // start of a song read to find its tags
@@ -66,14 +65,13 @@ std::string jobId(const Job& job) {
 // Shared by every instance (a new instance is made each time the settings change).
 SRWLOCK g_lock = SRWLOCK_INIT;
 std::map<std::string, Video> g_known;  // videos seen in listings, by id (names for index.tsv)
-struct LastSearch {
-  bool has = false;
-  DWORD closedAt = 0;
-  std::vector<Video> videos;
-} g_last;
 std::deque<Job> g_jobs;               // waiting jobs: warm-up and listings first, then songs
 std::set<std::string> g_pending;      // jobIds waiting or running, and songs being fetched for the game
-std::map<std::string, DWORD> g_failedAt;  // listing key -> tick of its last failure
+struct Failure {
+  DWORD at = 0;  // tick
+  std::string error;
+};
+std::map<std::string, Failure> g_failed;  // listing key -> its last failure
 std::set<std::string> g_prefetchFailed;   // not fetched in advance again in this session
 bool g_workerRunning = false;
 // Last failed installation of the tools: not tried again for a few minutes (each try downloads again).
@@ -262,23 +260,6 @@ bool fetchFromYoutube(const std::string& key, const std::string& target, youtube
   return false;
 }
 
-// For the search window, which waits for the results: stored results less than a day old,
-// else YouTube; stored results again when YouTube fails.
-bool fetchListingNow(const std::string& key, const std::string& target, youtube::Listing& out, std::string& error) {
-  youtube::Listing previous;
-  int64_t storedAt = 0;
-  const bool hasStored = loadStored(key, previous, storedAt);
-  if (hasStored && fresh(storedAt)) {
-    out = previous;
-    return true;
-  }
-  if (fetchFromYoutube(key, target, out, error)) return true;
-  if (!hasStored) return false;
-  log(L"YouTube \"%hs\": %hs, stored results used", key.c_str(), error.c_str());
-  out = previous;
-  return true;
-}
-
 // Fetches a song as a tagged MP3 into `dest`.
 bool fetchSong(const std::string& id, const std::wstring& dest, std::string& error) {
   ReentryGuard guard;
@@ -343,8 +324,8 @@ void enqueue(const Job& job) {
 bool requestListing(const std::string& key, const std::string& target) {
   {
     Locked lock;
-    auto failed = g_failedAt.find(key);
-    if (failed != g_failedAt.end() && GetTickCount() - failed->second < kRetryMs) return false;
+    auto failed = g_failed.find(key);
+    if (failed != g_failed.end() && GetTickCount() - failed->second.at < kRetryMs) return false;
   }
   enqueue(Job{Job::Listing, key, target});
   return true;
@@ -376,13 +357,13 @@ void runListing(const Job& job) {
   if (fetchFromYoutube(job.key, job.target, listing, error)) {
     log(L"YouTube \"%hs\": %u results", job.key.c_str(), static_cast<unsigned>(listing.videos.size()));
     Locked lock;
-    g_failedAt.erase(job.key);
+    g_failed.erase(job.key);
     return;
   }
   const bool stored = fileExists(resultsPath(job.key));
   log(L"YouTube \"%hs\": %hs%ls", job.key.c_str(), error.c_str(), stored ? L", stored results used" : L"");
   Locked lock;
-  g_failedAt[job.key] = GetTickCount();
+  g_failed[job.key] = Failure{GetTickCount(), error};
 }
 
 void runSong(const std::string& id) {
@@ -506,8 +487,6 @@ Item placeholder(bool failed) {
   return folder(failed ? youtube::failedFolderName(french()) : youtube::pendingFolderName(french()), "x");
 }
 
-bool sameText(const std::wstring& a, const std::wstring& b) { return lower(a) == lower(b); }
-
 class YoutubeSource : public Source {
  public:
   explicit YoutubeSource(const SourceSettings& settings) : settings_(settings) {
@@ -553,9 +532,7 @@ class YoutubeSource : public Source {
       return true;
     }
     if (key == "s/new") {
-      // Looked up on the way to a file of the last search: no window.
-      Locked lock;
-      items = songs(g_last.videos);
+      items.push_back(folder(youtube::browserFolderName(french()), "x"));
       return true;
     }
     if (key.rfind("s/q/", 0) == 0 || key.rfind("p/", 0) == 0) {
@@ -584,51 +561,10 @@ class YoutubeSource : public Source {
 
   bool open(const std::string& key, std::vector<Item>& items, std::string& error, bool& settingsChanged) override {
     settingsChanged = false;
-    if (key != "s/new") return list(key, items, error);
-    {
-      // The game lists a folder several times in a row: the window opens once.
-      Locked lock;
-      if (g_last.has && GetTickCount() - g_last.closedAt < kReopenDelayMs) {
-        items = songs(g_last.videos);
-        return true;
-      }
-    }
-    auto found = std::make_shared<std::vector<Video>>();
-    std::optional<std::wstring> query = search::show([found](const std::wstring& q, std::wstring& message) {
-      youtube::Listing listing;
-      std::string failure;
-      const std::string utf8 = toUtf8(q);
-      if (!fetchListingNow("s/q/" + utf8, "ytsearch20:" + utf8, listing, failure)) {
-        log(L"YouTube search failed: %hs", failure.c_str());
-        message = fromUtf8(failure);
-        return false;
-      }
-      *found = listing.videos;
-      return true;
-    });
-    std::vector<Video> videos = query ? *found : std::vector<Video>{};
-    {
-      Locked lock;
-      g_last.has = true;
-      g_last.closedAt = GetTickCount();
-      g_last.videos = videos;
-    }
-    items = songs(videos);
-    prefetch(videos);
-    if (query) {
-      SourceSettings updated = sourceSettings();
-      bool known = false;
-      for (const std::wstring& saved : updated.youtubeSearches) known = known || sameText(saved, *query);
-      if (!known) {
-        updated.youtubeSearches.push_back(*query);
-        if (saveSourceSettings(updated)) {
-          settingsChanged = true;
-        } else {
-          log(L"cannot save the YouTube search in riffracer-reborn.ini");
-        }
-      }
-    }
-    return true;
+    // The search is typed in the settings page: the game goes on meanwhile, and the search
+    // shows up as a folder of YouTube\Search.
+    if (key == "s/new") web::openPage(web::Page::Search);
+    return list(key, items, error);
   }
 
   // Listings without results yet are not kept by the drive: they change as soon as the
@@ -704,6 +640,33 @@ class YoutubeSource : public Source {
 };
 
 }  // namespace
+
+YoutubeResults youtubeResults(const std::string& key) {
+  ReentryGuard guard;
+  YoutubeResults out;
+  const std::string target = listingTarget(key);
+  if (target.empty()) {
+    out.state = YoutubeResults::State::Failed;
+    out.error = "unknown YouTube listing";
+    return out;
+  }
+  youtube::Listing listing;
+  int64_t storedAt = 0;
+  if (loadStored(key, listing, storedAt)) {
+    if (!fresh(storedAt)) requestListing(key, target);
+    out.state = YoutubeResults::State::Ready;
+    out.title = listing.title;
+    out.videos = listing.videos;
+    for (const Video& v : listing.videos) out.fetched.push_back(fileExists(songPath(v.id)));
+    return out;
+  }
+  if (requestListing(key, target)) return out;
+  out.state = YoutubeResults::State::Failed;
+  Locked lock;
+  auto failed = g_failed.find(key);
+  if (failed != g_failed.end()) out.error = failed->second.error;
+  return out;
+}
 
 std::shared_ptr<Source> createYoutube(const SourceSettings& settings) {
   if (!settings.youtubeEnabled) return nullptr;

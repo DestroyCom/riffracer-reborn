@@ -1,5 +1,5 @@
 ; Riff Racer Reborn music mod configuration.
-; Written by the settings window (folder R:\Settings in the game's file browser),
+; Written by the settings page (folder R:\Settings in the game's file browser),
 ; or copy this file next to Game.exe as riffracer-reborn.ini and fill it in.
 ; Music sources: [jellyfin], [server], [youtube], or any of them.
 
@@ -24,7 +24,7 @@ token=
 ; (downloaded into riffracer-reborn-tools on first use). Off by default: downloading from
 ; YouTube is against YouTube's terms of service, enable it only if you accept that.
 enabled=0
-; Saved searches and playlists (written by the settings window and the search window).
+; Saved searches and playlists (written by the settings page).
 ; search1=Romeo Santos
 ; playlist1=https://www.youtube.com/playlist?list=...
 ; First songs of each search or playlist downloaded in advance (0 to 20): opening them is immediate.
@@ -33,6 +33,12 @@ prefetch=3
 [drive]
 ; Letter of the music drive in the in-game file browser. Must not be used by a real drive.
 letter=R
+
+[web]
+; Port of the settings page, http://127.0.0.1:5145/ (only reachable from this PC).
+port=5145
+; 0: R:\Settings does not open the web browser, the address is written in the log.
+browser=1
 
 [cache]
 ; Maximum size of the downloaded songs cache, in megabytes.

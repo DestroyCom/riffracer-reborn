@@ -5,6 +5,7 @@
 #include "common.h"
 #include "hooks.h"
 #include "vfs.h"
+#include "web.h"
 
 #ifndef MOD_VERSION
 #define MOD_VERSION "dev"
@@ -18,7 +19,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
   const mod::Config& cfg = mod::config();
   mod::log(L"Riff Racer Reborn music mod %hs loaded", MOD_VERSION);
 
-  // The drive is always there: its "Settings" folder opens the settings window,
+  // The drive is always there: its "Settings" folder opens the settings page,
   // even before any music source is configured.
   mod::vfs::init();
   if (mod::hooks::install()) {
@@ -26,5 +27,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
   } else {
     mod::log(L"hooks not installed, music drive disabled");
   }
+  // Settings page, served from a thread of its own (it starts once DllMain has returned).
+  mod::web::start();
   return TRUE;
 }

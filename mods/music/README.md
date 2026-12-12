@@ -43,11 +43,11 @@ Anyone holding the token can browse and download the shared library.
 
 **Off by default.** Downloading from YouTube is against YouTube's terms of service. The mod only does it if you enable it yourself, for your own use, on your own PC; the Riff Racer Reborn server is never involved.
 
-- Enable it with the **YouTube** box of the settings window (or `enabled=1` in `[youtube]`).
-- The first time, the mod downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) and an [ffmpeg build](https://github.com/yt-dlp/FFmpeg-Builds) (about 100 MB once extracted) from their official GitHub releases into `riffracer-reborn-tools\`. Each file is checked against the SHA-256 sums published with the release; a file that does not match is deleted. yt-dlp updates itself once a day, or with the **Update** button of the settings window.
+- Enable it with the **YouTube** switch of the settings page (or `enabled=1` in `[youtube]`).
+- The first time, the mod downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) and an [ffmpeg build](https://github.com/yt-dlp/FFmpeg-Builds) (about 100 MB once extracted) from their official GitHub releases into `riffracer-reborn-tools\`. Each file is checked against the SHA-256 sums published with the release; a file that does not match is deleted. yt-dlp updates itself once a day, or with the **Update** button of the settings page.
 - The game stops (image and sound) while it waits for the drive, so YouTube is queried in the background: when the game starts, the mod installs the tools and refreshes the saved searches and playlists. A search or playlist whose results are not there yet shows a `Searching - come back in a moment` folder: go back and open it again a few seconds later. After a failure it shows `Search failed - see riffracer-reborn.log` for 30 seconds, then tries again.
-- `YouTube\Search\New search` opens a search window: type a query, the 20 first videos are shown and the query is saved as a folder of `YouTube\Search\`.
-- Playlists are added in the settings window (address containing `list=`) and appear under their title in `YouTube\Playlists\` (under their address until fetched). Private playlists and videos are not supported.
+- `YouTube\Search\New search` opens the search of the settings page in the web browser: type a query, the 20 first videos are shown and the query is saved as a folder of `YouTube\Search\`. Back in the game, open `YouTube\Search\` again to see it.
+- Playlists are added in the settings page (address containing `list=`) and appear under their title in `YouTube\Playlists\` (under their address until fetched). Private playlists and videos are not supported.
 - A song is downloaded as MP3 (192 kbit/s) and kept in `riffracer-reborn-youtube\`: these songs are not removed by the cache size limit, and are listed in `YouTube\Downloaded\`. Lives, premieres and videos without a duration are left out.
 - Songs carry their ID3 tags, which the game uses to identify them (shared tracks, leaderboards): artist and title, taken from `Artist - Title` video titles, else from YouTube's music data or the channel (`Artist - Topic` channels give `Artist`). `(Official Video)`, `[Clip officiel]`, `(Lyrics)`, `(HD)` and the like are removed from the title. Songs downloaded by earlier versions of the mod, without tags, are downloaded again when opened.
 - The first songs of a search or playlist (3, `prefetch` in `[youtube]`) are downloaded in the background as soon as it is listed, into `riffracer-reborn-youtube\prefetch\`: opening them is immediate. They move to `riffracer-reborn-youtube\` when opened; those never opened are deleted after a week. Other songs are downloaded when the game opens them, and the game waits for them (about 10 seconds).
@@ -65,11 +65,11 @@ R:\Jellyfin\                      your Jellyfin server
 └── Recently added\<artist - title>.<ext>
 R:\Jellyfin (server)\             library shared by the server, same layout (optional)
 R:\YouTube\                       YouTube, when enabled
-├── Search\New search\            opens the search window; then the results of the last search
+├── Search\New search\            opens the search in the web browser
 ├── Search\<query>\<channel - title>.mp3
 ├── Playlists\<playlist>\<NN - channel - title>.mp3
 └── Downloaded\<channel - title>.mp3
-R:\Settings\                      opens the settings window (always present)
+R:\Settings\                      opens the settings page in the web browser (always present)
 ```
 
 MP3, FLAC, WAV and Ogg Vorbis files are served unchanged. Other formats (AAC, Opus...) are transcoded to MP3 by Jellyfin.
@@ -84,20 +84,19 @@ Instead of step 3, `riffracer-reborn.ini.example` can be copied next to the DLL 
 
 **Linux / Steam Deck (Proton):** add `WINEDLLOVERRIDES="xinput1_3=n,b" %command%` to the launch options of the game, otherwise Proton uses its built-in `xinput1_3.dll`.
 
-## Settings window
+## Settings page
 
-Opening the `Settings` folder of the drive in the game's file browser shows a settings window:
+The mod serves a settings page to this PC only, at `http://127.0.0.1:5145/` (the next free port up to 5154 if 5145 is taken; the address is written in the log). Opening the `Settings` folder of the drive in the game's file browser opens it in the default web browser; it can also be opened by hand, and stays usable while playing:
 
-- Jellyfin address, user, password or API key;
-- address and music token of a Riff Racer Reborn server (optional);
-- YouTube: the opt-in box, the version of the tools (**Update**), the saved searches and playlists (**Remove**, **Add**). Saving with YouTube enabled installs the tools first if they are missing;
-- **Test** checks the connection, **Save** writes `riffracer-reborn.ini` and applies the settings without restarting the game.
+- YouTube search: type a query, see the videos found and the folder where they are in the game;
+- YouTube: the opt-in switch, the version of the tools (**Install**, **Update**), the saved searches (**Show**, **Remove**) and playlists (**Add**). Enabling YouTube installs the tools in the background if they are missing;
+- Jellyfin address, user, password or API key, address and music token of a Riff Racer Reborn server (optional). **Test** checks the connection, **Save** writes `riffracer-reborn.ini`.
 
-The game waits while the window is open, as with a message box. The window is shown above the game and in the taskbar; in exclusive fullscreen the game is minimised while the window is shown, as with Alt+Tab, and comes back when it is closed. The window is in French when Windows is in French, in English otherwise.
+Every change applies to the game without restarting it, and the game never waits for the page. The page is in French when the browser is in French, in English otherwise; it loads the Satoshi font from the Fontshare CDN (the system font when offline). Only programs of this PC can reach it: the server listens on `127.0.0.1` only and refuses requests made by other web sites.
 
 ## Configuration
 
-`riffracer-reborn.ini`, next to the DLL (written by the settings window, or by hand):
+`riffracer-reborn.ini`, next to the DLL (written by the settings page, or by hand):
 
 | Section | Key | Default | Description |
 |---|---|---|---|
@@ -113,6 +112,8 @@ The game waits while the window is open, as with a message box. The window is sh
 | `youtube` | `prefetch` | `3` | First songs of each search or playlist downloaded in advance (0 to 20; `0` downloads only the songs the game opens) |
 | `youtube` | `tools_url` | *(GitHub)* | Other location of `yt-dlp.exe`, `SHA2-256SUMS`, `ffmpeg.zip` and `checksums.sha256` (tests) |
 | `drive` | `letter` | `R` | Drive letter. Must not be used by a real drive |
+| `web` | `port` | `5145` | Port of the settings page (1024 to 65000; the next 9 are tried when it is taken) |
+| `web` | `browser` | `1` | `0` does not open the web browser: the address of the page is written in the log |
 | `cache` | `max_size_mb` | `2048` | Maximum size of the cache; the least recently played songs are removed first |
 
 A source is used when it is complete (`[jellyfin]` with `url` and `user`, `[server]` with `url` and `token`). Without any source the drive only contains `Settings`.
@@ -132,9 +133,11 @@ A source is used when it is complete (`[jellyfin]` with `url` and `user`, `[serv
 | `server music unavailable: HTTP 401` | Token different from `MUSIC_TOKEN` |
 | `YouTube tools installation failed: ... checksum mismatch` | A download was corrupted or altered: it was deleted and is retried 5 minutes later |
 | `tar.exe not found` | The ffmpeg archive is extracted with `tar.exe`, part of Windows 10 and later |
-| `yt-dlp failed (exit code 1)` | YouTube changed: press **Update** in the settings window, or the video is private or removed |
+| `yt-dlp failed (exit code 1)` | YouTube changed: press **Update** in the settings page, or the video is private or removed |
 | `stored results used` | YouTube unreachable: the stored results are shown |
 | `Search failed - see riffracer-reborn.log` folder | The lines `YouTube "s/q/..."` or `YouTube "p/..."` of the log give the reason (tools, yt-dlp); tried again 30 seconds later |
+| `settings page unavailable: ports ... are taken` | Other programs use these ports: set another `port` in `[web]` |
+| `Settings` opens no page | The log line `settings page opened in the web browser: ...` gives the address to open by hand (no default web browser set in Windows?) |
 | `fetching "..." again (outdated copy)` | A song downloaded without tags by an earlier version is downloaded again with its tags |
 
 ## Uninstallation
@@ -160,7 +163,7 @@ cmake --build mods/music/build
 | `src/server_source.cpp` | Music shared by a Riff Racer Reborn server |
 | `src/youtube_source.cpp`, `src/youtube_data.cpp` | YouTube source: listings and downloads through yt-dlp, results and index files |
 | `src/youtube_tools.cpp`, `src/process.cpp` | Installation (checked downloads) and update of yt-dlp and ffmpeg, hidden processes |
-| `src/settings_dialog.cpp`, `src/search_dialog.cpp` | Settings and YouTube search windows |
+| `src/web.cpp`, `src/web_page.cpp` | Settings page: local HTTP server and its HTML page |
 | `src/json.cpp`, `src/names.cpp` | JSON reader, file names valid on Windows |
 | `src/http.cpp` | HTTP client (WinHTTP) |
 | `test/` | Unit tests (native), Windows test program and fake servers, run by the CI (`.github/workflows/mod-music.yml`) |

@@ -28,9 +28,9 @@ add_library(xinput1_3 SHARED
   src/youtube_tools.cpp
   src/youtube_source.cpp
   src/process.cpp
-  src/search_dialog.cpp
   src/vfs.cpp
-  src/settings_dialog.cpp
+  src/web.cpp
+  src/web_page.cpp
   src/hooks.cpp
   src/xinput.cpp
   src/xinput1_3.def
@@ -38,7 +38,7 @@ add_library(xinput1_3 SHARED
 set_target_properties(xinput1_3 PROPERTIES PREFIX "" OUTPUT_NAME "xinput1_3")
 target_compile_definitions(xinput1_3 PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
   _WIN32_WINNT=0x0601 MOD_VERSION="${MOD_VERSION}")
-target_link_libraries(xinput1_3 PRIVATE minhook winhttp user32 gdi32 bcrypt)
+target_link_libraries(xinput1_3 PRIVATE minhook winhttp ws2_32 shell32 ole32 user32 bcrypt)
 
 if(MINGW)
   target_compile_options(xinput1_3 PRIVATE -Wall -Wextra -O2)

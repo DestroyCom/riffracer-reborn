@@ -14,6 +14,7 @@
 
 #include "common.h"
 #include "http.h"
+#include "youtube_data.h"
 
 namespace mod::sources {
 
@@ -45,6 +46,17 @@ class Source {
     return list(key, items, error);
   }
 };
+
+// YouTube results of a search ("s/q/<query>") or playlist ("p/<url>") for the settings
+// page: fetched in the background when missing or more than a day old.
+struct YoutubeResults {
+  enum class State { Pending, Failed, Ready } state = State::Pending;
+  std::string error;  // when Failed
+  std::string title;  // playlist title
+  std::vector<youtube::Video> videos;
+  std::vector<bool> fetched;  // per video: kept in riffracer-reborn-youtube
+};
+YoutubeResults youtubeResults(const std::string& key);
 
 // Sources for the given settings (null when that source is not configured).
 // A source keeps its own copy of the settings: new settings mean new sources.

@@ -15,7 +15,7 @@ trap 'kill "${server_pid:-}" 2>/dev/null || true; rm -rf "$work"' EXIT
 
 cmake -S "$mod" -B "$mod/build" -DCMAKE_TOOLCHAIN_FILE="$mod/cmake/mingw-i686.cmake" -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build "$mod/build" >/dev/null
-i686-w64-mingw32-g++ -std=c++17 -O1 -static -o "$work/harness.exe" "$here/harness.cpp"
+i686-w64-mingw32-g++ -std=c++17 -O1 -static -o "$work/harness.exe" "$here/harness.cpp" -lws2_32
 i686-w64-mingw32-g++ -std=c++17 -O1 -static -o "$work/fake-ytdlp.exe" "$here/fake-ytdlp.cpp"
 # YouTube tools served by the fake server (port + 2), installed by the mod.
 mkdir -p "$work/tools/good" "$work/tools/stage/ffmpeg-test/bin"
@@ -36,6 +36,9 @@ playlist1=https://www.youtube.com/playlist?list=PLtest
 tools_url=http://127.0.0.1:$((port + 2))/good
 [drive]
 letter=R
+[web]
+port=5150
+browser=0
 EOF
 
 (cd "$root" && FAKE_TOOLS_DIR="$work/tools" exec npx tsx "$here/fake-server.mts" "$port") >"$work/server.log" 2>&1 &

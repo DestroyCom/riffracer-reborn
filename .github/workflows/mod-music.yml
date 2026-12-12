@@ -46,7 +46,7 @@ jobs:
           ./unit
       - name: Build the test program
         run: |
-          i686-w64-mingw32-g++ -std=c++17 -Wall -O1 -static -o mods/music/build/harness.exe mods/music/test/harness.cpp
+          i686-w64-mingw32-g++ -std=c++17 -Wall -O1 -static -o mods/music/build/harness.exe mods/music/test/harness.cpp -lws2_32
           i686-w64-mingw32-g++ -std=c++17 -Wall -O1 -static -o mods/music/build/fake-ytdlp.exe mods/music/test/fake-ytdlp.cpp
       - name: Package
         run: |
@@ -88,7 +88,7 @@ jobs:
       - name: End-to-end test
         shell: bash
         run: |
-          # No [jellyfin] section: the harness fills it through the settings window (R:\Settings).
+          # No [jellyfin] section: the harness fills it through the settings page (HTTP, [web] port).
           # YouTube enabled; its tools are installed by the mod from a fake release (port 5201):
           # the fake yt-dlp as yt-dlp.exe, and in a zip (made with Windows' tar.exe) as ffmpeg.exe.
           cat > work/riffracer-reborn.ini <<'EOF'
@@ -102,6 +102,9 @@ jobs:
           tools_url=http://127.0.0.1:5201/good
           [drive]
           letter=R
+          [web]
+          port=5150
+          browser=0
           EOF
           mkdir -p tools/good tools/stage/ffmpeg-test/bin
           cp work/fake-ytdlp.exe tools/good/yt-dlp.exe
@@ -123,7 +126,7 @@ jobs:
           annotate "Server log" server.log
           annotate "yt-dlp calls" work/riffracer-reborn-tools/fake-ytdlp.log
           # Each song downloaded once (the second opening uses the cache); two password logins:
-          # the Test button of the settings window, then the music source.
+          # the Test button of the settings page, then the music source.
           expected='{"downloads":{"t1":1,"t2":1,"t3":1,"t4":1},"logins":2}'
           downloads="$(curl -s http://127.0.0.1:5200/downloads)"
           echo "::notice title=Jellyfin downloads and logins::$downloads"

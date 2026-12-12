@@ -7,7 +7,7 @@
 
 #include "common.h"
 #include "names.h"
-#include "settings_dialog.h"
+#include "web.h"
 #include "sources.h"
 
 namespace mod::vfs {
@@ -23,7 +23,7 @@ struct Node {
   std::string key;                          // key of the entry in its source
 };
 
-// Key of the settings folder: listing it in the game opens the settings window.
+// Key of the settings folder: listing it in the game opens the settings page.
 const char* const kSettingsKey = "@settings";
 const wchar_t* const kSettingsName = L"Settings";
 
@@ -270,8 +270,9 @@ bool list(const std::wstring& serverPath, std::vector<Entry>& entries) {
   std::optional<Node> node = resolve(serverPath);
   if (!node || !node->entry.directory) return false;
   if (isSettings(*node)) {
+    // An empty folder: the settings are changed in the web browser while the game goes on.
     entries.clear();
-    if (settings::show()) reload();
+    web::openPage(web::Page::Settings);
     return true;
   }
   std::vector<Node> list;

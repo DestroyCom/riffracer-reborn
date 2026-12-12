@@ -3,6 +3,8 @@
 // C runtime functions as the game's file browser and audio decoders.
 // Expects the fake servers of fake-server.mts and the ini written by the CI.
 
+#include <winsock2.h>
+
 #include <windows.h>
 
 #include <cstdio>
@@ -10,8 +12,6 @@
 #include <string>
 #include <vector>
 
-#include "../src/search_dialog.h"
-#include "../src/settings_dialog.h"
 #include "../src/youtube_data.h"
 
 static int g_failures = 0;
@@ -57,18 +57,6 @@ static std::string readAll(FILE* f) {
   char buffer[4096];
   size_t n;
   while ((n = fread(buffer, 1, sizeof(buffer), f)) > 0) out.append(buffer, n);
-  return out;
-}
-
-static std::wstring windowText(HWND w) {
-  wchar_t buffer[512] = {};
-  GetWindowTextW(w, buffer, 512);
-  return buffer;
-}
-
-static std::string narrow(const std::wstring& s) {
-  std::string out;
-  for (wchar_t c : s) out += c < 128 ? static_cast<char>(c) : '?';
   return out;
 }
 
@@ -124,50 +112,53 @@ static std::vector<std::wstring> results(const wchar_t* pattern) {
   return entriesWhen(pattern, [](const std::vector<std::wstring>& found) { return !placeholderOnly(found); });
 }
 
-// Types a query in the YouTube search window and clicks Search.
-struct SearchRun {
-  const wchar_t* query;
-  bool found = false;
+// --- Settings page: HTTP on 127.0.0.1, port from [web] in the ini ---------------------
+
+static unsigned g_webPort = 0;
+
+struct HttpReply {
+  int status = 0;
+  std::string body;
 };
 
-static DWORD WINAPI fillSearch(void* param) {
-  auto* run = static_cast<SearchRun*>(param);
-  HWND w = nullptr;
-  for (int i = 0; i < 200 && !w; ++i) {
-    w = FindWindowW(nullptr, mod::search::kWindowTitle);
-    if (w && !IsWindowVisible(w)) w = nullptr;
-    if (!w) Sleep(50);
+// One request to the settings page. `changeHeader`: the X-Riff-Reborn header that every
+// change needs; `host` replaces the Host header (checks against other sites).
+static HttpReply http(const char* method, const std::string& path, const std::string& body = "",
+                      bool changeHeader = true, const std::string& host = "") {
+  HttpReply reply;
+  SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+  if (s == INVALID_SOCKET) return reply;
+  DWORD timeout = 60000;
+  setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof timeout);
+  sockaddr_in address = {};
+  address.sin_family = AF_INET;
+  address.sin_port = htons(static_cast<u_short>(g_webPort));
+  address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if (connect(s, reinterpret_cast<sockaddr*>(&address), sizeof address) != 0) {
+    closesocket(s);
+    return reply;
   }
-  if (!w) return 0;
-  run->found = true;
-  SetDlgItemTextW(w, mod::search::kQuery, run->query);
-  PostMessageW(w, WM_COMMAND, MAKEWPARAM(mod::search::kSearch, BN_CLICKED), 0);
-  return 0;
+  std::string request = std::string(method) + " " + path + " HTTP/1.1\r\nHost: " +
+                        (host.empty() ? "127.0.0.1:" + std::to_string(g_webPort) : host) + "\r\nConnection: close\r\n";
+  if (changeHeader) request += "X-Riff-Reborn: 1\r\n";
+  if (!body.empty()) request += "Content-Type: application/json\r\n";
+  request += "Content-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
+  send(s, request.data(), static_cast<int>(request.size()), 0);
+  std::string data;
+  char buffer[4096];
+  int n;
+  while ((n = recv(s, buffer, sizeof buffer, 0)) > 0) data.append(buffer, static_cast<size_t>(n));
+  closesocket(s);
+  if (data.rfind("HTTP/1.1 ", 0) == 0) reply.status = atoi(data.c_str() + 9);
+  size_t end = data.find("\r\n\r\n");
+  if (end != std::string::npos) reply.body = data.substr(end + 4);
+  return reply;
 }
 
-// Closes a window with this title if it shows up within two seconds (it should not).
-struct CloseRun {
-  const wchar_t* title;
-  int cancelId;
-  bool shown = false;
-};
-
-static DWORD WINAPI closeWindowIfShown(void* param) {
-  auto* run = static_cast<CloseRun*>(param);
-  for (int i = 0; i < 40; ++i) {
-    HWND w = FindWindowW(nullptr, run->title);
-    if (w) {
-      run->shown = true;
-      PostMessageW(w, WM_COMMAND, MAKEWPARAM(run->cancelId, BN_CLICKED), 0);
-      return 0;
-    }
-    Sleep(50);
-  }
-  return 0;
-}
+static bool has(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
 
 // The YouTube folder. The tools (fake-ytdlp.cpp as yt-dlp.exe, an archive holding it as
-// ffmpeg.exe) were installed from the fake tools server by the settings window.
+// ffmpeg.exe) were installed from the fake tools server by the mod.
 static void youtubeDrive(const std::wstring& dir) {
   const std::wstring songs = dir + L"riffracer-reborn-youtube\\";
   const std::wstring tools = dir + L"riffracer-reborn-tools\\";
@@ -202,26 +193,31 @@ static void youtubeDrive(const std::wstring& dir) {
   CHECK(trip.size() == 3 && contains(trip, L"01 - Band - First.mp3") && contains(trip, L"03 - Band - Broken.mp3"),
         "playlist songs numbered in order (got %u entries)", static_cast<unsigned>(trip.size()));
 
-  // New search: the window opens, the results are listed and the query saved.
-  SearchRun search{L"say \"hi\" & bye"};
-  HANDLE typer = CreateThread(nullptr, 0, fillSearch, &search, 0, nullptr);
-  auto found = entries(L"R:\\YouTube\\Search\\New search\\*");
-  WaitForSingleObject(typer, 30000);
-  CloseHandle(typer);
-  CHECK(search.found, "search window shown when listing New search");
-  CHECK(found.size() == 1 && found[0] == L"Fake Channel - say _hi_ & bye.mp3", "new search results listed");
-  CHECK(FindWindowW(nullptr, mod::search::kWindowTitle) == nullptr, "search window closed after the search");
+  // New search: the folder points to the settings page at once; the search typed there is
+  // saved, fetched in the background and listed in Search.
+  DWORD before = GetTickCount();
+  auto newSearch = entries(L"R:\\YouTube\\Search\\New search\\*");
+  CHECK(newSearch.size() == 1 && newSearch[0] == mod::youtube::browserFolderName(frenchUi()) &&
+            GetTickCount() - before < 2000,
+        "New search: one entry pointing to the web browser, at once");
+  HttpReply searched = http("POST", "/api/youtube/search", R"({"query":"  say \"hi\" & bye "})");
+  CHECK(searched.status == 200 && has(searched.body, "\"key\":\"s/q/say \\\"hi\\\" & bye\""),
+        "search sent from the settings page (%s)", searched.body.c_str());
+  HttpReply ready;
+  for (int i = 0; i < 150; ++i) {
+    ready = http("GET", "/api/youtube/results?key=s%2Fq%2Fsay%20%22hi%22%20%26%20bye");
+    if (has(ready.body, "\"state\":\"ready\"")) break;
+    Sleep(200);
+  }
+  CHECK(has(ready.body, "\"state\":\"ready\"") && has(ready.body, "\"channel\":\"Fake Channel\""),
+        "search results shown on the settings page (%s)", ready.body.c_str());
   wchar_t saved[256] = {};
   GetPrivateProfileStringW(L"youtube", L"search2", L"", saved, 256, ini.c_str());
   CHECK(std::wstring(saved) == L"say \"hi\" & bye", "query saved as search2");
-  CloseRun again{mod::search::kWindowTitle, mod::search::kCancel};
-  HANDLE closer = CreateThread(nullptr, 0, closeWindowIfShown, &again, 0, nullptr);
-  auto twice = entries(L"R:\\YouTube\\Search\\New search\\*");
-  WaitForSingleObject(closer, 10000);
-  CloseHandle(closer);
-  CHECK(!again.shown && twice.size() == 1, "search window not reopened at once, same results");
   auto withNew = entries(L"R:\\YouTube\\Search\\*");
   CHECK(withNew.size() == 3 && contains(withNew, L"say _hi_ & bye"), "the new search is in Search");
+  auto found = results(L"R:\\YouTube\\Search\\say _hi_ & bye\\*");
+  CHECK(found.size() == 1 && found[0] == L"Fake Channel - say _hi_ & bye.mp3", "new search results listed in the game");
 
   // Fetching a song: kept in riffracer-reborn-youtube, listed in Downloaded, fetched once.
   FILE* f = _wfopen(result, L"rb");
@@ -309,95 +305,9 @@ static void youtubeDrive(const std::wstring& dir) {
         "YouTube songs are not in the trimmed cache");
 }
 
-// Plays the player in the settings window: fills the Jellyfin fields, tests, then saves.
-struct SettingsRun {
-  bool found = false;
-  std::wstring status;  // status line after the test
-  bool youtubeChecked = false;
-  bool badPlaylistKept = false;  // the invalid URL stays in its field
-  int listLines = 0;             // searches and playlists listed before the removal
-};
-
-static DWORD WINAPI fillSettings(void* param) {
-  using namespace mod::settings;
-  auto* run = static_cast<SettingsRun*>(param);
-  HWND w = nullptr;
-  // Found once shown: FindWindow also sees the window while its controls are being created.
-  for (int i = 0; i < 200 && !w; ++i) {
-    w = FindWindowW(nullptr, kWindowTitle);
-    if (w && !IsWindowVisible(w)) w = nullptr;
-    if (!w) Sleep(50);
-  }
-  if (!w) return 0;
-  run->found = true;
-  SetDlgItemTextW(w, kJellyfinUrl, L"http://127.0.0.1:5200");
-  SetDlgItemTextW(w, kJellyfinUser, L"Player");
-  SetDlgItemTextW(w, kJellyfinPassword, L"s3cret \"quoted\"");
-  // YouTube section: checked (from the ini); a playlist added, an invalid one refused,
-  // a temporary one added then removed.
-  run->youtubeChecked = SendDlgItemMessageW(w, kYoutubeEnabled, BM_GETCHECK, 0, 0) == BST_CHECKED;
-  auto addPlaylist = [&](const wchar_t* url) {
-    SetDlgItemTextW(w, kYoutubePlaylistUrl, url);
-    SendMessageW(w, WM_COMMAND, MAKEWPARAM(kYoutubeAddPlaylist, BN_CLICKED), 0);
-  };
-  addPlaylist(L"https://www.youtube.com/playlist?list=PLsecond");
-  addPlaylist(L"https://example.com/not-a-playlist");
-  run->badPlaylistKept = !windowText(GetDlgItem(w, kYoutubePlaylistUrl)).empty();
-  addPlaylist(L"https://www.youtube.com/playlist?list=PLtemp");
-  LRESULT lines = SendDlgItemMessageW(w, kYoutubeList, LB_GETCOUNT, 0, 0);
-  run->listLines = static_cast<int>(lines);
-  SendDlgItemMessageW(w, kYoutubeList, LB_SETCURSEL, static_cast<WPARAM>(lines - 1), 0);
-  SendMessageW(w, WM_COMMAND, MAKEWPARAM(kYoutubeRemove, BN_CLICKED), 0);
-  PostMessageW(w, WM_COMMAND, MAKEWPARAM(kTest, BN_CLICKED), 0);
-  // The test runs on a thread of the mod; its result replaces "Testing...".
-  for (int i = 0; i < 300; ++i) {
-    Sleep(50);
-    std::wstring status = windowText(GetDlgItem(w, kStatus));
-    if (!status.empty() && IsWindowEnabled(GetDlgItem(w, kSave))) {
-      run->status = status;
-      break;
-    }
-  }
-  PostMessageW(w, WM_COMMAND, MAKEWPARAM(kSave, BN_CLICKED), 0);
-  return 0;
-}
-
-// Closes the settings window if it shows up within two seconds (it should not).
-static DWORD WINAPI closeIfShown(void* param) {
-  for (int i = 0; i < 40; ++i) {
-    HWND w = FindWindowW(nullptr, mod::settings::kWindowTitle);
-    if (w) {
-      *static_cast<bool*>(param) = true;
-      PostMessageW(w, WM_COMMAND, MAKEWPARAM(mod::settings::kCancel, BN_CLICKED), 0);
-      return 0;
-    }
-    Sleep(50);
-  }
-  return 0;
-}
-
-// Lists R:\Settings on another thread, as the game does: its file browser runs on a worker
-// thread while the window thread waits for it, without handling messages.
-static DWORD WINAPI listSettings(void*) {
-  listDir(L"R:\\Settings\\*");
-  return 0;
-}
-
-// Cancels the settings window once it is shown (at most 10 seconds).
-static DWORD WINAPI cancelSettingsWhenShown(void* param) {
-  for (int i = 0; i < 200; ++i) {
-    HWND w = FindWindowW(nullptr, mod::settings::kWindowTitle);
-    if (w && IsWindowVisible(w)) {
-      *static_cast<bool*>(param) = true;
-      PostMessageW(w, WM_COMMAND, MAKEWPARAM(mod::settings::kCancel, BN_CLICKED), 0);
-      return 0;
-    }
-    Sleep(50);
-  }
-  return 0;
-}
-
 int main(int argc, char** argv) {
+  WSADATA wsa;
+  WSAStartup(MAKEWORD(2, 2), &wsa);
   wchar_t exe[MAX_PATH];
   GetModuleFileNameW(nullptr, exe, MAX_PATH);
   std::wstring dir(exe);
@@ -450,61 +360,74 @@ int main(int argc, char** argv) {
         "R:\\ contains YouTube, the server's Jellyfin and Settings (got %u entries)",
         static_cast<unsigned>(initial.size()));
 
-  // Opening R:\Settings shows the settings window; the call returns once it is closed.
-  SettingsRun run;
-  HANDLE filler = CreateThread(nullptr, 0, fillSettings, &run, 0, nullptr);
+  // Settings page. R:\Settings is an empty folder that opens it (browser=0 here: logged only).
+  const std::wstring ini = dir + L"riffracer-reborn.ini";
+  g_webPort = GetPrivateProfileIntW(L"web", L"port", 5145, ini.c_str());
+  HttpReply pageState;
+  for (int i = 0; i < 50 && pageState.status != 200; ++i) {
+    pageState = http("GET", "/api/state", "", false);
+    if (pageState.status != 200) Sleep(100);
+  }
+  CHECK(pageState.status == 200 && has(pageState.body, "\"searches\":[\"Canalla\"]") &&
+            has(pageState.body, "\"youtube\":{\"enabled\":true"),
+        "settings page: saved search and YouTube on (status %d)", pageState.status);
+  DWORD before = GetTickCount();
   auto settingsDir = listDir(L"R:\\Settings\\*");
-  WaitForSingleObject(filler, 30000);
-  CloseHandle(filler);
-  CHECK(run.found, "settings window shown when listing R:\\Settings");
-  CHECK(run.status.rfind(L"Jellyfin: OK", 0) == 0, "Test button reaches Jellyfin (\"%s\")", narrow(run.status).c_str());
-  CHECK(settingsDir.size() == 2, "R:\\Settings is an empty folder (%u entries)", static_cast<unsigned>(settingsDir.size()));
-  CHECK(FindWindowW(nullptr, mod::settings::kWindowTitle) == nullptr, "settings window closed after saving");
+  CHECK(settingsDir.size() == 2 && GetTickCount() - before < 2000, "R:\\Settings is an empty folder, listed at once");
+  CHECK(has(readFile(ini.substr(0, ini.size() - 3) + L"log"),
+            "settings page: http://127.0.0.1:" + std::to_string(g_webPort) + "/ (browser=0"),
+        "R:\\Settings opens the settings page (logged, browser=0)");
+  HttpReply page = http("GET", "/", "", false);
+  CHECK(page.status == 200 && has(page.body, "<title>Riff Racer Reborn"), "settings page served");
+  CHECK(http("GET", "/api/state", "", false, "evil.example").status == 403, "other host names refused");
+  const std::string sources =
+      R"({"jellyfin":{"url":"http://127.0.0.1:5200/","user":"Player","password":"s3cret \"quoted\""},)"
+      R"("server":{"url":"http://127.0.0.1:5199","token":"test-token"}})";
+  CHECK(http("POST", "/api/test", sources, false).status == 403, "changes without the X-Riff-Reborn header refused");
+  HttpReply test = http("POST", "/api/test", sources);
+  CHECK(test.status == 200 && has(test.body, "{\"name\":\"Jellyfin\",\"ok\":true"), "Test reaches Jellyfin (%s)",
+        test.body.c_str());
+  CHECK(http("POST", "/api/sources", sources).status == 200, "sources saved from the settings page");
 
   wchar_t saved[256] = {};
-  GetPrivateProfileStringW(L"jellyfin", L"user", L"", saved, 256, (dir + L"riffracer-reborn.ini").c_str());
+  GetPrivateProfileStringW(L"jellyfin", L"user", L"", saved, 256, ini.c_str());
   CHECK(std::wstring(saved) == L"Player", "settings written to riffracer-reborn.ini");
-  GetPrivateProfileStringW(L"youtube", L"search1", L"", saved, 256, (dir + L"riffracer-reborn.ini").c_str());
-  CHECK(std::wstring(saved) == L"Canalla", "settings window keeps the saved searches");
-  CHECK(run.youtubeChecked, "YouTube box checked from the ini");
-  CHECK(run.badPlaylistKept, "an address without list= is refused");
-  CHECK(run.listLines == 4, "searches and playlists listed (%d lines)", run.listLines);
-  GetPrivateProfileStringW(L"youtube", L"playlist2", L"", saved, 256, (dir + L"riffracer-reborn.ini").c_str());
-  CHECK(std::wstring(saved) == L"https://www.youtube.com/playlist?list=PLsecond", "playlist added from the window");
-  GetPrivateProfileStringW(L"youtube", L"playlist3", L"", saved, 256, (dir + L"riffracer-reborn.ini").c_str());
-  CHECK(std::wstring(saved).empty(), "playlist removed from the window");
-  const std::wstring toolsDir = dir + L"riffracer-reborn-tools\\";
-  CHECK(fileExists(toolsDir + L"yt-dlp.exe") && fileExists(toolsDir + L"ffmpeg.exe") &&
-            !fileExists(toolsDir + L"ffmpeg.zip.part") &&
-            GetFileAttributesW((toolsDir + L"tmp").c_str()) == INVALID_FILE_ATTRIBUTES,
-        "Save installs the YouTube tools (checked, extracted, nothing left over)");
-  // Listing it again right away (the game does) does not reopen the window.
-  bool reopened = false;
-  HANDLE closer = CreateThread(nullptr, 0, closeIfShown, &reopened, 0, nullptr);
-  listDir(L"R:\\Settings\\*");
-  WaitForSingleObject(closer, 10000);
-  CloseHandle(closer);
-  CHECK(!reopened, "settings window not reopened at once");
+  GetPrivateProfileStringW(L"jellyfin", L"url", L"", saved, 256, ini.c_str());
+  CHECK(std::wstring(saved) == L"http://127.0.0.1:5200", "trailing slash of the address removed");
+  GetPrivateProfileStringW(L"youtube", L"search1", L"", saved, 256, ini.c_str());
+  CHECK(std::wstring(saved) == L"Canalla", "the settings page keeps the saved searches");
+  CHECK(http("POST", "/api/youtube",
+             R"({"enabled":true,"searches":["Canalla"],"playlists":["https://www.youtube.com/playlist?list=PLtest",)"
+             R"("https://example.com/not-a-playlist"]})")
+                .status == 400,
+        "an address without list= is refused");
+  CHECK(http("POST", "/api/youtube",
+             R"({"enabled":true,"searches":["Canalla"],"playlists":["https://www.youtube.com/playlist?list=PLtest",)"
+             R"("https://www.youtube.com/playlist?list=PLsecond"]})")
+                .status == 200,
+        "YouTube settings saved from the settings page");
+  GetPrivateProfileStringW(L"youtube", L"playlist2", L"", saved, 256, ini.c_str());
+  CHECK(std::wstring(saved) == L"https://www.youtube.com/playlist?list=PLsecond", "playlist added from the page");
+  GetPrivateProfileStringW(L"youtube", L"playlist3", L"", saved, 256, ini.c_str());
+  CHECK(std::wstring(saved).empty(), "no other playlist");
 
-  // As in the game: a game window on this thread, which waits (no messages handled) while
-  // another thread lists R:\Settings. The window must show and close without waiting for it.
-  Sleep(5500);  // the window is not reopened within 5 seconds
-  HWND game = CreateWindowExW(0, L"STATIC", L"Fake game", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 640, 480, nullptr,
-                              nullptr, nullptr, nullptr);
-  bool shownFromWorker = false;
-  HANDLE canceller = CreateThread(nullptr, 0, cancelSettingsWhenShown, &shownFromWorker, 0, nullptr);
-  HANDLE lister = CreateThread(nullptr, 0, listSettings, nullptr, 0, nullptr);
-  const DWORD waited = WaitForSingleObject(lister, 20000);
-  WaitForSingleObject(canceller, 15000);
-  CloseHandle(canceller);
-  CHECK(shownFromWorker && waited == WAIT_OBJECT_0,
-        "settings window shown and closed from another thread while the game window waits");
-  if (waited != WAIT_OBJECT_0) {
-    printf("%d failure(s)\n", g_failures);  // the lister is stuck: the rest cannot run
-    return 1;
+  // The tools are installed in the background when the game starts (fake tools server).
+  const std::wstring toolsDir = dir + L"riffracer-reborn-tools\\";
+  auto toolsReady = [&] {
+    return fileExists(toolsDir + L"yt-dlp.exe") && fileExists(toolsDir + L"ffmpeg.exe") &&
+           !fileExists(toolsDir + L"ffmpeg.zip.part") &&
+           GetFileAttributesW((toolsDir + L"tmp").c_str()) == INVALID_FILE_ATTRIBUTES;
+  };
+  for (int i = 0; i < 150 && !toolsReady(); ++i) Sleep(200);
+  CHECK(toolsReady(), "YouTube tools installed in the background (checked, extracted, nothing left over)");
+  CHECK(http("POST", "/api/tools/update").status == 200, "tools update started from the page");
+  for (int i = 0; i < 100; ++i) {
+    pageState = http("GET", "/api/state");
+    if (has(pageState.body, "\"busy\":false")) break;
+    Sleep(100);
   }
-  CloseHandle(lister);
-  DestroyWindow(game);
+  CHECK(has(pageState.body, "\"installed\":true,\"version\":\"2026.12.01\",\"busy\":false,\"message\":\"\""),
+        "tools version shown after the update (%s)", pageState.body.c_str());
 
   // Browsing, with the new settings applied.
   // Root: the player's Jellyfin, YouTube, then the music shared by the server (renamed, same name), then Settings.

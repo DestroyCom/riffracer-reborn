@@ -114,6 +114,9 @@ void loadConfig(HMODULE self) {
   std::wstring prefetch = trim(readIni(ini, L"youtube", L"prefetch", L"3"));
   unsigned long prefetchCount = wcstoul(prefetch.c_str(), nullptr, 10);
   g_config.youtubePrefetch = static_cast<unsigned>(prefetchCount > 20 ? 20 : prefetchCount);
+  unsigned long port = wcstoul(trim(readIni(ini, L"web", L"port", L"5145")).c_str(), nullptr, 10);
+  if (port >= 1024 && port <= 65000) g_config.webPort = static_cast<unsigned>(port);
+  g_config.webBrowser = trim(readIni(ini, L"web", L"browser", L"1")) != L"0";
 
   std::wstring letter = trim(readIni(ini, L"drive", L"letter", L"R"));
   if (!letter.empty() && iswalpha(letter[0])) g_config.driveLetter = towupper(letter[0]);

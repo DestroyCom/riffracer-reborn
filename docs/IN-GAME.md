@@ -58,7 +58,7 @@ Reborn\
       <Artist> - <Title>.mp3
   YouTube\                  only when enabled (off by default)
     Search\
-      New search\           opens the search window, then shows the last results
+      New search\           opens the search in the web browser (settings page)
       <saved query>\          one folder per search saved in the configuration file
         <Channel> - <Title>.mp3
     Playlists\

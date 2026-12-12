@@ -71,6 +71,10 @@ bool hasArtistTag(const std::string& head);
 inline std::wstring pendingFolderName(bool french) {
   return french ? L"Recherche en cours - revenez dans un instant" : L"Searching - come back in a moment";
 }
+// Only entry of YouTube\Search\New search: the search is typed in the settings page.
+inline std::wstring browserFolderName(bool french) {
+  return french ? L"Saisir la recherche dans le navigateur" : L"Type the search in the web browser";
+}
 inline std::wstring failedFolderName(bool french) {
   return french ? L"Echec de la recherche - voir riffracer-reborn.log" : L"Search failed - see riffracer-reborn.log";
 }
