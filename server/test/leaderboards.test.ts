@@ -116,3 +116,53 @@ test("player ids are stable across restarts", async () => {
   await second.close();
   assert.equal(id1, id2);
 });
+
+test("only scores of game mode 0 count", async () => {
+  const fresh = await buildApp(testConfig());
+  const send = (cls: string, body: object) =>
+    fresh.inject({ method: "POST", url: `/classes/${cls}`, headers: json, payload: JSON.stringify(body) });
+  const song = (await send("Track", track("Modes", 1))).json().objectId;
+  await send("Score", score(song, "1000001", "Alice", 100));
+  await send("Score", { ...score(song, "1000003", "Carol", 999), Mode: 1 });
+  const { Mode: _mode, ...noMode } = score(song, "1000004", "Dan", 50);
+  await send("Score", noMode);
+  const board = (await fresh.inject({ url: `/api/leaderboards/tracks/${song}` })).json();
+  assert.deepEqual(board.scores.map((s: { player: string; score: number }) => [s.player, s.score]), [["Alice", 100], ["Dan", 50]]);
+  const players = (await fresh.inject({ url: "/api/leaderboards" })).json().players.map((p: { name: string }) => p.name);
+  assert.ok(!players.includes("Carol"));
+  await fresh.close();
+});
+
+test("player profile API", async () => {
+  await post("Profile_Steam", { SystemID: "1000009", Username: "Zoe", DriverLevel: 3.5, FavouriteCar: 0, FavouriteSong: "Song A\nSome Artist", FavouriteGenre: "rock", Platform: "PC" });
+  await post("Score", score(songB, "1000009", "Zoe", 10000));
+  await post("ghost_v18", { user: "1000009", song: songB, score: 10000, car: "alf", pack: 1 });
+
+  const { body: overview } = await get("/api/leaderboards");
+  const ids = Object.fromEntries(overview.players.map((p: { name: string; id: string }) => [p.name, p.id]));
+
+  const alice = await get(`/api/players/${ids["Alice-renamed"]}`);
+  assert.equal(alice.status, 200);
+  assert.equal(alice.body.player.name, "Alice-renamed");
+  assert.equal(alice.body.profile, null);
+  assert.equal(alice.body.stats.tracksPlayed, 2);
+  assert.equal(alice.body.stats.tracksCreated, 3); // UploaderID of the fixture tracks
+
+  const zoe = await get(`/api/players/${ids.Zoe}`);
+  assert.equal(zoe.status, 200);
+  assert.equal(zoe.body.profile.level, 3);
+  assert.equal(zoe.body.profile.progress, 0.5);
+  assert.deepEqual(zoe.body.highlights.car, { name: "Pulse", paint: { name: "Miami", colors: ["#AF00AF", "#AA00AA", "#A500A5"] } });
+  assert.equal(zoe.body.highlights.song.trackId, songA);
+  assert.equal(zoe.body.scores[0].car.paint.name, "Miami");
+  assert.equal(zoe.body.scores[0].rank, 2);
+
+  const missing = await get("/api/players/nope");
+  assert.equal(missing.status, 404);
+  assert.deepEqual(missing.body, { error: "Player not found." });
+
+  // Online account ids are never published.
+  for (const raw of [alice.raw, zoe.raw]) {
+    for (const owner of ["1000001", "1000002", "1000009"]) assert.ok(!raw.includes(owner), `${owner} must not appear`);
+  }
+});
