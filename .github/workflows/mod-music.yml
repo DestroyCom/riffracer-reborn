@@ -153,8 +153,11 @@ jobs:
           # The real .NET runtime loads the mod's copy of ParseOctane.dll (the game's path).
           csc=/c/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe
           rm -f work/ParseOctane.dll
-          "$csc" -nologo -target:library -platform:x86 -out:work/ParseOctane.dll mods/music/test/clr-probe/ParseOctane.cs
-          "$csc" -nologo -platform:x86 -r:work/ParseOctane.dll -out:work/Probe.exe mods/music/test/clr-probe/Probe.cs
+          # csc reads "/" as the start of an option: Windows paths only.
+          probe="$(cygpath -w "$PWD/mods/music/test/clr-probe")"
+          out="$(cygpath -w "$PWD/work")"
+          MSYS_NO_PATHCONV=1 "$csc" -nologo -target:library -platform:x86 "-out:$out\\ParseOctane.dll" "$probe\\ParseOctane.cs"
+          MSYS_NO_PATHCONV=1 "$csc" -nologo -platform:x86 "-r:$out\\ParseOctane.dll" "-out:$out\\Probe.exe" "$probe\\Probe.cs"
           printf '[network]\r\nport=5146\r\nserver1=http://127.0.0.1:5199\r\n' > work/riffracer-reborn.ini
           (cd work && ./Probe.exe) || { status=1; echo "::error title=CLR probe::the .NET runtime did not load the relay's copy of ParseOctane.dll"; }
           annotate "Mod log (CLR probe)" work/riffracer-reborn.log
