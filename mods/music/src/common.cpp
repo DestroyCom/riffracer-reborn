@@ -111,7 +111,49 @@ bool ensureUtf16(const std::wstring& path) {
 }
 }  // namespace
 
+network::NetworkSettings readNetwork(const std::wstring& ini) {
+  network::NetworkSettings n;
+  n.enabled = trim(readIni(ini, L"network", L"enabled", L"1")) != L"0";
+  unsigned long port = wcstoul(trim(readIni(ini, L"network", L"port", L"5146")).c_str(), nullptr, 10);
+  if (port >= 1024 && port <= 65000) n.port = static_cast<unsigned>(port);
+  for (std::wstring server : readList(ini, L"network", L"server")) {
+    server = trim(server);
+    while (!server.empty() && server.back() == L'/') server.pop_back();
+    if (!server.empty()) n.servers.push_back(server);
+  }
+  // Only a missing list gets the default: an emptied list means "offline only".
+  if (n.servers.empty() && readIni(ini, L"network", L"server1", L"\x01") == L"\x01") {
+    n.servers.push_back(L"https://riffracer.stroyco.eu");
+  }
+  n.offline = trim(readIni(ini, L"network", L"offline", L"1")) != L"0";
+  n.offlineOnly = trim(readIni(ini, L"network", L"offline_only", L"0")) == L"1";
+  return n;
+}
+
 const Config& config() { return g_config; }
+
+network::NetworkSettings savedNetworkSettings() { return readNetwork(g_config.iniPath); }
+
+bool saveNetworkSettings(const network::NetworkSettings& settings) {
+  const wchar_t* ini = g_config.iniPath.c_str();
+  bool ok = true;
+  // Numbered keys are rewritten from 1, then the old ones past the end removed.
+  const auto old = readList(g_config.iniPath, L"network", L"server");
+  for (size_t i = 0; i < settings.servers.size(); ++i) {
+    ok &= WritePrivateProfileStringW(L"network", (L"server" + std::to_wstring(i + 1)).c_str(),
+                                     settings.servers[i].c_str(), ini) != 0;
+  }
+  for (size_t i = settings.servers.size(); i < old.size() + 1; ++i) {
+    WritePrivateProfileStringW(L"network", (L"server" + std::to_wstring(i + 1)).c_str(), nullptr, ini);
+  }
+  // An empty list is kept as "server1=" (offline only), not replaced by the default server.
+  if (settings.servers.empty()) ok &= WritePrivateProfileStringW(L"network", L"server1", L"", ini) != 0;
+  ok &= WritePrivateProfileStringW(L"network", L"offline", settings.offline ? L"1" : L"0", ini) != 0;
+  ok &= WritePrivateProfileStringW(L"network", L"offline_only", settings.offlineOnly ? L"1" : L"0", ini) != 0;
+  if (ok) log(L"server list saved from the settings page (%u servers), applied at the next launch",
+              static_cast<unsigned>(settings.servers.size()));
+  return ok;
+}
 
 void loadConfig(HMODULE self) {
   InitializeCriticalSection(&g_logLock);
@@ -148,15 +190,7 @@ void loadConfig(HMODULE self) {
   unsigned long port = wcstoul(trim(readIni(ini, L"web", L"port", L"5145")).c_str(), nullptr, 10);
   if (port >= 1024 && port <= 65000) g_config.webPort = static_cast<unsigned>(port);
   g_config.webBrowser = trim(readIni(ini, L"web", L"browser", L"1")) != L"0";
-  g_config.networkEnabled = trim(readIni(ini, L"network", L"enabled", L"1")) != L"0";
-  unsigned long relayPort = wcstoul(trim(readIni(ini, L"network", L"port", L"5146")).c_str(), nullptr, 10);
-  if (relayPort >= 1024 && relayPort <= 65000) g_config.relayPort = static_cast<unsigned>(relayPort);
-  for (std::wstring server : readList(ini, L"network", L"server")) {
-    server = trim(server);
-    while (!server.empty() && server.back() == L'/') server.pop_back();
-    if (!server.empty()) g_config.servers.push_back(server);
-  }
-  if (g_config.servers.empty()) g_config.servers.push_back(L"https://riffracer.stroyco.eu");
+  g_config.network = readNetwork(ini);
 
   std::wstring letter = trim(readIni(ini, L"drive", L"letter", L"R"));
   if (!letter.empty() && iswalpha(letter[0])) g_config.driveLetter = towupper(letter[0]);

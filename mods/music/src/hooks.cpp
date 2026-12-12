@@ -36,6 +36,7 @@ decltype(&GetFileAttributesA) oGetFileAttributesA[2];
 decltype(&GetFileAttributesExW) oGetFileAttributesExW[2];
 decltype(&GetLongPathNameW) oGetLongPathNameW[2];
 decltype(&GetShortPathNameW) oGetShortPathNameW[2];
+decltype(&LoadLibraryExW) oLoadLibraryExW[2];
 
 // --- Helpers ----------------------------------------------------------------
 
@@ -227,6 +228,7 @@ std::optional<std::wstring> parseOctaneRedirect(const wchar_t* name, DWORD acces
   static const wchar_t kName[] = L"parseoctane.dll";
   const size_t nameLength = wcslen(kName);
   if (length < nameLength || _wcsicmp(name + length - nameLength, kName) != 0) return std::nullopt;
+  log(L"open %ls (access 0x%lx, disposition %lu)", name, access, disposition);
   const DWORD writeAccess = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
   if ((access & writeAccess) || disposition != OPEN_EXISTING) return std::nullopt;
   wchar_t full[MAX_PATH];
@@ -248,6 +250,17 @@ HANDLE WINAPI hCreateFileW(LPCWSTR name, DWORD access, DWORD share, LPSECURITY_A
   auto path = virtualPath(name);
   if (!path) return oCreateFileW[M](name, access, share, sa, disposition, flags, templ);
   return openVirtual(*path, access, share, sa, disposition, flags);
+}
+
+template <int M>
+HMODULE WINAPI hLoadLibraryExW(LPCWSTR name, HANDLE file, DWORD flags) {
+  if (name && !ReentryGuard::active() && wcslen(name) >= 15 && _wcsicmp(name + wcslen(name) - 15, L"parseoctane.dll") == 0) {
+    log(L"LoadLibraryExW %ls (flags 0x%lx)", name, flags);
+    if (auto copy = parseOctaneRedirect(name, GENERIC_READ, OPEN_EXISTING)) {
+      return oLoadLibraryExW[M](copy->c_str(), file, flags);
+    }
+  }
+  return oLoadLibraryExW[M](name, file, flags);
 }
 
 template <int M>
@@ -387,6 +400,7 @@ bool install() {
   ok &= HOOK(GetFileAttributesExW);
   ok &= HOOK(GetLongPathNameW);
   ok &= HOOK(GetShortPathNameW);
+  ok &= HOOK(LoadLibraryExW);
   if (!ok) return false;
 
   if (MH_EnableHook(MH_ALL_HOOKS) != MH_OK) {

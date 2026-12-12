@@ -172,6 +172,29 @@ static void fileUrlTests() {
   CHECK(rewriteFileUrls(relayed, 5146) == relayed, "relay URLs are not rewritten twice");
 }
 
+static void chooseServerTests() {
+  using mod::network::chooseServer;
+  using mod::network::NetworkSettings;
+  using mod::network::ProbeResult;
+  NetworkSettings n;
+  n.servers = {L"https://a", L"https://b"};
+  const ProbeResult up{true, 200, R"({"results":[{"Ver":100}]})"};
+  const ProbeResult down{false, 0, ""};
+  CHECK(chooseServer(n, {up, up}) == 0, "both answer: the first of the list wins");
+  CHECK(chooseServer(n, {ProbeResult{true, 503, "{}"}, ProbeResult{true, 200, R"({"results":[]})"}}) == 1,
+        "first fails: the second is used");
+  CHECK(chooseServer(n, {ProbeResult{true, 200, "<html>Cloudflare</html>"}, down}) == -1,
+        "HTML answer is not a server: offline");
+  CHECK(chooseServer(n, {ProbeResult{true, 200, R"({"error":"x"})"}, down}) == -1, "answer without results: offline");
+  n.offline = false;
+  CHECK(chooseServer(n, {down, down}) == -2, "none answers, offline off: game left alone");
+  n.offline = true;
+  n.offlineOnly = true;
+  CHECK(chooseServer(n, {up, up}) == -1, "offline only: offline even if a server answers");
+  NetworkSettings empty;
+  CHECK(chooseServer(empty, {}) == -1, "no server: offline");
+}
+
 int main() {
   Value v;
   std::string error;
@@ -325,6 +348,7 @@ int main() {
   parseOctaneTests();
   parseQueryTests();
   fileUrlTests();
+  chooseServerTests();
 
   printf("%d failure(s)\n", g_failures);
   return g_failures == 0 ? 0 : 1;

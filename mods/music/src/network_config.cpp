@@ -32,6 +32,21 @@ bool rewriteFiles(json::Value& v, const std::string& prefix) {
 
 }  // namespace
 
+bool answered(const ProbeResult& probe) {
+  if (!probe.sent || probe.status != 200) return false;
+  json::Value v;
+  std::string error;
+  return json::parse(probe.body, v, error) && v["results"].isArray();
+}
+
+int chooseServer(const NetworkSettings& settings, const std::vector<ProbeResult>& probes) {
+  if (settings.offlineOnly) return -1;
+  for (size_t i = 0; i < settings.servers.size() && i < probes.size(); ++i) {
+    if (answered(probes[i])) return static_cast<int>(i);
+  }
+  return settings.offline ? -1 : -2;
+}
+
 std::string percentEncode(const std::string& s) {
   static const char hex[] = "0123456789ABCDEF";
   std::string out;

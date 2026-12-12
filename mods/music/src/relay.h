@@ -21,4 +21,7 @@ std::optional<std::wstring> parseOctaneCopy();
 // Listening port, 0 when the relay is off.
 unsigned port();
 
+// For the settings page: {"mode":"starting|server|offline|off","active":URL,"probes":[{"server","result"}]}.
+std::string stateJson();
+
 }  // namespace mod::relay

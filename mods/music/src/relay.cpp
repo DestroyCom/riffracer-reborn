@@ -6,10 +6,12 @@
 #include <bcrypt.h>
 
 #include <cstdio>
+#include <vector>
 
 #include "common.h"
 #include "http.h"
 #include "http_server.h"
+#include "json.h"
 #include "network_config.h"
 #include "parse_octane.h"
 
@@ -20,10 +22,85 @@ namespace {
 constexpr size_t kMaxBody = 64 * 1024 * 1024;  // tracks and ghosts uploaded by the game
 constexpr unsigned kUpstreamTimeoutMs = 30 * 1000;
 
-HANDLE g_ready = nullptr;      // set once the copy is ready, or the relay is off
-std::wstring g_copy;           // written before g_ready is set, read after
+HANDLE g_ready = nullptr;      // set once the server is chosen and the copy ready, or the relay is off
+// Written before g_ready is set, read after.
+std::wstring g_copy;
 unsigned g_port = 0;
-std::wstring g_upstream;       // server the requests go to
+int g_choice = -2;             // index in config().network.servers, -1 offline, -2 relay off
+std::wstring g_upstream;       // server the requests go to (g_choice >= 0)
+std::vector<std::string> g_probeText;  // per server: what the probe at launch found
+
+// --- Choice of the server ------------------------------------------------------------
+
+constexpr DWORD kProbeTimeoutMs = 3000;
+
+struct ProbeJob {
+  std::wstring url;
+  network::ProbeResult result;
+  volatile LONG done = 0;
+};
+
+DWORD WINAPI probeThread(void* param) {
+  ReentryGuard guard;
+  auto* job = static_cast<ProbeJob*>(param);
+  http::Request request;
+  request.url = job->url + L"/classes/Version";
+  http::Exchange e = http::exchange(request, job->result.body, kProbeTimeoutMs);
+  job->result.sent = e.sent;
+  job->result.status = e.status;
+  // The job is freed by whoever finishes last: here when the relay stopped waiting.
+  if (InterlockedExchange(&job->done, 1) == 2) delete job;
+  return 0;
+}
+
+// Probes every server in parallel (3 s at most in total) and returns the choice.
+int chooseServer() {
+  const network::NetworkSettings& n = config().network;
+  std::vector<ProbeJob*> jobs;
+  std::vector<HANDLE> threads;
+  if (!n.offlineOnly) {
+    for (const std::wstring& server : n.servers) {
+      auto* job = new ProbeJob;
+      job->url = server;
+      HANDLE t = CreateThread(nullptr, 0, probeThread, job, 0, nullptr);
+      if (!t) {
+        delete job;
+        continue;
+      }
+      jobs.push_back(job);
+      threads.push_back(t);
+    }
+  }
+  const DWORD deadline = GetTickCount() + kProbeTimeoutMs + 500;
+  for (HANDLE t : threads) {
+    const DWORD now = GetTickCount();
+    WaitForSingleObject(t, now < deadline ? deadline - now : 0);
+    CloseHandle(t);
+  }
+  std::vector<network::ProbeResult> results;
+  size_t next = 0;
+  for (size_t i = 0; i < n.servers.size(); ++i) {
+    network::ProbeResult r;
+    std::string text = "not probed";
+    if (next < jobs.size() && jobs[next]->url == n.servers[i]) {
+      ProbeJob* job = jobs[next++];
+      if (InterlockedCompareExchange(&job->done, 2, 0) == 0) {
+        text = "no answer within 3 s";  // still running: the probe thread frees the job
+      } else {
+        r = job->result;
+        text = network::answered(r) ? "answered"
+               : !r.sent            ? "unreachable"
+               : r.status != 200    ? "HTTP " + std::to_string(r.status)
+                                    : "not a Riff Racer server";
+        delete job;
+      }
+    }
+    log(L"server %ls: %hs", n.servers[i].c_str(), text.c_str());
+    g_probeText.push_back(text);
+    results.push_back(r);
+  }
+  return network::chooseServer(n, results);
+}
 
 std::wstring gameDir() {
   wchar_t exe[MAX_PATH];
@@ -111,7 +188,10 @@ std::wstring prepareCopy(const std::wstring& original, unsigned port) {
   }
   const std::string hash = sha256Hex(dll);
   if (hash.empty()) return L"";
-  const std::wstring copy = dataDir() + L"ParseOctane-" + fromUtf8(hash.substr(0, 16)) + L".dll";
+  // Same file name as the original, in a folder of its own: the runtime may compare names.
+  const std::wstring folder = dataDir() + L"ParseOctane-" + fromUtf8(hash.substr(0, 16)) + L"\\";
+  CreateDirectoryW(folder.c_str(), nullptr);
+  const std::wstring copy = folder + L"ParseOctane.dll";
   if (!exists(copy) && !writeFile(copy, dll)) {
     log(L"relay off: cannot write %ls", copy.c_str());
     return L"";
@@ -180,18 +260,31 @@ DWORD WINAPI clientThread(void* param) {
   DWORD timeout = 60 * 1000;
   setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof timeout);
   httpd::Request r;
-  if (httpd::readRequest(s, r, kMaxBody) && !r.path.empty() && r.path[0] == '/') forward(s, r);
+  if (httpd::readRequest(s, r, kMaxBody) && !r.path.empty() && r.path[0] == '/') {
+    WaitForSingleObject(g_ready, kProbeTimeoutMs + 1000);
+    if (g_choice >= 0) {
+      forward(s, r);
+    } else {
+      reply(s, 503, "application/json; charset=utf-8", "{\"code\":100,\"error\":\"No server available.\"}");
+    }
+  }
   shutdown(s, SD_SEND);
   closesocket(s);
   return 0;
 }
 
+DWORD WINAPI acceptThread(void* listener) {
+  httpd::acceptLoop(static_cast<SOCKET>(reinterpret_cast<UINT_PTR>(listener)), clientThread);
+  return 0;
+}
+
 DWORD WINAPI relayThread(void*) {
   ReentryGuard guard;
+  const network::NetworkSettings& n = config().network;
   const std::wstring original = gameDir() + L"ParseOctane.dll";
   SOCKET listener = INVALID_SOCKET;
   WSADATA wsa;
-  if (!config().networkEnabled) {
+  if (!n.enabled) {
     log(L"relay off ([network] enabled=0): the game uses the server written in its ParseOctane.dll");
   } else if (!exists(original)) {
     log(L"relay off: no ParseOctane.dll next to the game");
@@ -201,25 +294,30 @@ DWORD WINAPI relayThread(void*) {
     log(L"relay off: Winsock cannot start");
   } else {
     unsigned chosen = 0;
-    listener = httpd::listenLoopback(config().relayPort, chosen);
+    listener = httpd::listenLoopback(n.port, chosen);
     if (listener == INVALID_SOCKET) {
-      log(L"relay off: ports %u to %u are taken", config().relayPort, config().relayPort + 9);
+      log(L"relay off: ports %u to %u are taken", n.port, n.port + 9);
+    }
+    g_port = chosen;
+  }
+  // Requests of the game wait for the choice (see clientThread): accept them already.
+  if (listener != INVALID_SOCKET) {
+    HANDLE t = CreateThread(nullptr, 0, acceptThread, reinterpret_cast<void*>(static_cast<UINT_PTR>(listener)), 0,
+                            nullptr);
+    if (t) CloseHandle(t);
+    g_choice = chooseServer();
+    if (g_choice >= 0) g_upstream = n.servers[static_cast<size_t>(g_choice)];
+    if (g_choice != -2) g_copy = prepareCopy(original, g_port);
+    if (g_copy.empty()) {
+      g_choice = -2;
+      if (g_port) log(L"relay off: no server answers and the offline server is off ([network] offline=0)");
+    } else if (g_choice >= 0) {
+      log(L"ParseOctane.dll redirected to the relay (http://127.0.0.1:%u), server: %ls", g_port, g_upstream.c_str());
     } else {
-      g_port = chosen;
-      g_upstream = config().servers.front();
-      g_copy = prepareCopy(original, chosen);
-      if (g_copy.empty()) {
-        closesocket(listener);
-        listener = INVALID_SOCKET;
-        g_port = 0;
-      } else {
-        log(L"ParseOctane.dll redirected to the relay (http://127.0.0.1:%u), server: %ls", chosen,
-            g_upstream.c_str());
-      }
+      log(L"ParseOctane.dll redirected to the relay (http://127.0.0.1:%u), offline server", g_port);
     }
   }
   SetEvent(g_ready);
-  if (listener != INVALID_SOCKET) httpd::acceptLoop(listener, clientThread);
   return 0;
 }
 
@@ -242,7 +340,21 @@ std::optional<std::wstring> parseOctaneCopy() {
 
 unsigned port() {
   if (!g_ready || WaitForSingleObject(g_ready, 0) != WAIT_OBJECT_0) return 0;
-  return g_port;
+  return g_copy.empty() ? 0 : g_port;
+}
+
+std::string stateJson() {
+  const bool ready = g_ready && WaitForSingleObject(g_ready, 0) == WAIT_OBJECT_0;
+  const network::NetworkSettings& n = config().network;
+  std::string probes = "[";
+  for (size_t i = 0; ready && i < g_probeText.size() && i < n.servers.size(); ++i) {
+    probes += std::string(i ? "," : "") + "{\"server\":" + json::quote(toUtf8(n.servers[i])) +
+              ",\"result\":" + json::quote(g_probeText[i]) + "}";
+  }
+  probes += "]";
+  const char* mode = !ready ? "starting" : g_copy.empty() ? "off" : g_choice >= 0 ? "server" : "offline";
+  return std::string("{\"mode\":\"") + mode + "\",\"active\":" + json::quote(ready ? toUtf8(g_upstream) : "") +
+         ",\"probes\":" + probes + "}";
 }
 
 }  // namespace mod::relay
