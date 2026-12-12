@@ -59,15 +59,31 @@ Result run(const std::wstring& commandLine, DWORD timeoutMs) {
   PROCESS_INFORMATION info = {};
   std::wstring mutableLine = commandLine;
   std::vector<wchar_t> env = environment();
+  // The process and the ones it starts (ffmpeg, started by yt-dlp) run in a job: on a
+  // timeout the whole tree is stopped, and closing the job stops anything left over.
+  HANDLE job = CreateJobObjectW(nullptr, nullptr);
+  if (job) {
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {};
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof limits);
+  }
   BOOL started = CreateProcessW(nullptr, &mutableLine[0], nullptr, nullptr, TRUE,
-                                CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT, env.data(), nullptr, &startup, &info);
+                                CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED, env.data(), nullptr,
+                                &startup, &info);
   CloseHandle(writePipe);
   if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
   if (!started) {
     log(L"cannot start a process (error %lu)", GetLastError());
+    if (job) CloseHandle(job);
     CloseHandle(readPipe);
     return result;
   }
+  if (job && !AssignProcessToJobObject(job, info.hProcess)) {
+    log(L"cannot put a process in a job (error %lu): its children are not stopped on a timeout", GetLastError());
+    CloseHandle(job);
+    job = nullptr;
+  }
+  ResumeThread(info.hThread);
   result.started = true;
 
   const DWORD start = GetTickCount();
@@ -76,7 +92,21 @@ Result run(const std::wstring& commandLine, DWORD timeoutMs) {
     if (WaitForSingleObject(info.hProcess, 50) == WAIT_OBJECT_0) break;
     if (GetTickCount() - start > timeoutMs) {
       result.timedOut = true;
-      TerminateProcess(info.hProcess, 1);
+      if (job) {
+        TerminateJobObject(job, 1);
+        // Waits until every process of the job has ended, so that their files are closed.
+        for (int i = 0; i < 100; ++i) {
+          JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting = {};
+          if (!QueryInformationJobObject(job, JobObjectBasicAccountingInformation, &accounting, sizeof accounting,
+                                         nullptr) ||
+              accounting.ActiveProcesses == 0) {
+            break;
+          }
+          Sleep(50);
+        }
+      } else {
+        TerminateProcess(info.hProcess, 1);
+      }
       WaitForSingleObject(info.hProcess, 5000);
       break;
     }
@@ -85,6 +115,7 @@ Result run(const std::wstring& commandLine, DWORD timeoutMs) {
   GetExitCodeProcess(info.hProcess, &result.exitCode);
   CloseHandle(info.hThread);
   CloseHandle(info.hProcess);
+  if (job) CloseHandle(job);
   CloseHandle(readPipe);
   return result;
 }

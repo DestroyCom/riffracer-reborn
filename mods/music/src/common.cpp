@@ -17,9 +17,14 @@ thread_local bool t_reentry = false;
 
 std::wstring readIni(const std::wstring& file, const wchar_t* section, const wchar_t* key,
                      const wchar_t* fallback) {
-  wchar_t buffer[1024];
-  GetPrivateProfileStringW(section, key, fallback, buffer, 1024, file.c_str());
-  return buffer;
+  // The buffer grows until the value fits: a long saved search must not be cut.
+  std::vector<wchar_t> buffer(1024);
+  for (;;) {
+    DWORD got = GetPrivateProfileStringW(section, key, fallback, buffer.data(), static_cast<DWORD>(buffer.size()),
+                                         file.c_str());
+    if (got + 1 < buffer.size() || buffer.size() >= 1 << 20) return std::wstring(buffer.data(), got);
+    buffer.resize(buffer.size() * 2);
+  }
 }
 
 // Removes spaces and, unless `keepQuotes`, quotes around a value.
@@ -43,24 +48,28 @@ std::vector<std::wstring> readList(const std::wstring& file, const wchar_t* sect
   }
 }
 
-// GetPrivateProfileString removes one pair of quotes around a value: values that start
-// and end with a quote are written with an extra pair, so they read back unchanged.
+// GetPrivateProfileString removes one pair of quotes (double or single) around a value:
+// values that start and end with the same quote are written with an extra pair of double
+// quotes, so they read back unchanged.
 std::wstring iniValue(const std::wstring& value) {
-  return value.size() >= 2 && value.front() == L'"' && value.back() == L'"' ? L'"' + value + L'"' : value;
+  const bool quoted = value.size() >= 2 && value.front() == value.back() && (value.front() == L'"' || value.front() == L'\'');
+  return quoted ? L'"' + value + L'"' : value;
 }
 
 // WritePrivateProfileString keeps the encoding of an existing file: an ANSI file loses
 // the characters outside its code page (Korean song titles in saved searches...). The
 // file is converted once to UTF-16, read as UTF-8 when it is valid UTF-8, ANSI otherwise.
-void ensureUtf16(const std::wstring& path) {
+bool ensureUtf16(const std::wstring& path) {
   HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-  if (f == INVALID_HANDLE_VALUE) return;
+  if (f == INVALID_HANDLE_VALUE) return false;
   std::string bytes;
   char buffer[4096];
   DWORD got = 0;
   while (ReadFile(f, buffer, sizeof buffer, &got, nullptr) && got > 0) bytes.append(buffer, got);
   CloseHandle(f);
-  if (bytes.size() >= 2 && static_cast<unsigned char>(bytes[0]) == 0xFF && static_cast<unsigned char>(bytes[1]) == 0xFE) return;
+  if (bytes.size() >= 2 && static_cast<unsigned char>(bytes[0]) == 0xFF && static_cast<unsigned char>(bytes[1]) == 0xFE) {
+    return true;
+  }
   if (bytes.size() >= 3 && bytes.compare(0, 3, "\xEF\xBB\xBF") == 0) bytes.erase(0, 3);
   UINT codePage = CP_UTF8;
   int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), static_cast<int>(bytes.size()), nullptr, 0);
@@ -70,13 +79,22 @@ void ensureUtf16(const std::wstring& path) {
   }
   std::wstring text(length, L'\0');
   if (length > 0) MultiByteToWideChar(codePage, 0, bytes.data(), static_cast<int>(bytes.size()), &text[0], length);
-  f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-  if (f == INVALID_HANDLE_VALUE) return;
-  DWORD written;
+  // Written next to the ini, then moved over it: the original stays whole if writing fails.
+  const std::wstring temp = path + L".tmp";
+  f = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (f == INVALID_HANDLE_VALUE) return false;
   const unsigned char bom[] = {0xFF, 0xFE};
-  WriteFile(f, bom, sizeof bom, &written, nullptr);
-  WriteFile(f, text.data(), static_cast<DWORD>(text.size() * sizeof(wchar_t)), &written, nullptr);
-  CloseHandle(f);
+  const DWORD size = static_cast<DWORD>(text.size() * sizeof(wchar_t));
+  DWORD written = 0, writtenText = 0;
+  bool ok = WriteFile(f, bom, sizeof bom, &written, nullptr) && written == sizeof bom &&
+            (size == 0 || (WriteFile(f, text.data(), size, &writtenText, nullptr) && writtenText == size));
+  ok = CloseHandle(f) && ok;
+  if (ok) ok = MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+  if (!ok) {
+    log(L"cannot convert %ls to UTF-16 (error %lu)", path.c_str(), GetLastError());
+    DeleteFileW(temp.c_str());
+  }
+  return ok;
 }
 }  // namespace
 
@@ -168,8 +186,8 @@ bool saveSourceSettings(const SourceSettings& input) {
       WriteFile(f, bom, sizeof(bom), &written, nullptr);
       CloseHandle(f);
     }
-  } else {
-    ensureUtf16(ini);
+  } else if (!ensureUtf16(ini)) {
+    return false;
   }
   const struct {
     const wchar_t* section;

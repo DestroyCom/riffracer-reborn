@@ -323,9 +323,32 @@ static void youtubeDrive(const std::wstring& dir) {
     } while (FindNextFileW(find, &stored));
     FindClose(find);
   }
+  // The folder was listed above: saving the settings again empties the listings cache, so
+  // that the listing below asks YouTube again (state of the page as body: same settings).
+  auto relist = [&] {
+    HttpReply current = http("GET", "/api/state", "", false);
+    return current.status == 200 && http("POST", "/api/sources", current.body).status == 200;
+  };
+  CHECK(relist(), "settings saved again (listings cache emptied)");
   SetEnvironmentVariableW(L"FAKE_YTDLP_FAIL", L"1");
+  const std::wstring logPath = dir + L"riffracer-reborn.log";
+  const size_t logBefore = readFile(logPath).size();
+  const std::wstring storedSong = L"Fake Channel - say _hi_ & bye.mp3";
   auto offline = entries(L"R:\\YouTube\\Search\\say _hi_ & bye\\*");
-  CHECK(offline.size() == 1, "yt-dlp failing: stored results listed (got %u entries)",
+  CHECK(offline.size() == 1 && offline[0] == storedSong, "yt-dlp failing: stored results listed (got %u entries)",
+        static_cast<unsigned>(offline.size()));
+  bool refreshFailed = false;
+  for (int i = 0; i < 150 && !refreshFailed; ++i) {
+    std::string log = readFile(logPath);
+    refreshFailed = log.size() > logBefore &&
+                    log.find("yt-dlp failed (exit code 1), stored results used", logBefore) != std::string::npos;
+    if (!refreshFailed) Sleep(100);
+  }
+  CHECK(refreshFailed, "yt-dlp failing: the refresh of the stored results failed (logged)");
+  CHECK(relist(), "settings saved again after the failed refresh");
+  offline = entries(L"R:\\YouTube\\Search\\say _hi_ & bye\\*");
+  CHECK(offline.size() == 1 && offline[0] == storedSong,
+        "yt-dlp failing: stored results still listed after the failed refresh (got %u entries)",
         static_cast<unsigned>(offline.size()));
   CHECK(contains(entries(L"R:\\Jellyfin\\*"), L"Albums"), "yt-dlp failing: Jellyfin still listed");
   SetEnvironmentVariableW(L"FAKE_YTDLP_FAIL", nullptr);
@@ -430,6 +453,12 @@ int main(int argc, char** argv) {
              R"("https://example.com/not-a-playlist"]})")
                 .status == 400,
         "an address without list= is refused");
+  CHECK(http("POST", "/api/youtube",
+             R"({"enabled":true,"searches":["Canalla"],"playlists":["https://example.com/playlist?list=abc"]})")
+                .status == 400,
+        "a playlist address of another site is refused");
+  CHECK(http("GET", "/api/youtube/results?key=s%2Fq%2FCanalla", "", false).status == 403,
+        "YouTube results without the X-Riff-Reborn header refused (they can start yt-dlp)");
   CHECK(http("POST", "/api/youtube",
              R"({"enabled":true,"searches":["Canalla"],"playlists":["https://www.youtube.com/playlist?list=PLtest",)"
              R"("https://www.youtube.com/playlist?list=PLsecond"]})")

@@ -65,6 +65,18 @@ class Locked {
   Locked& operator=(const Locked&) = delete;
 };
 
+// Held by each settings change from reading the current settings to saving them, so that
+// two changes sent at once cannot write back each other's old values.
+SRWLOCK g_updateLock = SRWLOCK_INIT;
+
+class UpdateLocked {
+ public:
+  UpdateLocked() { AcquireSRWLockExclusive(&g_updateLock); }
+  ~UpdateLocked() { ReleaseSRWLockExclusive(&g_updateLock); }
+  UpdateLocked(const UpdateLocked&) = delete;
+  UpdateLocked& operator=(const UpdateLocked&) = delete;
+};
+
 unsigned port() {
   Locked lock;
   return g_port;
@@ -356,6 +368,9 @@ void handle(SOCKET s, const Request& r) {
   }
   if (r.method == "GET" && r.path == "/api/state") return json(s, 200, stateJson());
   if (r.method == "GET" && r.path == "/api/youtube/results") {
+    // It can start yt-dlp: same checks as a change, so that another site cannot open it.
+    if (!allowedChange(r)) return fail(s, 403, "forbidden");
+    if (!sourceSettings().youtubeEnabled) return fail(s, 409, "YouTube is disabled");
     const std::string key = queryParam(r.query, "key");
     if (key.rfind("s/q/", 0) != 0 && key.rfind("p/", 0) != 0) return fail(s, 400, "unknown YouTube listing");
     return json(s, 200, resultsJson(key));
@@ -369,11 +384,13 @@ void handle(SOCKET s, const Request& r) {
 
   if (r.path == "/api/test") return json(s, 200, "{\"results\":" + testJson(withSources(body)) + "}");
   if (r.path == "/api/sources") {
+    UpdateLocked update;
     if (!save(withSources(body))) return fail(s, 500, "cannot write riffracer-reborn.ini");
     log(L"settings saved from the settings page");
     return json(s, 200, stateJson());
   }
   if (r.path == "/api/youtube") {
+    UpdateLocked update;
     SourceSettings settings = sourceSettings();
     settings.youtubeEnabled = body["enabled"].type == json::Value::Type::Bool && body["enabled"].boolean;
     auto list = [](const json::Value& array, bool playlists, std::vector<std::wstring>& out) {
@@ -383,7 +400,7 @@ void handle(SOCKET s, const Request& r) {
         item.erase(0, item.find_first_not_of(L" \t\r\n"));
         item.erase(item.find_last_not_of(L" \t\r\n") + 1);
         if (item.empty()) continue;
-        if (playlists && item.find(L"list=") == std::wstring::npos) return false;
+        if (playlists && !youtube::isPlaylistUrl(toUtf8(item))) return false;
         bool known = false;
         for (const auto& o : out) known = known || lower(o) == lower(item);
         if (!known) out.push_back(item);
@@ -399,7 +416,9 @@ void handle(SOCKET s, const Request& r) {
   if (r.path == "/api/youtube/search") {
     std::wstring query = field(body, "query");
     if (query.empty()) return fail(s, 400, "empty search");
+    UpdateLocked update;
     SourceSettings settings = sourceSettings();
+    if (!settings.youtubeEnabled) return fail(s, 409, "YouTube is disabled");
     // A YouTube address instead of words: a playlist is added to the playlists, a video is
     // saved as a search of its address (one song, its folder named after the video).
     const std::string text = toUtf8(query);

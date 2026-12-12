@@ -36,7 +36,7 @@ body:
     id: setup
     attributes:
       label: Setup / Configuration
-      description: Windows, Linux or Steam Deck; server address if public; mod version (first line of riffracer-reborn.log)
+      description: Windows, Linux or Steam Deck; server address if public; mod version (last "Riff Racer Reborn music mod ... loaded" line of riffracer-reborn.log)
   - type: textarea
     id: log
     attributes:

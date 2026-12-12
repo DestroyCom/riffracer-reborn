@@ -236,7 +236,7 @@ function detectLang() {
 }
 let lang = detectLang(), T = STRINGS[lang];
 const $ = id => document.getElementById(id);
-let state = null, drive = "R", polling = null, shown = null;
+let state = null, drive = "R", polling = null, shown = null, ytQueue = Promise.resolve(true), shownRequest = 0;
 
 function applyLang() {
   T = STRINGS[lang];
@@ -313,14 +313,14 @@ function render(fields) {
   searches.textContent = "";
   for (const q of yt.searches) {
     searches.appendChild(li(q, [[T.show, () => results("s/q/" + q)],
-      [T.remove, () => saveYoutube({ searches: yt.searches.filter(x => x !== q) }), true]]));
+      [T.remove, () => saveYoutube(y => ({ searches: y.searches.filter(x => x !== q) })), true]]));
   }
   $("no-searches").hidden = yt.searches.length > 0;
   const playlists = $("playlists");
   playlists.textContent = "";
   for (const url of yt.playlists) {
     playlists.appendChild(li(url, [[T.show, () => results("p/" + url)],
-      [T.remove, () => saveYoutube({ playlists: yt.playlists.filter(x => x !== url) }), true]]));
+      [T.remove, () => saveYoutube(y => ({ playlists: y.playlists.filter(x => x !== url) })), true]]));
   }
   const tools = state.tools;
   $("tools-line").textContent = tools.installed ? T.toolsVersion + tools.version : T.toolsNone;
@@ -336,8 +336,16 @@ async function load(fields) {
   if (state.tools.busy) setTimeout(() => load(false).catch(() => { }), 1500);
 }
 
-async function saveYoutube(change) {
-  const yt = Object.assign({ enabled: state.youtube.enabled, searches: state.youtube.searches, playlists: state.youtube.playlists }, change);
+// One YouTube change at a time: each one is built from the state left by the previous one,
+// so that a quick second change cannot send back the old value of the first.
+function saveYoutube(change) {
+  const run = () => saveYoutubeNow(change);
+  ytQueue = ytQueue.then(run, run);
+  return ytQueue;
+}
+
+async function saveYoutubeNow(change) {
+  const yt = Object.assign({ enabled: state.youtube.enabled, searches: state.youtube.searches, playlists: state.youtube.playlists }, change(state.youtube));
   try {
     state = await api("POST", "/api/youtube", yt);
     render(false);
@@ -384,15 +392,18 @@ function showResults(key, r) {
 async function results(key, first) {
   clearTimeout(polling);
   shown = null;
+  // A newer Show or search replaces this one: its answers are then dropped.
+  const request = ++shownRequest;
   const status = $("search-status"), list = $("search-results");
   if (!first) { list.textContent = ""; show(status, T.searching, "info"); }
   let r = first;
   try {
     if (!r) r = await api("GET", "/api/youtube/results?key=" + encodeURIComponent(key));
-  } catch (e) { show(status, e.message, "error"); return; }
+  } catch (e) { if (request === shownRequest) show(status, e.message, "error"); return; }
+  if (request !== shownRequest) return;
   if (r.state === "pending") {
     show(status, T.searching, "info");
-    polling = setTimeout(() => results(key), 1000);
+    polling = setTimeout(() => { if (request === shownRequest) results(key); }, 1000);
     return;
   }
   if (r.state === "failed") { show(status, r.error, "error"); return; }
@@ -406,28 +417,32 @@ $("search-form").addEventListener("submit", async ev => {
   if (!query) return;
   clearTimeout(polling);
   shown = null;
+  const request = ++shownRequest;
   $("search-go").disabled = true;
   $("search-results").textContent = "";
   show($("search-status"), T.searching, "info");
   try {
     const r = await api("POST", "/api/youtube/search", { query });
     await load(false);
-    results(r.key, r);
+    if (request === shownRequest) results(r.key, r);
   } catch (e) {
-    show($("search-status"), e.message, "error");
+    if (request === shownRequest) show($("search-status"), e.message, "error");
   } finally {
     $("search-go").disabled = !(state && state.youtube.enabled);
   }
 });
 
-$("yt-enabled").addEventListener("change", () => saveYoutube({ enabled: $("yt-enabled").checked }));
+$("yt-enabled").addEventListener("change", () => {
+  const enabled = $("yt-enabled").checked;
+  saveYoutube(() => ({ enabled }));
+});
 
 $("playlist-form").addEventListener("submit", async ev => {
   ev.preventDefault();
   const url = $("playlist-url").value.trim();
   if (!url) return;
   if (!url.includes("list=")) { show($("yt-status"), T.badPlaylist, "error"); return; }
-  if (await saveYoutube({ playlists: state.youtube.playlists.concat([url]) })) $("playlist-url").value = "";
+  if (await saveYoutube(y => ({ playlists: y.playlists.concat([url]) }))) $("playlist-url").value = "";
 });
 
 $("tools-btn").addEventListener("click", async () => {

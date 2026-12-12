@@ -125,12 +125,14 @@ test("only scores of game mode 0 count", async () => {
   const song = (await send("Track", track("Modes", 1))).json().objectId;
   await send("Score", score(song, "1000001", "Alice", 100));
   await send("Score", { ...score(song, "1000003", "Carol", 999), Mode: 1 });
+  await send("Score", { ...score(song, "1000005", "Eve", 998), Mode: "1" });
+  await send("Score", { ...score(song, "1000006", "Finn", 997), Mode: null });
   const { Mode: _mode, ...noMode } = score(song, "1000004", "Dan", 50);
   await send("Score", noMode);
   const board = (await fresh.inject({ url: `/api/leaderboards/tracks/${song}` })).json();
   assert.deepEqual(board.scores.map((s: { player: string; score: number }) => [s.player, s.score]), [["Alice", 100], ["Dan", 50]]);
   const players = (await fresh.inject({ url: "/api/leaderboards" })).json().players.map((p: { name: string }) => p.name);
-  assert.ok(!players.includes("Carol"));
+  assert.ok(!players.includes("Carol") && !players.includes("Eve") && !players.includes("Finn"));
   await fresh.close();
 });
 

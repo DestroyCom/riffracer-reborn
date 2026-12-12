@@ -89,7 +89,7 @@ export class Leaderboards {
     for (const s of scores) {
       const song = text(s.SongID);
       const owner = ownerOf(s.Owner);
-      if (!song || !owner || num(s.Mode) !== 0) continue;
+      if (!song || !owner || (s.Mode !== undefined && s.Mode !== 0)) continue;
       this.scores.push(s);
       const bySong = best.get(song) ?? new Map<string, ParseObject>();
       best.set(song, bySong);

@@ -134,13 +134,31 @@ bool writeFile(const std::wstring& path, const std::string& text) {
   return false;
 }
 
-void appendFile(const std::wstring& path, const std::string& text) {
+bool appendFile(const std::wstring& path, const std::string& text) {
   HANDLE f = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL,
                          nullptr);
-  if (f == INVALID_HANDLE_VALUE) return;
-  DWORD written;
-  WriteFile(f, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
-  CloseHandle(f);
+  if (f == INVALID_HANDLE_VALUE) return false;
+  DWORD written = 0;
+  bool ok = WriteFile(f, text.data(), static_cast<DWORD>(text.size()), &written, nullptr) && written == text.size();
+  return CloseHandle(f) && ok;
+}
+
+// Adds a fetched song to index.tsv (R:\\YouTube\\Downloaded) unless it is there already.
+// A failure is logged; the next open of the song tries again.
+void indexSong(const std::string& id) {
+  const std::wstring index = config().youtubeDir + L"index.tsv";
+  for (const Video& v : youtube::parseIndex(readFile(index))) {
+    if (v.id == id) return;
+  }
+  Video v{id, id, "", 1};
+  {
+    Locked lock;
+    auto known = g_known.find(id);
+    if (known != g_known.end()) v = known->second;
+  }
+  if (!appendFile(index, youtube::indexLine(v))) {
+    log(L"YouTube: cannot add %hs to index.tsv (error %lu)", id.c_str(), GetLastError());
+  }
 }
 
 std::wstring dirPath(const wchar_t* sub = L"") {
@@ -251,10 +269,12 @@ bool fetchFromYoutube(const std::string& key, const std::string& target, youtube
   } else if (r.exitCode != 0) {
     error = "yt-dlp failed (exit code " + std::to_string(r.exitCode) + ")";
   } else if (youtube::parseListing(r.out, out, error)) {
-    if (!writeFile(resultsPath(key), youtube::serializeVideos(nowUnix(), out.title, out.videos))) {
-      log(L"cannot store the YouTube results of \"%hs\"", key.c_str());
-    }
     remember(out.videos);
+    // The pages and the drive read the stored results only: without them the listing failed.
+    if (!writeFile(resultsPath(key), youtube::serializeVideos(nowUnix(), out.title, out.videos))) {
+      error = "cannot store the results in riffracer-reborn-youtube (error " + std::to_string(GetLastError()) + ")";
+      return false;
+    }
     return true;
   }
   return false;
@@ -356,6 +376,7 @@ std::string listingTarget(const std::string& key) {
 }
 
 void runListing(const Job& job) {
+  if (!sourceSettings().youtubeEnabled) return;  // disabled since it was queued
   youtube::Listing listing;
   std::string error;
   if (fetchFromYoutube(job.key, job.target, listing, error)) {
@@ -371,6 +392,7 @@ void runListing(const Job& job) {
 }
 
 void runSong(const std::string& id) {
+  if (!sourceSettings().youtubeEnabled) return;  // disabled since it was queued
   if (fileExists(songPath(id)) || fileExists(prefetchPath(id))) return;
   std::string error;
   if (fetchSong(id, prefetchPath(id), error)) {
@@ -385,6 +407,7 @@ void runSong(const std::string& id) {
 // Tools installed and updated, saved searches and playlists refreshed.
 void runWarmup() {
   cleanPrefetch();
+  if (!sourceSettings().youtubeEnabled) return;  // disabled since it was queued
   std::string error;
   if (!toolsReady(error)) return;
   youtube::tools::updateIfDue();
@@ -617,6 +640,7 @@ class YoutubeSource : public Source {
       return result;
     }
     if (songUsable(file)) {
+      indexSong(id);  // repairs an index line that could not be written before
       result.ok = true;
       result.status = 200;
       return result;
@@ -639,13 +663,7 @@ class YoutubeSource : public Source {
     }
     releaseSong(id);
     if (!ok) return result;
-    Video v{id, id, "", 1};
-    {
-      Locked lock;
-      auto known = g_known.find(id);
-      if (known != g_known.end()) v = known->second;
-    }
-    appendFile(config().youtubeDir + L"index.tsv", youtube::indexLine(v));
+    indexSong(id);
     result.ok = true;
     result.status = 200;
     return result;
