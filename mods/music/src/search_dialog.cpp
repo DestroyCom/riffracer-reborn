@@ -168,6 +168,13 @@ HWND gameWindow() {
   return search.found;
 }
 
+// Brings the game back once the window is closed, without waiting for its window thread:
+// ShowWindowAsync and SetForegroundWindow only post to it.
+void backToGame(HWND game) {
+  if (IsIconic(game)) ShowWindowAsync(game, SW_RESTORE);
+  SetForegroundWindow(game);
+}
+
 std::optional<std::wstring> runWindow(const std::function<bool(const std::wstring&, std::wstring&)>& run) {
   const Texts& t = texts();
   HINSTANCE instance = nullptr;
@@ -212,9 +219,11 @@ std::optional<std::wstring> runWindow(const std::function<bool(const std::wstrin
   AdjustWindowRectEx(&frame, style, FALSE, exStyle);
   const int frameWidth = frame.right - frame.left, frameHeight = frame.bottom - frame.top;
 
-  HWND owner = gameWindow();
+  // Not owned by a game window of another thread, which waits for this one (see settings_dialog.cpp).
+  HWND game = gameWindow();
+  HWND owner = game && GetWindowThreadProcessId(game, nullptr) == GetCurrentThreadId() ? game : nullptr;
   RECT area;
-  if (!owner || !GetWindowRect(owner, &area)) SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
+  if (!game || !GetWindowRect(game, &area)) SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
   const int x = area.left + (area.right - area.left - frameWidth) / 2;
   const int y = area.top + (area.bottom - area.top - frameHeight) / 2;
 
@@ -274,6 +283,8 @@ std::optional<std::wstring> runWindow(const std::function<bool(const std::wstrin
   if (ownerWasEnabled) {
     EnableWindow(owner, TRUE);
     SetForegroundWindow(owner);
+  } else if (game && !owner) {
+    backToGame(game);
   }
   if (IsWindow(window)) DestroyWindow(window);
   DeleteObject(state.font);

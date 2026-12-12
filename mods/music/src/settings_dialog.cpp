@@ -429,6 +429,13 @@ HWND gameWindow() {
   return search.found;
 }
 
+// Brings the game back once the window is closed, without waiting for its window thread:
+// ShowWindowAsync and SetForegroundWindow only post to it.
+void backToGame(HWND game) {
+  if (IsIconic(game)) ShowWindowAsync(game, SW_RESTORE);
+  SetForegroundWindow(game);
+}
+
 bool run() {
   const Texts& t = texts();
   HINSTANCE instance = nullptr;
@@ -474,9 +481,14 @@ bool run() {
   AdjustWindowRectEx(&frame, style, FALSE, exStyle);
   const int width = frame.right - frame.left, height = frame.bottom - frame.top;
 
-  HWND owner = gameWindow();
+  // The game lists folders on a worker thread while its window thread waits for the result.
+  // A window of another thread must then neither own this one nor be disabled from here: both
+  // wait for that window thread, which waits for us (the game froze for good). The game
+  // cannot be used meanwhile anyway.
+  HWND game = gameWindow();
+  HWND owner = game && GetWindowThreadProcessId(game, nullptr) == GetCurrentThreadId() ? game : nullptr;
   RECT area;
-  if (!owner || !GetWindowRect(owner, &area)) SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
+  if (!game || !GetWindowRect(game, &area)) SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
   const int x = area.left + (area.right - area.left - width) / 2;
   const int y = area.top + (area.bottom - area.top - height) / 2;
 
@@ -585,6 +597,8 @@ bool run() {
   if (ownerWasEnabled) {
     EnableWindow(owner, TRUE);
     SetForegroundWindow(owner);
+  } else if (game && !owner) {
+    backToGame(game);
   }
   if (IsWindow(window)) DestroyWindow(window);
   // A test still running posts to a window that no longer exists: its message is dropped.
