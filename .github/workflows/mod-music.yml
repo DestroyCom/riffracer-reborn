@@ -40,11 +40,11 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake \
             -DCMAKE_BUILD_TYPE=Release -DMOD_VERSION="$version"
           cmake --build mods/music/build
-      - name: Unit tests (JSON reader, file names, YouTube data)
+      - name: Unit tests (portable parts of the mod)
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -Imods/music/src -o unit \
             mods/music/test/unit.cpp mods/music/src/json.cpp mods/music/src/names.cpp \
-            mods/music/src/youtube_data.cpp
+            mods/music/src/youtube_data.cpp mods/music/src/parse_octane.cpp
           ./unit
       - name: Build the test program
         run: |

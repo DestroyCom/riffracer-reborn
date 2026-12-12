@@ -8,6 +8,7 @@
 
 #include "json.h"
 #include "names.h"
+#include "parse_octane.h"
 #include "youtube_data.h"
 
 static int g_failures = 0;
@@ -22,6 +23,41 @@ static int g_failures = 0;
   } while (0)
 
 using mod::json::Value;
+
+// Synthetic ParseOctane.dll: the address slot between its neighbouring strings.
+static std::string fakeParseOctane(const std::string& url, bool withAfter = true) {
+  std::string slot = url;
+  slot.resize(32, '\0');
+  return std::string("MZ\x90\0junk", 8) + std::string("system\0\0", 8) + slot +
+         (withAfter ? std::string("User\0", 5) : std::string("Xser\0", 5)) + "more junk";
+}
+
+static void parseOctaneTests() {
+  namespace po = mod::parseoctane;
+  std::string dll = fakeParseOctane("https://parseapi.back4app.com");
+  const size_t size = dll.size();
+  CHECK(po::findSlot(dll).has_value(), "original DLL: slot found");
+  CHECK(po::patch(dll, "http://127.0.0.1:5146"), "original DLL: patched");
+  CHECK(po::readUrl(dll) == "http://127.0.0.1:5146", "patched address read back");
+  CHECK(dll.size() == size, "size unchanged");
+  CHECK(dll.substr(*po::findSlot(dll) + 21, 11) == std::string(11, '\0'), "rest of the slot zeroed");
+
+  std::string other = fakeParseOctane("http://other.example.com:8080");
+  CHECK(po::findSlot(other).has_value() && po::readUrl(other) == "http://other.example.com:8080",
+        "already patched DLL: slot found from the markers");
+
+  std::string none = "no markers here at all";
+  CHECK(!po::findSlot(none).has_value(), "unknown file: no slot");
+  CHECK(!po::patch(none, "http://127.0.0.1:5146") && none == "no markers here at all", "unknown file left untouched");
+
+  std::string bad = fakeParseOctane("https://parseapi.back4app.com", false);
+  CHECK(!po::findSlot(bad).has_value(), "unexpected layout: no slot");
+
+  std::string again = fakeParseOctane("https://parseapi.back4app.com");
+  CHECK(!po::patch(again, "http://abcdefghijklmnopqrst.ex:1"), "32-character address refused");
+  CHECK(!po::patch(again, "http://a/b"), "address with a path refused");
+  CHECK(po::readUrl(again) == "https://parseapi.back4app.com", "refused patch leaves the DLL unchanged");
+}
 
 int main() {
   Value v;
@@ -172,6 +208,8 @@ int main() {
     ok = yt::parseListing(R"({"id":"live9","title":"Live","duration":null,"is_live":true})", single, error);
     CHECK(ok && single.videos.empty() && single.title == "Live", "single live video is left out");
   }
+
+  parseOctaneTests();
 
   printf("%d failure(s)\n", g_failures);
   return g_failures == 0 ? 0 : 1;
