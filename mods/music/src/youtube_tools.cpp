@@ -160,7 +160,9 @@ std::wstring version() {
   return v;
 }
 
-bool install(const std::function<void(const std::wstring&)>& progress, std::string& error) {
+namespace {
+
+bool installTools(bool withYtdlp, const std::function<void(const std::wstring&)>& progress, std::string& error) {
   ReentryGuard guard;
   AcquireSRWLockExclusive(&g_installLock);
   struct Unlock {
@@ -181,7 +183,7 @@ bool install(const std::function<void(const std::wstring&)>& progress, std::stri
                  "ffmpeg-master-latest-win64-gpl.zip"}
           : Tool{base + L"/ffmpeg.zip", base + L"/checksums.sha256", "ffmpeg.zip"};
 
-  if (!exists(ytdlp())) {
+  if (withYtdlp && !exists(ytdlp())) {
     progress(L"Downloading yt-dlp...");
     log(L"downloading yt-dlp from %ls", ytdlpTool.url.c_str());
     const std::wstring part = ytdlp() + L".part";
@@ -220,9 +222,19 @@ bool install(const std::function<void(const std::wstring&)>& progress, std::stri
       return false;
     }
   }
-  log(L"YouTube tools installed");
+  log(withYtdlp ? L"YouTube tools installed" : L"ffmpeg installed");
   progress(L"");
   return true;
+}
+
+}  // namespace
+
+bool install(const std::function<void(const std::wstring&)>& progress, std::string& error) {
+  return installTools(true, progress, error);
+}
+
+bool installFfmpeg(const std::function<void(const std::wstring&)>& progress, std::string& error) {
+  return installTools(false, progress, error);
 }
 
 }  // namespace mod::youtube::tools

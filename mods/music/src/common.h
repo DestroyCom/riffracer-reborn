@@ -60,6 +60,11 @@ bool saveSourceSettings(const SourceSettings& settings);
 network::NetworkSettings savedNetworkSettings();
 bool saveNetworkSettings(const network::NetworkSettings& settings);
 
+// [audio] resample: songs above 44.1 kHz handed to the game resampled (see resample.h).
+// Can change while the game runs (settings page).
+bool resampleEnabled();
+bool saveResample(bool enabled);
+
 void log(const wchar_t* format, ...);
 
 // Small RAII lock on a CRITICAL_SECTION (no dependency on the C++ thread library).

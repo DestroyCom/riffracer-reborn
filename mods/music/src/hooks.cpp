@@ -14,6 +14,7 @@
 
 #include "common.h"
 #include "relay.h"
+#include "resample.h"
 #include "vfs.h"
 
 namespace mod::hooks {
@@ -215,6 +216,14 @@ void noteAudioFile(const wchar_t* name, DWORD access, DWORD disposition) {
   relay::audioFileOpened(std::wstring(full, n));
 }
 
+// A song above 44.1 kHz opened for reading: its resampled copy (see resample.h), if any.
+std::optional<std::wstring> resampledCopy(const wchar_t* name, DWORD access, DWORD disposition) {
+  if (!name || ReentryGuard::active() || !audio::mayNeedResampling(name) || !resampleEnabled()) return std::nullopt;
+  const DWORD writeAccess = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
+  if ((access & writeAccess) || disposition != OPEN_EXISTING) return std::nullopt;
+  return audio::resampled(name);
+}
+
 HANDLE openVirtual(const std::wstring& serverPath, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa,
                    DWORD disposition, DWORD flags) {
   const DWORD writeAccess = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
@@ -237,6 +246,7 @@ HANDLE openVirtual(const std::wstring& serverPath, DWORD access, DWORD share, LP
     return INVALID_HANDLE_VALUE;
   }
   noteAudioFile(local->c_str(), access, OPEN_EXISTING);
+  if (auto copy = audio::resampled(*local)) local = copy;
   return lowest(oCreateFileW)(local->c_str(), access, share | FILE_SHARE_READ, sa, OPEN_EXISTING, flags, nullptr);
 }
 
@@ -271,6 +281,9 @@ HANDLE WINAPI hCreateFileW(LPCWSTR name, DWORD access, DWORD share, LPSECURITY_A
   auto path = virtualPath(name);
   if (!path) {
     noteAudioFile(name, access, disposition);
+    if (auto copy = resampledCopy(name, access, disposition)) {
+      return oCreateFileW[M](copy->c_str(), access, share, sa, disposition, flags, templ);
+    }
     return oCreateFileW[M](name, access, share, sa, disposition, flags, templ);
   }
   return openVirtual(*path, access, share, sa, disposition, flags);
@@ -286,6 +299,9 @@ HANDLE WINAPI hCreateFileA(LPCSTR name, DWORD access, DWORD share, LPSECURITY_AT
   auto path = virtualPath(wide.c_str());
   if (!path) {
     noteAudioFile(wide.c_str(), access, disposition);
+    if (auto copy = resampledCopy(wide.c_str(), access, disposition)) {
+      return lowest(oCreateFileW)(copy->c_str(), access, share, sa, disposition, flags, templ);
+    }
     return oCreateFileA[M](name, access, share, sa, disposition, flags, templ);
   }
   return openVirtual(*path, access, share, sa, disposition, flags);

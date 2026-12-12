@@ -45,7 +45,7 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -Imods/music/src -o unit \
             mods/music/test/unit.cpp mods/music/src/json.cpp mods/music/src/names.cpp \
             mods/music/src/youtube_data.cpp mods/music/src/parse_octane.cpp \
-            mods/music/src/parse_query.cpp mods/music/src/network_config.cpp mods/music/src/parse_store.cpp mods/music/src/track_hash.cpp
+            mods/music/src/parse_query.cpp mods/music/src/network_config.cpp mods/music/src/parse_store.cpp mods/music/src/track_hash.cpp mods/music/src/audio_info.cpp
           ./unit
       - name: Build the test program
         run: |
@@ -113,6 +113,8 @@ jobs:
           port=5146
           server1=http://127.0.0.1:1
           server2=http://127.0.0.1:5199
+          [audio]
+          resample=1
           EOF
           mkdir -p tools/good tools/stage/ffmpeg-test/bin
           cp work/fake-ytdlp.exe tools/good/yt-dlp.exe

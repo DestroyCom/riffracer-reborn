@@ -27,6 +27,8 @@ add_library(xinput1_3 SHARED
   src/network_config.cpp
   src/parse_store.cpp
   src/track_hash.cpp
+  src/audio_info.cpp
+  src/resample.cpp
   src/jellyfin.cpp
   src/server_source.cpp
   src/youtube_data.cpp

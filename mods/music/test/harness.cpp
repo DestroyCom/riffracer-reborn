@@ -494,6 +494,31 @@ static void offlineChecks(const std::wstring& dir) {
         "offline: tracks saved on this PC");
 }
 
+// A 96 kHz FLAC file (STREAMINFO only, then fake frames), for the resampling checks.
+static std::wstring writeHiResFlac(const std::wstring& dir) {
+  std::string flac = std::string("fLaC\x00\x00\x00\x22", 8);
+  std::string info(34, '\0');
+  info[10] = static_cast<char>(96000 >> 12);
+  info[11] = static_cast<char>((96000 >> 4) & 0xff);
+  info[12] = static_cast<char>((96000 & 15) << 4 | 0x02);
+  flac += info + "FRAMES";
+  const std::wstring path = dir + L"HiRes.flac";
+  if (FILE* f = _wfopen(path.c_str(), L"wb")) {
+    fwrite(flac.data(), 1, flac.size(), f);
+    fclose(f);
+  }
+  return path;
+}
+
+static std::string firstBytesOf(const std::wstring& path) {
+  FILE* f = _wfopen(path.c_str(), L"rb");
+  if (!f) return "";
+  char buffer[64];
+  size_t n = fread(buffer, 1, sizeof buffer, f);
+  fclose(f);
+  return std::string(buffer, n);
+}
+
 int main(int argc, char** argv) {
   WSADATA wsa;
   WSAStartup(MAKEWORD(2, 2), &wsa);
@@ -767,6 +792,20 @@ int main(int argc, char** argv) {
   if (f) fclose(f);
 
   youtubeDrive(dir);
+
+  // [audio] resample=1, ffmpeg installed with the YouTube tools: a 96 kHz song is opened as
+  // its 44.1 kHz copy (the fake ffmpeg writes "RESAMPLED:" + the input).
+  {
+    const std::wstring flac = writeHiResFlac(dir);
+    const std::string opened = firstBytesOf(flac);
+    CHECK(opened.rfind("RESAMPLED:fLaC", 0) == 0, "resampling: 96 kHz FLAC opened as its 44.1 kHz copy (\"%s\")",
+          opened.substr(0, 14).c_str());
+    CHECK(readFile(dir + L"riffracer-reborn-tools\\fake-ytdlp.log").find("[-ar] [44100]") != std::string::npos,
+          "resampling: ffmpeg asked for 44100 Hz");
+    CHECK(firstBytesOf(flac).rfind("RESAMPLED:fLaC", 0) == 0, "resampling: copy opened again from the cache");
+    HttpReply audio = http("GET", "/api/state");
+    CHECK(has(audio.body, "\"audio\":{\"resample\":true,\"ffmpeg\":true}"), "resampling: shown on the settings page");
+  }
 
   // Regular files keep working.
   std::wstring tmp = dir + L"regular-file.txt";

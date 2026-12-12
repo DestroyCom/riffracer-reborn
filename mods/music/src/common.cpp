@@ -12,6 +12,7 @@ namespace mod {
 namespace {
 Config g_config;
 SourceSettings g_settings;
+volatile LONG g_resample = 0;  // [audio] resample
 CRITICAL_SECTION g_settingsLock;
 CRITICAL_SECTION g_logLock;
 bool g_logReady = false;
@@ -193,6 +194,7 @@ void loadConfig(HMODULE self) {
   if (port >= 1024 && port <= 65000) g_config.webPort = static_cast<unsigned>(port);
   g_config.webBrowser = trim(readIni(ini, L"web", L"browser", L"1")) != L"0";
   g_config.network = readNetwork(ini);
+  g_resample = trim(readIni(ini, L"audio", L"resample", L"0")) == L"1" ? 1 : 0;
 
   std::wstring letter = trim(readIni(ini, L"drive", L"letter", L"R"));
   if (!letter.empty() && iswalpha(letter[0])) g_config.driveLetter = towupper(letter[0]);
@@ -376,6 +378,14 @@ std::string sha256File(const std::wstring& path) {
   if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
   CloseHandle(f);
   return hex;
+}
+
+bool resampleEnabled() { return InterlockedCompareExchange(&g_resample, 0, 0) != 0; }
+
+bool saveResample(bool enabled) {
+  if (!WritePrivateProfileStringW(L"audio", L"resample", enabled ? L"1" : L"0", g_config.iniPath.c_str())) return false;
+  InterlockedExchange(&g_resample, enabled ? 1 : 0);
+  return true;
 }
 
 }  // namespace mod

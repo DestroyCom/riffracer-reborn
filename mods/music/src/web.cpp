@@ -16,6 +16,7 @@
 //                              address added to the playlists; fetched in the background
 //   GET  /api/youtube/results?key=s/q/<query>|p/<url>
 //   POST /api/tools/install, /api/tools/update
+//   POST /api/audio            {resample}: saved; installs ffmpeg alone when it is missing
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -182,6 +183,33 @@ std::string toolsJson() {
          ",\"message\":" + json::quote(g_toolsMessage) + "}";
 }
 
+std::string audioJson() {
+  const DWORD a = GetFileAttributesW(youtube::tools::ffmpeg().c_str());
+  const bool ffmpeg = a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+  return std::string("{\"resample\":") + (resampleEnabled() ? "true" : "false") +
+         ",\"ffmpeg\":" + (ffmpeg ? "true" : "false") + "}";
+}
+
+DWORD WINAPI toolsThread(void* param);
+
+// Starts the tools thread: param nullptr updates, 1 installs the YouTube tools, 2 ffmpeg alone.
+bool startTools(void* param) {
+  {
+    Locked lock;
+    if (g_toolsBusy) return false;
+    g_toolsBusy = true;
+    g_toolsMessage.clear();
+  }
+  HANDLE thread = CreateThread(nullptr, 0, toolsThread, param, 0, nullptr);
+  if (!thread) {
+    Locked lock;
+    g_toolsBusy = false;
+    return false;
+  }
+  CloseHandle(thread);
+  return true;
+}
+
 std::string stateJson() {
   const SourceSettings s = sourceSettings();
   std::string out = "{\"drive\":" + str(std::wstring(1, config().driveLetter));
@@ -190,6 +218,7 @@ std::string stateJson() {
   out += ",\"server\":{\"url\":" + str(s.serverUrl) + ",\"token\":" + str(s.token) + "}";
   out += std::string(",\"youtube\":{\"enabled\":") + (s.youtubeEnabled ? "true" : "false") +
          ",\"searches\":" + strings(s.youtubeSearches) + ",\"playlists\":" + strings(s.youtubePlaylists) + "}";
+  out += ",\"audio\":" + audioJson();
   out += ",\"tools\":" + toolsJson() + "}";
   return out;
 }
@@ -240,9 +269,12 @@ std::string resultsJson(const std::string& key) {
 DWORD WINAPI toolsThread(void* param) {
   ReentryGuard guard;
   const bool install = param != nullptr;
+  const bool ffmpegOnly = param == reinterpret_cast<void*>(2);
   std::string error;
   bool ok = true;
-  if (install || !youtube::tools::installed()) {
+  if (ffmpegOnly) {
+    ok = youtube::tools::installFfmpeg([](const std::wstring&) {}, error);
+  } else if (install || !youtube::tools::installed()) {
     ok = youtube::tools::install([](const std::wstring&) {}, error);
   } else {
     ok = youtube::tools::update();
@@ -383,21 +415,17 @@ void handle(SOCKET s, const Request& r) {
     return json(s, 200, resultsJson("s/q/" + toUtf8(query)));
   }
   if (r.path == "/api/tools/install" || r.path == "/api/tools/update") {
-    {
-      Locked lock;
-      if (g_toolsBusy) return fail(s, 409, "busy");
-      g_toolsBusy = true;
-      g_toolsMessage.clear();
-    }
     void* install = r.path == "/api/tools/install" ? reinterpret_cast<void*>(1) : nullptr;
-    HANDLE thread = CreateThread(nullptr, 0, toolsThread, install, 0, nullptr);
-    if (!thread) {
-      Locked lock;
-      g_toolsBusy = false;
-      return fail(s, 500, "cannot start");
-    }
-    CloseHandle(thread);
+    if (!startTools(install)) return fail(s, 409, "busy");
     return json(s, 200, "{\"tools\":" + toolsJson() + "}");
+  }
+  if (r.path == "/api/audio") {
+    const bool resample = body["resample"].isBool() && body["resample"].boolean;
+    if (!saveResample(resample)) return fail(s, 500, "cannot write riffracer-reborn.ini");
+    log(L"resampling of songs above 44.1 kHz %ls from the settings page", resample ? L"on" : L"off");
+    const DWORD a = GetFileAttributesW(youtube::tools::ffmpeg().c_str());
+    if (resample && (a == INVALID_FILE_ATTRIBUTES || (a & FILE_ATTRIBUTE_DIRECTORY))) startTools(reinterpret_cast<void*>(2));
+    return json(s, 200, "{\"audio\":" + audioJson() + ",\"tools\":" + toolsJson() + "}");
   }
   fail(s, 404, "not found");
 }
