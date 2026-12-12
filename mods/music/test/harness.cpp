@@ -455,7 +455,7 @@ static void relayChecks(const std::wstring& dir) {
   HttpReply track = httpTo(relayPort, "POST", "/classes/Track",
                            R"({"Artist":"","Title":"Untagged","TitleStripped":"untagged","Plays":1})", false, "");
   const size_t idAt = track.body.find("\"objectId\":\"");
-  const std::string trackId = idAt == std::string::npos ? "" : track.body.substr(idAt + 13, 10);
+  const std::string trackId = idAt == std::string::npos ? "" : track.body.substr(idAt + 12, 10);
   HttpReply stored = httpTo(5199, "GET", "/classes/Track/" + trackId, "", false, "");
   CHECK(track.status == 201 && has(stored.body, "\"AudioSha256\":\"" + songSha + "\""),
         "relay: created track carries the SHA-256 of its audio file (%s)", stored.body.c_str());
