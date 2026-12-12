@@ -10,7 +10,6 @@ import { Leaderboards } from "./stats.js";
  *
  * - GET /api/leaderboards: tracks (most played first) and players (most first places);
  * - GET /api/leaderboards/tracks/:id: ranking of a track;
- * - GET /api/leaderboards/players/:id: best scores of a player;
  * - GET /api/players/:id: player profile shown by `/players/<id>` (profile.ts).
  */
 export const leaderboardsModule: ServerModule = {
@@ -34,11 +33,6 @@ export const leaderboardsModule: ServerModule = {
     app.get<{ Params: { id: string } }>("/api/leaderboards/tracks/:id", async (req, reply) => {
       const result = boards().track(req.params.id);
       return result ? reply.headers(json).send(result) : reply.code(404).send({ error: "Track not found." });
-    });
-
-    app.get<{ Params: { id: string } }>("/api/leaderboards/players/:id", async (req, reply) => {
-      const result = boards().player(req.params.id);
-      return result ? reply.headers(json).send(result) : reply.code(404).send({ error: "Player not found." });
     });
 
     app.get<{ Params: { id: string } }>("/api/players/:id", async (req, reply) => {

@@ -88,20 +88,21 @@ test("track ranking: best score per player", async () => {
   assert.equal((await get("/api/leaderboards/tracks/nope")).status, 404);
 });
 
-test("player page: scores and ranks", async () => {
+test("player profile: scores and ranks", async () => {
   const { body: overview } = await get("/api/leaderboards");
   const alice = overview.players[0].id;
   assert.match(alice, /^[A-Za-z0-9_-]{12}$/);
-  const { body } = await get(`/api/leaderboards/players/${alice}`);
+  const { body } = await get(`/api/players/${alice}`);
   assert.equal(body.player.name, "Alice-renamed");
   assert.deepEqual(
-    body.scores.map((s: { title: string; rank: number; entries: number }) => [s.title, s.rank, s.entries]).sort(),
+    body.scores.map((s: { title: string; rank: number; players: number }) => [s.title, s.rank, s.players]).sort(),
     [
       ["Song A", 2, 2],
       ["Song B", 1, 1],
     ],
   );
-  assert.equal((await get("/api/leaderboards/players/nope")).status, 404);
+  assert.equal((await get("/api/players/nope")).status, 404);
+  assert.equal((await get(`/api/leaderboards/players/${alice}`)).status, 404, "old endpoint removed");
 });
 
 test("player ids are stable across restarts", async () => {

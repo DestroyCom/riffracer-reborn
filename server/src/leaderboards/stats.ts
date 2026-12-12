@@ -199,9 +199,4 @@ export class Leaderboards {
       .filter((p) => p.entries > 0)
       .sort((a, b) => b.firsts - a.firsts || b.podiums - a.podiums || b.entries - a.entries || a.name.localeCompare(b.name));
   }
-
-  player(id: string): { player: PlayerSummary; scores: PlayerEntry[] } | undefined {
-    const player = this.playerList().find((p) => p.id === id);
-    return player ? { player, scores: this.entriesOf(id) } : undefined;
-  }
 }

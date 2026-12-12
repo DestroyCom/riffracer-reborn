@@ -77,7 +77,7 @@ Paint names per car and pack index, and the three colours (`col0`, `col1`, `col2
 - **Game data tables** (car names, paint names and colours, XP thresholds) live in one server file, `server/src/leaderboards/game-data.ts`, as plain constants with a comment on their origin. No game file is read at runtime.
 - **Linking profiles to scores**: `Profile_Steam.SystemID` = `Score.Owner` = `ghost_v18.user` (same `getUniqueOnlineID`). A test covers a player with a profile and no score, and the reverse.
 - **`Mode`**: scores with `Mode` other than `0` (or missing, treated as 0) are excluded from profiles and leaderboards alike.
-- **Links**: every player name on `/leaderboards` and `/tracks` links to `/players/<id>`; `/leaderboards#player/<id>` redirects there. The old endpoint `/api/leaderboards/players/:id` stays for compatibility.
+- **Links**: every player name on `/leaderboards` and `/tracks` links to `/players/<id>`; `/leaderboards#player/<id>` redirects there. The old endpoint `/api/leaderboards/players/:id` was removed once nothing used it.
 - **i18n**: English and French, as every page.
 
 ## Visual design
