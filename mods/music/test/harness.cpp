@@ -547,6 +547,21 @@ int main(int argc, char** argv) {
   CHECK(pageState.status == 200 && has(pageState.body, "\"searches\":[\"Canalla\"]") &&
             has(pageState.body, "\"youtube\":{\"enabled\":true"),
         "settings page: saved search and YouTube on (status %d)", pageState.status);
+
+  // Game servers: [network] server1 is closed, server2 is the fake server.
+  HttpReply net = http("GET", "/api/network", "", false);
+  CHECK(has(net.body, "\"mode\":\"server\",\"active\":\"http://127.0.0.1:5199\"") &&
+            has(net.body, "{\"server\":\"http://127.0.0.1:1\",\"result\":\"unreachable\"}"),
+        "servers: the first one that answers is used (%s)", net.body.c_str());
+  net = http("POST", "/api/network", "{\"servers\":[\"http://127.0.0.1:5199/\"],\"offline\":true,\"offlineOnly\":false}");
+  wchar_t second[256];
+  GetPrivateProfileStringW(L"network", L"server2", L"none", second, 256, ini.c_str());
+  wchar_t first[256];
+  GetPrivateProfileStringW(L"network", L"server1", L"", first, 256, ini.c_str());
+  CHECK(net.status == 200 && std::wstring(first) == L"http://127.0.0.1:5199" && std::wstring(second) == L"none",
+        "servers: list saved from the settings page (%d)", net.status);
+  net = http("POST", "/api/network", "{\"servers\":[\"ftp://x\"]}");
+  CHECK(net.status == 400, "servers: invalid address refused (%d)", net.status);
   DWORD before = GetTickCount();
   auto settingsDir = listDir(L"R:\\Settings\\*");
   CHECK(settingsDir.size() == 2 && GetTickCount() - before < 2000, "R:\\Settings is an empty folder, listed at once");

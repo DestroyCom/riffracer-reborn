@@ -299,6 +299,7 @@ DWORD WINAPI hGetFileAttributesA(LPCSTR name) {
 
 template <int M>
 BOOL WINAPI hGetFileAttributesExW(LPCWSTR name, GET_FILEEX_INFO_LEVELS level, LPVOID info) {
+  if (name && !ReentryGuard::active() && wcsstr(name, L"ParseOctane")) log(L"attributes of %ls", name);
   auto path = virtualPath(name);
   if (!path) return oGetFileAttributesExW[M](name, level, info);
   auto entry = vfs::stat(*path);

@@ -34,6 +34,7 @@
 #include "common.h"
 #include "http_server.h"
 #include "json.h"
+#include "relay.h"
 #include "sources.h"
 #include "vfs.h"
 #include "web.h"
@@ -115,6 +116,17 @@ void json(SOCKET s, int status, const std::string& body) { respond(s, status, "a
 void fail(SOCKET s, int status, const std::string& error) { json(s, status, "{\"error\":" + json::quote(error) + "}"); }
 
 // --- Page data ----------------------------------------------------------------------
+
+// Server list as saved (applied at the next launch) and the relay as it runs now.
+std::string networkJson() {
+  const network::NetworkSettings n = savedNetworkSettings();
+  std::string servers = "[";
+  for (size_t i = 0; i < n.servers.size(); ++i) servers += (i ? "," : "") + json::quote(toUtf8(n.servers[i]));
+  servers += "]";
+  return std::string("{\"enabled\":") + (n.enabled ? "true" : "false") + ",\"servers\":" + servers +
+         ",\"offline\":" + (n.offline ? "true" : "false") + ",\"offlineOnly\":" + (n.offlineOnly ? "true" : "false") +
+         ",\"relay\":" + relay::stateJson() + "}";
+}
 
 std::string str(const std::wstring& s) { return json::quote(toUtf8(s)); }
 
@@ -272,6 +284,7 @@ void handle(SOCKET s, const Request& r) {
   }
   if (!allowedApi(r)) return fail(s, 403, "forbidden");
   if (r.method == "GET" && r.path == "/api/state") return json(s, 200, stateJson());
+  if (r.method == "GET" && r.path == "/api/network") return json(s, 200, networkJson());
   if (r.method == "GET" && r.path == "/api/youtube/results") {
     if (!sourceSettings().youtubeEnabled) return fail(s, 409, "YouTube is disabled");
     const std::string key = queryParam(r.query, "key");
@@ -290,6 +303,22 @@ void handle(SOCKET s, const Request& r) {
     if (!save(withSources(body))) return fail(s, 500, "cannot write riffracer-reborn.ini");
     log(L"settings saved from the settings page");
     return json(s, 200, stateJson());
+  }
+  if (r.path == "/api/network") {
+    network::NetworkSettings n = savedNetworkSettings();
+    n.servers.clear();
+    for (const json::Value& v : body["servers"].array) {
+      std::wstring url = fromUtf8(v.str());
+      while (!url.empty() && (url.back() == L'/' || url.back() == L' ')) url.pop_back();
+      while (!url.empty() && url.front() == L' ') url.erase(0, 1);
+      const std::wstring l = lower(url);
+      if (l.rfind(L"http://", 0) != 0 && l.rfind(L"https://", 0) != 0) return fail(s, 400, "invalid server address");
+      n.servers.push_back(url);
+    }
+    n.offline = !body["offline"].isBool() || body["offline"].boolean;
+    n.offlineOnly = body["offlineOnly"].isBool() && body["offlineOnly"].boolean;
+    if (!saveNetworkSettings(n)) return fail(s, 500, "cannot write riffracer-reborn.ini");
+    return json(s, 200, networkJson());
   }
   if (r.path == "/api/youtube") {
     UpdateLocked update;

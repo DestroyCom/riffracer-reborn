@@ -196,6 +196,15 @@ std::wstring prepareCopy(const std::wstring& original, unsigned port) {
     log(L"relay off: cannot write %ls", copy.c_str());
     return L"";
   }
+  // Same dates as the original: the runtime may compare them with what it found while probing.
+  WIN32_FILE_ATTRIBUTE_DATA info;
+  if (GetFileAttributesExW(original.c_str(), GetFileExInfoStandard, &info)) {
+    HANDLE f = CreateFileW(copy.c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f != INVALID_HANDLE_VALUE) {
+      SetFileTime(f, &info.ftCreationTime, &info.ftLastAccessTime, &info.ftLastWriteTime);
+      CloseHandle(f);
+    }
+  }
   return copy;
 }
 

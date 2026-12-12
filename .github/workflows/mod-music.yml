@@ -111,7 +111,8 @@ jobs:
           browser=0
           [network]
           port=5146
-          server1=http://127.0.0.1:5199
+          server1=http://127.0.0.1:1
+          server2=http://127.0.0.1:5199
           EOF
           mkdir -p tools/good tools/stage/ffmpeg-test/bin
           cp work/fake-ytdlp.exe tools/good/yt-dlp.exe
