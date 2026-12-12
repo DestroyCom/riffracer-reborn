@@ -84,8 +84,8 @@ The game lists folders and opens audio files (MP3, OGG, FLAC, WAV) with its own 
 
 Two kinds of sources:
 
-- **Personal sources, in the mod (C++, `mods/music`)**: the player's own Jellyfin server, configured in `riffracer-reborn.ini` and queried directly by the mod. The player's credentials stay on their computer, and a Jellyfin server reachable only on the player's local network works. Sources: `mods/music/src/jellyfin.cpp`.
-- **Shared sources, on the server (TypeScript, `server/src/music`)**: a library shared by the host with the players of a server (`GET /music/list`, `GET /music/file`, protected by `MUSIC_TOKEN`). Its folders appear on the drive next to the personal sources. Sources that need server-side processing (YouTube search, conversion) belong here.
+- **Personal sources, in the mod (C++, `mods/music`)**: the player's own Jellyfin server, configured in `riffracer-reborn.ini` and queried directly by the mod. The player's credentials stay on their computer, and a Jellyfin server reachable only on the player's local network works. Sources: `mods/music/src/jellyfin.cpp`. YouTube is also a personal source: searches, playlists and downloads run on the player's PC with yt-dlp and ffmpeg (`mods/music/src/youtube_source.cpp`).
+- **Shared sources, on the server (TypeScript, `server/src/music`)**: a library shared by the host with the players of a server (`GET /music/list`, `GET /music/file`, protected by `MUSIC_TOKEN`). Its folders appear on the drive next to the personal sources. Sources that need server-side processing (conversion) belong here.
 
 ```
 Game ─► mod (DLL) ─► player's Jellyfin                       (personal)
@@ -103,7 +103,7 @@ Adding a personal source means implementing `mod::sources::Source` (`mods/music/
 
 Constraints:
 - **Credentials**: the player's credentials (Jellyfin password or API key) are only sent to the player's Jellyfin server and never written to the mod log. Credentials of shared sources stay on the server.
-- **Terms of service**: each source must comply with the terms of the service it uses. For YouTube in particular, this must be checked before any implementation.
+- **Terms of service**: downloading from YouTube is against YouTube's terms of service. The YouTube source is therefore opt-in and off by default, runs only on the player's PC (never on a server, never for other players), uses no account and supports no private content. The tools are downloaded from their official releases and checked against the published SHA-256 sums.
 - **Mod loading**: the game loads `XINPUT1_3.dll` from its own folder first. A DLL with this name placed next to `Game.exe` is therefore loaded automatically and forwards controller calls to the Windows DLL. Steam file verification does not remove it, since it is not part of the game.
 
 ## Game constraints

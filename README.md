@@ -15,7 +15,7 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 | Directory | Content |
 |---|---|
 | [`server/`](server) | Server (TypeScript): game API and website, split into modules |
-| [`mods/`](mods) | Mods running inside the game: [music mod](mods/music) (each player's own Jellyfin; YouTube planned) |
+| [`mods/`](mods) | Mods running inside the game: [music mod](mods/music) (each player's own Jellyfin; YouTube, opt-in) |
 | [`docs/`](docs) | [Architecture](docs/architecture.md), [design system](docs/DESIGN.md), [in-game texts and mod naming](docs/IN-GAME.md), design brief |
 
 ## Features
@@ -26,7 +26,7 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 | Website: project page and `ParseOctane.dll` patcher | Available |
 | Docker image (amd64, arm64) | Available |
 | Jellyfin library in game, configured by each player ([music mod](mods/music)) | Experimental |
-| YouTube in game | Planned |
+| YouTube in game | Experimental (opt-in, Windows) |
 | Leaderboards (stored scores, daily and weekly charts, `/leaderboards` page) | Experimental |
 | Shared tracks (reused by every player, `/tracks` page) | Experimental |
 | Player profiles (`/players/<id>` page: level, car, records, created tracks) | Experimental |
