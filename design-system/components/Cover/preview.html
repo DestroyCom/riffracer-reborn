@@ -1,0 +1,33 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  html,body{margin:0;height:288px;background:var(--background);overflow:hidden}
+  .cover{position:relative;width:960px;height:288px}
+  .art{position:absolute;left:440px;top:0;width:520px;height:288px}
+  .lane{fill:var(--secondary)}
+  .road{fill:var(--riff-crimson)}
+  .pink{fill:var(--riff-pink)}
+  .mag{fill:none;stroke:var(--riff-magenta);stroke-width:var(--space-6);stroke-linejoin:miter}
+  .cyan{fill:none;stroke:var(--riff-cyan);stroke-width:var(--space-4);stroke-linejoin:miter}
+  .streak{fill:var(--riff-orange)}
+  .text{position:absolute;left:40px;bottom:40px;max-width:420px}
+  .name{margin:0;font-family:var(--font-satoshi);font-weight:900;font-size:64px;line-height:.95;letter-spacing:0.08em;text-transform:uppercase;color:var(--foreground)}
+  .tag{margin:16px 0 0;font-family:var(--font-satoshi);font-weight:500;font-size:14px;line-height:20px;letter-spacing:0.4em;text-transform:uppercase;color:var(--muted-foreground)}
+</style></head>
+<body><div class="cover">
+<svg class="art" viewBox="0 0 520 288" aria-hidden="true">
+  <!-- slanted lanes: the key art's road seen from above, in plum / crimson / pink -->
+  <polygon class="lane" points="120,-8 232,-8 152,296 40,296"/>
+  <polygon class="road" points="248,-8 344,-8 264,296 168,296"/>
+  <polygon class="pink" points="360,-8 392,-8 312,296 280,296"/>
+  <polygon class="lane" points="408,-8 528,-8 528,296 328,296"/>
+  <!-- the logo's double chevron, magenta then cyan, pointing forward -->
+  <polyline class="mag" points="296,72 376,144 296,216"/>
+  <polyline class="cyan" points="236,96 288,144 236,192"/>
+  <!-- exhaust streaks -->
+  <rect class="streak" x="96" y="138" width="112" height="4"/>
+  <rect class="streak" x="140" y="150" width="72" height="4"/>
+</svg>
+<div class="text"><h1 class="name">Riff Racer<br>Reborn</h1><p class="tag">Race your music</p></div>
+</div></body></html>

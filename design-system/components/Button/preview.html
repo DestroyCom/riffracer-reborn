@@ -1,0 +1,15 @@
+<!-- @dsCard group="Actions" height=150 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  const row = h("div", {className:"flex flex-wrap items-center gap-3"},
+    h(S.Button, {style:{boxShadow:"var(--glow-magenta)"}}, "Lancer la course"),
+    ["secondary","outline","ghost","destructive","link"].map(v => h(S.Button, {key:v, variant:v}, {secondary:"Rejouer", outline:"Changer de morceau", ghost:"Options", destructive:"Supprimer", link:"Voir le classement"}[v])));
+  return h("div", {className:"flex flex-col gap-4"}, row, h("div",{className:"flex items-center gap-3"},
+    h(S.Button,{size:"sm"},"Petit"), h(S.Button,{size:"lg"},"Grand"), h(S.Button,{size:"icon","aria-label":"Pause"},"II"), h(S.Button,{disabled:true},"Analyse en cours…")));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

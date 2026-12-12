@@ -1,0 +1,14 @@
+<!-- @dsCard group="Data" height=230 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  const rows = [["1","NightDriver","1 248 530","4:12.08"],["2","Vex","1 197 004","4:13.51"],["3","Antoine","1 102 870","4:15.22"]];
+  return h(S.Table,{className:"w-[520px]"}, h(S.TableCaption,null,"Classement — Nightcall (Normal)"),
+    h(S.TableHeader,null,h(S.TableRow,null,h(S.TableHead,null,"#"),h(S.TableHead,null,"Joueur"),h(S.TableHead,{className:"text-right"},"Score"),h(S.TableHead,{className:"text-right"},"Temps"))),
+    h(S.TableBody,null, rows.map(r => h(S.TableRow,{key:r[0]}, h(S.TableCell,null,r[0]), h(S.TableCell,{className:"font-medium"},r[1]), h(S.TableCell,{className:"text-right tabular-nums"},r[2]), h(S.TableCell,{className:"text-right tabular-nums"},r[3])))));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

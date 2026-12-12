@@ -1,0 +1,14 @@
+<!-- @dsCard group="Layout" height=230 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  return h(S.Accordion,{type:"single",collapsible:true,defaultValue:"a",className:"w-[420px]"},
+    h(S.AccordionItem,{value:"a"}, h(S.AccordionTrigger,null,"Audio"), h(S.AccordionContent,null,"Volume de la musique, des effets et latence du casque.")),
+    h(S.AccordionItem,{value:"b"}, h(S.AccordionTrigger,null,"Génération de piste"), h(S.AccordionContent,null,"Sensibilité aux basses, densité des obstacles.")),
+    h(S.AccordionItem,{value:"c"}, h(S.AccordionTrigger,null,"Contrôles"), h(S.AccordionContent,null,"Clavier, manette, inversion de l'axe.")));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

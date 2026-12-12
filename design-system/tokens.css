@@ -1,0 +1,276 @@
+/* Riff Racer Reborn — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --riff-magenta: #ff3dff; /* Magenta du « R » (échantillonné sur le logo). Couleur signature. Sur fond clair, 2,85:1 seulement : jamais pour du texte en thème clair, utilisez `primary`. */
+  --riff-cyan: #32cdd5; /* Cyan du chevron intérieur du « R ». Second accent : focus, sélection, éléments « vitesse ». 10,5:1 sur `riff-night`. */
+  --riff-pink: #d80084; /* Rose néon de la piste. Fonds de mise en avant avec texte blanc (4,9:1). Pas pour du texte sur fond sombre (3:1). */
+  --riff-crimson: #a8003c; /* Cramoisi des bords de piste. Décor uniquement (illustrations, cover), jamais d'état d'erreur. */
+  --riff-orange: #ff6316; /* Orange des flammes du réacteur. Boost, combo, avertissements (`warning` en sombre). */
+  --riff-teal: #70afbe; /* Bleu-gris de la carrosserie. Décor et séries de graphiques. */
+  --riff-night: #14000c; /* Nuit prune, la teinte dominante du fond de l'image. = `background` en sombre. */
+  --riff-plum: #3c0030; /* Prune des ombres de la piste. = `secondary` en sombre. */
+  --background: var(--riff-night); /* Fond de page. Porte `foreground`. Thème sombre par défaut : le jeu vit la nuit. */
+  --foreground: #fff0fc; /* Texte principal sur `background`, `card`, `popover` (18:1 dans les deux thèmes). */
+  --card: #200014; /* Fond des Card, un cran au-dessus de `background` (contrairement à StroyBot où card = background). */
+  --card-foreground: var(--foreground); /* Texte dans une Card. */
+  --popover: #200014; /* Fond des Popover, Select, DropdownMenu. */
+  --popover-foreground: var(--foreground); /* Texte des popovers et menus. */
+  --primary: var(--riff-magenta); /* Action principale : bouton par défaut, badge, onglet actif, barre de Progress. Magenta du logo en sombre (7,1:1), magenta assombri en clair (6,9:1 avec blanc). */
+  --primary-foreground: var(--riff-night); /* Texte et icônes sur `primary`. */
+  --secondary: var(--riff-plum); /* Actions secondaires, piste de Progress, ligne sélectionnée. */
+  --secondary-foreground: var(--foreground); /* Texte sur `secondary`. */
+  --muted: #2a001e; /* Fonds discrets : TabsList, zones vides. */
+  --muted-foreground: #c9a3bf; /* Texte secondaire (descriptions, aides, métadonnées). ≥ 6,6:1 sur `background`, `card` et `muted`. */
+  --accent: var(--riff-plum); /* Survol des éléments ghost/outline et items de menu. */
+  --accent-foreground: var(--foreground); /* Texte sur `accent`. */
+  --destructive: #e8304a; /* Suppressions et erreurs. Rouge rosé, distinct du `riff-pink` décoratif. ⚠ Le bouton destructive écrit en blanc pur : 4,2:1 en sombre (OK pour le libellé 14px medium des boutons, pas pour un paragraphe). */
+  --destructive-foreground: #ffffff; /* Texte sur `destructive`. */
+  --success: #2fd08a; /* Course terminée, record battu, import réussi. */
+  --success-foreground: var(--riff-night); /* Texte sur `success`. */
+  --warning: var(--riff-orange); /* Avertissements (fichier lourd, BPM non détecté). Orange des flammes. */
+  --warning-foreground: var(--riff-night); /* Texte sur `warning`. */
+  --border: var(--riff-plum); /* Bordure décorative par défaut (`* { border-border }`), séparateurs, tables, pointillés des emplacements vides. */
+  --input: #9a4a8a; /* Bordure des champs (Input, Textarea, SelectTrigger). ≥ 3:1 sur le fond dans les deux thèmes. */
+  --ring: var(--riff-cyan); /* Anneau de focus (3px, 50 %). Cyan du logo : le focus se repère d'un coup d'œil sur le magenta. */
+  --chart-1: var(--riff-magenta); /* Série 1 des graphiques (votre course). */
+  --chart-2: var(--riff-cyan); /* Série 2 (fantôme / record). */
+  --chart-3: var(--riff-orange); /* Série 3. */
+  --chart-4: var(--riff-pink); /* Série 4. */
+  --chart-5: var(--riff-teal); /* Série 5. */
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05); /* Boutons et champs. */
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1); /* Card. */
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); /* Popover, Select, DropdownMenu. */
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1); /* Dialog, Sheet. */
+  --glow-magenta: 0 0 0 1px rgb(255 61 255 / 0.6), 0 0 24px 0 rgb(255 61 255 / 0.45); /* Halo néon : UN élément par écran (CTA « Lancer la course », morceau sélectionné). Jamais sur du texte courant. */
+  --glow-cyan: 0 0 0 1px rgb(50 205 213 / 0.6), 0 0 24px 0 rgb(50 205 213 / 0.4); /* Halo cyan : record personnel, fantôme, état « boost ». */
+}
+[data-theme="light"] {
+  --riff-magenta: #ff3dff;
+  --riff-cyan: #32cdd5;
+  --riff-pink: #d80084;
+  --riff-crimson: #a8003c;
+  --riff-orange: #ff6316;
+  --riff-teal: #70afbe;
+  --riff-night: #14000c;
+  --riff-plum: #3c0030;
+  --background: #fff7fd;
+  --foreground: #200014;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: #ffffff;
+  --popover-foreground: var(--foreground);
+  --primary: #a200a2;
+  --primary-foreground: #ffffff;
+  --secondary: #f7ddf0;
+  --secondary-foreground: var(--riff-plum);
+  --muted: #f6e6f1;
+  --muted-foreground: #7a3a6c;
+  --accent: #f7ddf0;
+  --accent-foreground: var(--riff-plum);
+  --destructive: #c8102e;
+  --destructive-foreground: #ffffff;
+  --success: #0e7a4a;
+  --success-foreground: #ffffff;
+  --warning: #b23c00;
+  --warning-foreground: #ffffff;
+  --border: #eed3e7;
+  --input: #a0628f;
+  --ring: #0b7c84;
+  --chart-1: #a200a2;
+  --chart-2: #0b7c84;
+  --chart-3: #b23c00;
+  --chart-4: var(--riff-pink);
+  --chart-5: #4e8796;
+  --glow-magenta: 0 0 0 1px rgb(162 0 162 / 0.5), 0 0 16px 0 rgb(162 0 162 / 0.25);
+  --glow-cyan: 0 0 0 1px rgb(11 124 132 / 0.5), 0 0 16px 0 rgb(11 124 132 / 0.25);
+}
+:root {
+  --spacing: 0.25rem; /* Unité de base (1 pas = 4px). */
+  --space-1: 0.25rem; /* `gap-1` — icône + texte dans un badge. */
+  --space-2: 0.5rem; /* `gap-2` — icône + label dans un bouton, le pas le plus courant. */
+  --space-3: 0.75rem; /* `px-3`, `gap-3` — champs, petits boutons, lignes de liste. */
+  --space-4: 1rem; /* `p-4` — popovers, dialogues. */
+  --space-6: 1.5rem; /* `p-6`, `gap-6` — intérieur des Card. */
+  --space-8: 2rem; /* `gap-8` — séparation de sections. */
+  --space-10: 2.5rem; /* `py-10` — marges d'écran. */
+  --radius: 0.5rem; /* Rayon de base (= `rounded-lg`). */
+  --radius-sm: 4px; /* `rounded-sm` — items de menu, onglets. */
+  --radius-md: 6px; /* `rounded-md` — boutons, champs, badges. */
+  --radius-lg: 8px; /* `rounded-lg` — dialogues, emplacements pointillés. */
+  --radius-xl: 12px; /* `rounded-xl` — Card. */
+  --radius-full: 9999px; /* Avatar, Switch, Progress. */
+  --font-satoshi: "Satoshi", system-ui, sans-serif;
+  --text-display: 900 60px/1 var(--font-satoshi); /* `text-6xl font-black uppercase tracking-[0.12em]` — nom du jeu, écran titre. Capitales espacées pour rappeler le logotype large de Riff Racer. */
+  --text-tagline: 500 14px/20px var(--font-satoshi); /* `text-sm font-medium uppercase tracking-[0.4em]` — accroche sous le display (« RACE YOUR MUSIC »), surtitres d'écran. */
+  --text-h1: 700 36px/40px var(--font-satoshi); /* `text-4xl font-bold` — titre d'écran (Bibliothèque, Résultats). */
+  --text-h2: 700 30px/36px var(--font-satoshi); /* `text-3xl font-bold` — titre de section. */
+  --text-h3: 700 24px/32px var(--font-satoshi); /* `text-2xl font-bold` — titre de bloc. */
+  --text-title: 600 20px/28px var(--font-satoshi); /* `text-xl font-semibold` — titres de cartes (nom du morceau). */
+  --text-subtitle: 500 18px/28px var(--font-satoshi); /* `text-lg font-medium` — DialogTitle, SheetTitle. */
+  --text-body-lg: 400 16px/24px var(--font-satoshi); /* `text-base` — menus du jeu, texte des pages publiques. */
+  --text-body: 400 14px/20px var(--font-satoshi); /* `text-sm` — défaut des boutons, tables, champs. */
+  --text-label: 500 14px/14px var(--font-satoshi); /* `text-sm font-medium leading-none` — Label, boutons. */
+  --text-caption: 400 12px/16px var(--font-satoshi); /* `text-xs` — métadonnées (artiste, durée, BPM). */
+  --text-caption-strong: 500 12px/16px var(--font-satoshi); /* `text-xs font-medium` — Badge. */
+  --text-score: 900 48px/1 var(--font-satoshi); /* `text-5xl font-black tabular-nums` — score, temps, rang en fin de course. Toujours en chiffres tabulaires. */
+}
+.display {
+  font-family: var(--font-satoshi);
+  font-size: 60px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+.tagline {
+  font-family: var(--font-satoshi);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.4em;
+}
+.h1 {
+  font-family: var(--font-satoshi);
+  font-size: 36px;
+  line-height: 40px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.h2 {
+  font-family: var(--font-satoshi);
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.h3 {
+  font-family: var(--font-satoshi);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.title {
+  font-family: var(--font-satoshi);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.subtitle {
+  font-family: var(--font-satoshi);
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.body-lg {
+  font-family: var(--font-satoshi);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-satoshi);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-satoshi);
+  font-size: 14px;
+  line-height: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.caption {
+  font-family: var(--font-satoshi);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.caption-strong {
+  font-family: var(--font-satoshi);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.score {
+  font-family: var(--font-satoshi);
+  font-size: 48px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("fonts/Satoshi-Light.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("fonts/Satoshi-LightItalic.woff2") format("woff2");
+  font-weight: 300;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("fonts/Satoshi-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("fonts/Satoshi-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("fonts/Satoshi-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("fonts/Satoshi-MediumItalic.woff2") format("woff2");
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("fonts/Satoshi-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("fonts/Satoshi-BoldItalic.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("fonts/Satoshi-Black.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("fonts/Satoshi-BlackItalic.woff2") format("woff2");
+  font-weight: 900;
+  font-style: italic;
+  font-display: swap;
+}

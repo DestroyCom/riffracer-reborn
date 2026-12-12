@@ -1,0 +1,15 @@
+<!-- @dsCard group="Overlays" height=340 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6 flex flex-wrap items-center gap-3"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  return h(S.Sheet,{defaultOpen:true,modal:false},
+    h(S.SheetTrigger,{asChild:true},h(S.Button,{variant:"outline"},"File d'attente")),
+    h(S.SheetContent,null, h(S.SheetHeader,null, h(S.SheetTitle,null,"File d'attente"),
+      h(S.SheetDescription,null,"Les prochains morceaux du mode Marathon.")),
+      h("div",{className:"px-4 text-sm text-muted-foreground"},"2. Turbo Killer · 3. Resonance")));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

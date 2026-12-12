@@ -1,0 +1,13 @@
+<!-- @dsCard group="Overlays" height=220 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-satoshi)}</style></head>
+<body><div id="root" class="p-6 items-start"></div>
+<script>
+const h = React.createElement; const S = window.RiffRacer; const F = React.Fragment;
+function App() {
+  return h(S.Popover,{defaultOpen:true},
+    h(S.PopoverTrigger,{asChild:true},h(S.Button,{variant:"outline"},"Infos du morceau")),
+    h(S.PopoverContent,{align:"start"}, h("div",{className:"grid gap-1"}, h("p",{className:"text-sm font-medium"},"128 BPM · 4:18"), h("p",{className:"text-xs text-muted-foreground"},"Analysé le 30 nov. 2026."))));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>

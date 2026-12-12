@@ -3,3 +3,7 @@ dist/
 *.dll
 .env
 downloads/
+.vscode/
+# Design system: no artwork of the original game, no font files (Satoshi: Fontshare).
+design-system/assets/**/*.png
+design-system/fonts/
