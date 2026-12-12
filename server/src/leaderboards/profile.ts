@@ -178,7 +178,7 @@ export function buildProfile(
     }
 
     // Most played genre: computed from the races finished on this server (the game's
-    // FavouriteGenre is not reliable); the game's value only without any race.
+    // FavouriteGenre is not reliable); the game's value only without any finished race.
     const perGenre = new Map<string, number>();
     for (const [song, f] of finishes) {
       const genre = text(tracks.get(song)?.Genre);
@@ -186,7 +186,7 @@ export function buildProfile(
     }
     const genre =
       [...perGenre.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ??
-      (finishes.size === 0 ? text(game?.FavouriteGenre) || null : null);
+      (perGenre.size === 0 ? text(game?.FavouriteGenre) || null : null);
 
     // Most played song: the game's FavouriteSong ("Title\nArtist"), linked to the track of
     // this server with the same title and artist; else the track with the most races.

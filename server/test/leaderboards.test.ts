@@ -64,6 +64,9 @@ test("overview: tracks by plays, players by first places", async () => {
   assert.equal(a.duration, 201);
   assert.equal(a.tempo, 120);
   assert.equal(body.tracks[2].best, null);
+  // The uploader is linked by the same opaque id as the player (Alice uploaded and played).
+  const alice = body.players.find((p: { name: string }) => p.name === "Alice-renamed").id;
+  assert.equal(a.uploaderId, alice);
 
   assert.deepEqual(
     body.players.map((p: { name: string; firsts: number; entries: number }) => [p.name, p.firsts, p.entries]),

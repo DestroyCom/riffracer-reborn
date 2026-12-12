@@ -24,6 +24,8 @@ export interface TrackSummary {
   artist: string;
   genre: string;
   uploader: string;
+  /** Opaque public id of the uploader (never the account id), null when unknown. */
+  uploaderId: string | null;
   /** Song length in seconds. */
   duration: number;
   /** Beats per minute. */
@@ -89,6 +91,7 @@ export class Leaderboards {
     for (const s of scores) {
       const song = text(s.SongID);
       const owner = ownerOf(s.Owner);
+      // Mode 0, or no Mode at all: "1", null or any other value is another game mode.
       if (!song || !owner || (s.Mode !== undefined && s.Mode !== 0)) continue;
       this.scores.push(s);
       const bySong = best.get(song) ?? new Map<string, ParseObject>();
@@ -140,6 +143,7 @@ export class Leaderboards {
       artist: text(t.Artist),
       genre: text(t.Genre),
       uploader: text(t.Uploader),
+      uploaderId: ownerOf(t.UploaderID) ? this.playerId(ownerOf(t.UploaderID)) : null,
       duration: Math.round(num(t.Span)),
       tempo: Math.round(num(t.Tempo)),
       plays: num(t.Plays),

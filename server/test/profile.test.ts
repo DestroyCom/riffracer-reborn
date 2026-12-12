@@ -118,6 +118,17 @@ test("invalid game values", () => {
   assert.equal(profileOf(DEST, { profiles: [profile({ DriverLevel: 47 })] })?.profile?.xpToNext, null);
 });
 
+test("genre: the game's genre when no finished race decides", () => {
+  const zero = [
+    score("canalla", DEST, "Dest", 90000, 0, "2026-12-03T10:00:00.000Z"),
+    score("anti", DEST, "Dest", 50000, 0, "2026-12-02T10:00:00.000Z"),
+    score("boom", DEST, "Dest", 40000, 1, "2026-12-02T09:00:00.000Z"),
+  ];
+  assert.equal(profileOf(DEST, { scores: zero })?.highlights?.genre, "dance"); // boom: 1 race against 0
+  const none = zero.slice(0, 2);
+  assert.equal(profileOf(DEST, { scores: none, profiles: [profile({ FavouriteGenre: "rock" })] })?.highlights?.genre, "rock");
+});
+
 test("unknown id", () => {
   const boards = new Leaderboards(tracks, scores, SECRET);
   assert.equal(buildProfile(boards, { profiles: [], ghosts: [], tracks }, "nope"), undefined);

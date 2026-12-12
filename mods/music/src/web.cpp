@@ -1,9 +1,10 @@
 // Settings page: a small HTTP server on 127.0.0.1, one thread per connection.
 //
 // Only this PC can connect. Other web sites open in the browser cannot use it either:
-// the Host header must name 127.0.0.1 or localhost (DNS rebinding), and every request that
-// changes something carries an X-Riff-Reborn header, which a page of another origin cannot
-// send without a CORS preflight that this server never accepts.
+// the Host header must name 127.0.0.1 or localhost (DNS rebinding), and every /api/ request,
+// reading or changing, carries an X-Riff-Reborn header, which a page of another origin cannot
+// send without a CORS preflight that this server never accepts, nor add to a link or a
+// navigation (GET /api/state returns the passwords; GET /api/youtube/results starts work).
 //
 // Routes (JSON unless noted):
 //   GET  /                     the page (HTML)
@@ -352,7 +353,8 @@ bool allowedHost(const Request& r) {
   return h == "127.0.0.1:" + p || h == "localhost:" + p;
 }
 
-bool allowedChange(const Request& r) {
+// Every /api/ request: the X-Riff-Reborn header, and the page's own origin if any.
+bool allowedApi(const Request& r) {
   if (r.headers.find("x-riff-reborn") == r.headers.end()) return false;
   auto origin = r.headers.find("origin");
   if (origin == r.headers.end()) return true;
@@ -366,17 +368,15 @@ void handle(SOCKET s, const Request& r) {
   if (r.method == "GET" && (r.path == "/" || r.path == "/index.html")) {
     return respond(s, 200, "text/html; charset=utf-8", kPage);
   }
+  if (!allowedApi(r)) return fail(s, 403, "forbidden");
   if (r.method == "GET" && r.path == "/api/state") return json(s, 200, stateJson());
   if (r.method == "GET" && r.path == "/api/youtube/results") {
-    // It can start yt-dlp: same checks as a change, so that another site cannot open it.
-    if (!allowedChange(r)) return fail(s, 403, "forbidden");
     if (!sourceSettings().youtubeEnabled) return fail(s, 409, "YouTube is disabled");
     const std::string key = queryParam(r.query, "key");
     if (key.rfind("s/q/", 0) != 0 && key.rfind("p/", 0) != 0) return fail(s, 400, "unknown YouTube listing");
     return json(s, 200, resultsJson(key));
   }
   if (r.method != "POST") return fail(s, 404, "not found");
-  if (!allowedChange(r)) return fail(s, 403, "forbidden");
 
   json::Value body;
   std::string error;

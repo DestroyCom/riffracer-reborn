@@ -326,7 +326,7 @@ static void youtubeDrive(const std::wstring& dir) {
   // The folder was listed above: saving the settings again empties the listings cache, so
   // that the listing below asks YouTube again (state of the page as body: same settings).
   auto relist = [&] {
-    HttpReply current = http("GET", "/api/state", "", false);
+    HttpReply current = http("GET", "/api/state");
     return current.status == 200 && http("POST", "/api/sources", current.body).status == 200;
   };
   CHECK(relist(), "settings saved again (listings cache emptied)");
@@ -352,6 +352,15 @@ static void youtubeDrive(const std::wstring& dir) {
         static_cast<unsigned>(offline.size()));
   CHECK(contains(entries(L"R:\\Jellyfin\\*"), L"Albums"), "yt-dlp failing: Jellyfin still listed");
   SetEnvironmentVariableW(L"FAKE_YTDLP_FAIL", nullptr);
+
+  // Values that start and end with a quote, double or single, are read back with it.
+  CHECK(http("POST", "/api/youtube/search", R"({"query":"'single'"})").status == 200, "search between single quotes");
+  bool quoted = false;
+  for (int i = 1; i <= 9 && !quoted; ++i) {
+    GetPrivateProfileStringW(L"youtube", (L"search" + std::to_wstring(i)).c_str(), L"", saved, 256, ini.c_str());
+    quoted = std::wstring(saved) == L"'single'";
+  }
+  CHECK(quoted, "single quotes kept in riffracer-reborn.ini");
 
   CHECK(!fileExists(dir + L"riffracer-reborn-cache\\" + std::wstring(id.begin(), id.end()) + L".mp3"),
         "YouTube songs are not in the trimmed cache");
@@ -400,6 +409,17 @@ int main(int argc, char** argv) {
   if (argc > 1 && std::string(argv[1]) == "--youtube-off") {
     auto root = listDir(L"R:\\*");
     CHECK(!root.empty() && !contains(root, L"YouTube"), "YouTube disabled: no YouTube folder");
+    // Nor from the settings page: a saved listing or a search asks nothing from YouTube.
+    g_webPort = GetPrivateProfileIntW(L"web", L"port", 5145, (dir + L"riffracer-reborn.ini").c_str());
+    HttpReply state;
+    for (int i = 0; i < 50 && state.status != 200; ++i) {
+      state = http("GET", "/api/state");
+      if (state.status != 200) Sleep(100);
+    }
+    CHECK(state.status == 200, "YouTube disabled: settings page served (status %d)", state.status);
+    CHECK(http("GET", "/api/youtube/results?key=s%2Fq%2FCanalla").status == 409, "YouTube disabled: no results asked");
+    CHECK(http("POST", "/api/youtube/search", R"({"query":"Canalla"})").status == 409,
+          "YouTube disabled: no search sent");
     printf("%d failure(s)\n", g_failures);
     if (g_ci && g_failures) printf("::error title=%d failed check(s)::%s\n", g_failures, g_failed.c_str() + 3);
     return g_failures == 0 ? 0 : 1;
@@ -417,9 +437,11 @@ int main(int argc, char** argv) {
   g_webPort = GetPrivateProfileIntW(L"web", L"port", 5145, ini.c_str());
   HttpReply pageState;
   for (int i = 0; i < 50 && pageState.status != 200; ++i) {
-    pageState = http("GET", "/api/state", "", false);
+    pageState = http("GET", "/api/state");
     if (pageState.status != 200) Sleep(100);
   }
+  // A link or a navigation from another site cannot carry the header: the passwords are not read.
+  CHECK(http("GET", "/api/state", "", false).status == 403, "settings not read without the X-Riff-Reborn header");
   CHECK(pageState.status == 200 && has(pageState.body, "\"searches\":[\"Canalla\"]") &&
             has(pageState.body, "\"youtube\":{\"enabled\":true"),
         "settings page: saved search and YouTube on (status %d)", pageState.status);

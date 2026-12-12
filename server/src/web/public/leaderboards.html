@@ -241,7 +241,7 @@ function stats(items) {
   return el(
     "div",
     { class: "stats" },
-    items.map(([label, value]) => el("div", { class: "stat" }, el("span", { class: "eyebrow", text: t(label) }), el("span", { class: "stat__value", text: value }))),
+    items.map(([label, value]) => el("div", { class: "stat" }, el("span", { class: "eyebrow", text: t(label) }), value instanceof Node ? el("span", { class: "stat__value" }, value) : el("span", { class: "stat__value", text: value }))),
   );
 }
 
@@ -334,7 +334,7 @@ function renderTrack(data) {
     ["track.plays", fmt(track.plays)],
     ["track.week", fmt(track.playsWeekly)],
     ...(track.genre ? [["track.genre", track.genre]] : []),
-    ...(track.uploader ? [["track.uploader", track.uploader]] : []),
+    ...(track.uploader ? [["track.uploader", track.uploaderId ? playerLink(track.uploaderId, track.uploader) : track.uploader]] : []),
   ]);
   const content = !scores.length
     ? message(t("empty.scores"))
