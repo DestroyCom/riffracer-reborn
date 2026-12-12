@@ -626,9 +626,12 @@ class YoutubeSource : public Source {
     return songPath(key.substr(2));
   }
 
-  bool permanentFileUsable(const std::string& /*key*/, const std::wstring& file) override {
+  bool permanentFileUsable(const std::string& key, const std::wstring& file) override {
     ReentryGuard guard;
-    return songUsable(file);
+    if (!songUsable(file)) return false;
+    // A song opened again: repairs an index line that could not be written before.
+    if (key.rfind("v/", 0) == 0) indexSong(key.substr(2));
+    return true;
   }
 
   http::Result download(const std::string& key, const std::wstring& file) override {
