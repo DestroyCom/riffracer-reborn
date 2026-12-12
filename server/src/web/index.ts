@@ -63,6 +63,7 @@ function renderModsPage(html: string, info: { publicUrl: string; musicSources: s
  *   when the archive is present (Docker image);
  * - `/tracks`: tracks converted by the players;
  * - `/leaderboards`: leaderboards, loaded from the leaderboards module API;
+ * - `/ideas`: how to suggest ideas and report bugs (GitHub Discussions and Issues);
  * - `/players/<id>`: player profile, loaded from `/api/players/<id>` (one page for every id).
  */
 export const webModule: ServerModule = {
@@ -86,6 +87,7 @@ export const webModule: ServerModule = {
       }),
       "/tracks": versionAssets(read("tracks.html"), versions),
       "/leaderboards": versionAssets(read("leaderboards.html"), versions),
+      "/ideas": versionAssets(read("ideas.html"), versions),
     };
 
     for (const [url, body] of Object.entries(pages)) {

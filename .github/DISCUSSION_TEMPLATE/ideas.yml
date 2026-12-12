@@ -1,0 +1,31 @@
+title: "[Idea] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! English or French, as you prefer / Merci pour l'idée ! En anglais ou en français, comme vous voulez.
+        Messages are public: no password, token or private server address.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / Domaine
+      options:
+        - Game server / Serveur de jeu
+        - Music mod (Jellyfin, YouTube) / Mod musique
+        - Tracks and leaderboards / Pistes et classements
+        - Web site / Site web
+        - Other / Autre
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea / L'idée
+      description: What should change or be added? / Qu'est-ce qui devrait changer ou être ajouté ?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why / Pourquoi
+      description: What would it make possible or easier? / Qu'est-ce que ça permettrait ou faciliterait ?

@@ -163,3 +163,14 @@ test("the music mod archive is served when present", async () => {
   const without = await buildApp(testConfig({}));
   assert.equal((await without.inject({ url: "/downloads/riffracer-reborn-music-mod.zip" })).statusCode, 404);
 });
+
+test("the ideas page sends ideas and bugs to GitHub, and every page links to it", async () => {
+  const ideas = await app.inject({ method: "GET", url: "/ideas" });
+  assert.equal(ideas.statusCode, 200);
+  assert.ok(ideas.body.includes("/discussions/new?category=ideas"));
+  assert.ok(ideas.body.includes("/issues/new?template=bug_report.yml"));
+  for (const url of ["/", "/connect", "/mods", "/tracks", "/leaderboards", "/players/abc123def456"]) {
+    const page = await app.inject({ method: "GET", url });
+    assert.ok(page.body.includes('href="/ideas"'), url);
+  }
+});

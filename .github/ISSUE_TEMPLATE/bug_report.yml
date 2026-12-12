@@ -1,0 +1,45 @@
+name: Bug report / Signaler un bug
+description: Something does not work as described / Quelque chose ne marche pas comme décrit
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or French, as you prefer / En anglais ou en français, comme vous voulez.
+        Issues are public: remove passwords, tokens and private server addresses from logs before posting.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / Domaine
+      options:
+        - Game connection (ParseOctane.dll) / Connexion du jeu
+        - Game server / Serveur de jeu
+        - Music mod (Jellyfin, YouTube) / Mod musique
+        - Web site / Site web
+        - Other / Autre
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did / Ce que vous avez fait
+      placeholder: "1. ...\n2. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, what you expected / Ce qui s'est passé, ce qui était attendu
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Setup / Configuration
+      description: Windows, Linux or Steam Deck; server address if public; mod version (first line of riffracer-reborn.log)
+  - type: textarea
+    id: log
+    attributes:
+      label: Log / Journal
+      description: Music mod only, riffracer-reborn.log next to Game.exe (relevant lines) / Mod musique uniquement
+      render: text

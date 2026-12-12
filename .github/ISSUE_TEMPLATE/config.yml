@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Suggest an idea / Proposer une idée
+    url: https://github.com/DestroyCom/riffracer-reborn/discussions/new?category=ideas
+    about: Ideas go to Discussions, where everyone can vote / Les idées vont dans les Discussions, où chacun peut voter.
+  - name: Ask a question / Poser une question
+    url: https://github.com/DestroyCom/riffracer-reborn/discussions/new?category=q-a
+    about: Help with installing or using the server and the mods / Aide pour installer ou utiliser le serveur et les mods.
