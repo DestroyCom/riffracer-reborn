@@ -300,11 +300,10 @@ std::optional<std::wstring> localCopy(const std::wstring& serverPath) {
     ReentryGuard guard;
     Lock lock(g_downloadLock);
     WIN32_FILE_ATTRIBUTE_DATA data;
-    if (GetFileAttributesExW(permanent->c_str(), GetFileExInfoStandard, &data) &&
-        (data.nFileSizeLow != 0 || data.nFileSizeHigh != 0)) {
-      return permanent;
-    }
-    log(L"fetching \"%ls\"", serverPath.c_str());
+    const bool present = GetFileAttributesExW(permanent->c_str(), GetFileExInfoStandard, &data) &&
+                         (data.nFileSizeLow != 0 || data.nFileSizeHigh != 0);
+    if (present && node->source->permanentFileUsable(node->key, *permanent)) return permanent;
+    log(present ? L"fetching \"%ls\" again (outdated copy)" : L"fetching \"%ls\"", serverPath.c_str());
     http::Result r = node->source->download(node->key, *permanent);
     if (!r.ok) {
       log(L"fetching \"%ls\" failed: %hs", serverPath.c_str(), r.error.c_str());

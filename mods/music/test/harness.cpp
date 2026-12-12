@@ -12,6 +12,7 @@
 
 #include "../src/search_dialog.h"
 #include "../src/settings_dialog.h"
+#include "../src/youtube_data.h"
 
 static int g_failures = 0;
 // On GitHub Actions, failed checks are summarised in a single annotation.
@@ -98,6 +99,31 @@ static std::vector<std::wstring> entries(const wchar_t* pattern) {
   return out;
 }
 
+// YouTube results are fetched in the background: until they arrive, a search or playlist
+// shows a placeholder folder. Lists the folder again until `ready` (at most 30 seconds).
+template <typename Ready>
+static std::vector<std::wstring> entriesWhen(const wchar_t* pattern, Ready ready) {
+  std::vector<std::wstring> found;
+  for (int i = 0; i < 150; ++i) {
+    found = entries(pattern);
+    if (ready(found)) break;
+    Sleep(200);
+  }
+  return found;
+}
+
+static bool frenchUi() { return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_FRENCH; }
+
+static bool placeholderOnly(const std::vector<std::wstring>& found) {
+  return found.size() == 1 && (found[0] == mod::youtube::pendingFolderName(frenchUi()) ||
+                               found[0] == mod::youtube::failedFolderName(frenchUi()));
+}
+
+// Entries of a search or playlist once its results are there.
+static std::vector<std::wstring> results(const wchar_t* pattern) {
+  return entriesWhen(pattern, [](const std::vector<std::wstring>& found) { return !placeholderOnly(found); });
+}
+
 // Types a query in the YouTube search window and clicks Search.
 struct SearchRun {
   const wchar_t* query;
@@ -157,7 +183,7 @@ static void youtubeDrive(const std::wstring& dir) {
         static_cast<unsigned>(searches.size()));
 
   const wchar_t* result = L"R:\\YouTube\\Search\\Canalla\\Fake Channel - Canalla.mp3";
-  auto canalla = entries(L"R:\\YouTube\\Search\\Canalla\\*");
+  auto canalla = results(L"R:\\YouTube\\Search\\Canalla\\*");
   CHECK(canalla.size() == 1 && canalla[0] == L"Fake Channel - Canalla.mp3",
         "saved search: one result, the live stream dropped (got %u entries)", static_cast<unsigned>(canalla.size()));
   WIN32_FIND_DATAW data;
@@ -166,10 +192,13 @@ static void youtubeDrive(const std::wstring& dir) {
   if (h != INVALID_HANDLE_VALUE) FindClose(h);
 
   // The fake yt-dlp names every playlist "Road trip": the second one is numbered.
-  auto playlists = entries(L"R:\\YouTube\\Playlists\\*");
+  // Named by their URL until fetched.
+  auto playlists = entriesWhen(L"R:\\YouTube\\Playlists\\*", [](const std::vector<std::wstring>& found) {
+    return contains(found, L"Road trip") && contains(found, L"Road trip (2)");
+  });
   CHECK(playlists.size() == 2 && contains(playlists, L"Road trip") && contains(playlists, L"Road trip (2)"),
         "playlist folders named by their title (got %u entries)", static_cast<unsigned>(playlists.size()));
-  auto trip = entries(L"R:\\YouTube\\Playlists\\Road trip\\*");
+  auto trip = results(L"R:\\YouTube\\Playlists\\Road trip\\*");
   CHECK(trip.size() == 3 && contains(trip, L"01 - Band - First.mp3") && contains(trip, L"03 - Band - Broken.mp3"),
         "playlist songs numbered in order (got %u entries)", static_cast<unsigned>(trip.size()));
 
@@ -199,19 +228,49 @@ static void youtubeDrive(const std::wstring& dir) {
   CHECK(f != nullptr, "_wfopen on a YouTube result");
   std::string content = f ? readAll(f) : "";
   if (f) fclose(f);
-  CHECK(content.rfind("ID3fake-s", 0) == 0, "song fetched by yt-dlp (\"%s\")", content.c_str());
-  const std::string id = content.size() > 8 ? content.substr(8) : "?";
+  CHECK(content.rfind("ID3TPE1fake-s", 0) == 0, "song fetched by yt-dlp, with its tags (\"%s\")", content.c_str());
+  const std::string id = content.size() > 12 ? content.substr(12) : "?";
+  CHECK(readFile(tools + L"fake-ytdlp.log").find("[--embed-metadata] [--parse-metadata] [title:(?P<artist>.+?) - "
+                                                 "(?P<title>.+)]") != std::string::npos,
+        "yt-dlp asked for the tags (artist and title from the video title)");
   const std::wstring kept = songs + std::wstring(id.begin(), id.end()) + L".mp3";
   CHECK(fileExists(kept), "song kept in riffracer-reborn-youtube");
   CHECK(readFile(songs + L"index.tsv").find(id + "\tFake Channel\tCanalla\t") != std::string::npos,
         "song listed in index.tsv");
   auto downloaded = entries(L"R:\\YouTube\\Downloaded\\*");
   CHECK(downloaded.size() == 1 && downloaded[0] == L"Fake Channel - Canalla.mp3", "song listed in Downloaded");
-  const size_t fetches = countOf(readFile(tools + L"fake-ytdlp.log"), "watch?v=");
+  const std::string watch = "watch?v=" + id;
+  const size_t fetches = countOf(readFile(tools + L"fake-ytdlp.log"), watch);
   f = _wfopen(L"R:\\YouTube\\Downloaded\\Fake Channel - Canalla.mp3", L"rb");
   CHECK(f && readAll(f) == content, "song opened again from Downloaded");
   if (f) fclose(f);
-  CHECK(countOf(readFile(tools + L"fake-ytdlp.log"), "watch?v=") == fetches, "song not fetched twice");
+  CHECK(countOf(readFile(tools + L"fake-ytdlp.log"), watch) == fetches, "song not fetched twice");
+
+  // A song fetched by an older version, without tags: fetched again when opened.
+  f = _wfopen(kept.c_str(), L"wb");
+  if (f) {
+    fputs("ID3old", f);
+    fclose(f);
+  }
+  f = _wfopen(L"R:\\YouTube\\Downloaded\\Fake Channel - Canalla.mp3", L"rb");
+  const std::string retagged = f ? readAll(f) : "";
+  if (f) fclose(f);
+  CHECK(retagged == content && countOf(readFile(tools + L"fake-ytdlp.log"), watch) == fetches + 1,
+        "song without tags fetched again (\"%s\")", retagged.c_str());
+
+  // The first songs of a listing are fetched in advance: opening one does not call yt-dlp.
+  const std::wstring early = songs + L"prefetch\\pl1.mp3";
+  for (int i = 0; i < 150 && !fileExists(early); ++i) Sleep(200);
+  CHECK(fileExists(early), "first playlist song fetched in advance");
+  const size_t pl1 = countOf(readFile(tools + L"fake-ytdlp.log"), "watch?v=pl1");
+  f = _wfopen(L"R:\\YouTube\\Playlists\\Road trip\\01 - Band - First.mp3", L"rb");
+  const std::string first = f ? readAll(f) : "";
+  if (f) fclose(f);
+  CHECK(first == "ID3TPE1fake-pl1" && countOf(readFile(tools + L"fake-ytdlp.log"), "watch?v=pl1") == pl1,
+        "song fetched in advance opened without yt-dlp (\"%s\")", first.c_str());
+  CHECK(fileExists(songs + L"pl1.mp3") && !fileExists(early) &&
+            readFile(songs + L"index.tsv").find("pl1\tBand\tFirst\t") != std::string::npos,
+        "song fetched in advance moved into riffracer-reborn-youtube and listed in index.tsv");
 
   // A failed fetch leaves nothing behind.
   HANDLE broken = CreateFileW(L"R:\\YouTube\\Playlists\\Road trip\\03 - Band - Broken.mp3", GENERIC_READ,
@@ -317,6 +376,27 @@ static DWORD WINAPI closeIfShown(void* param) {
   return 0;
 }
 
+// Lists R:\Settings on another thread, as the game does: its file browser runs on a worker
+// thread while the window thread waits for it, without handling messages.
+static DWORD WINAPI listSettings(void*) {
+  listDir(L"R:\\Settings\\*");
+  return 0;
+}
+
+// Cancels the settings window once it is shown (at most 10 seconds).
+static DWORD WINAPI cancelSettingsWhenShown(void* param) {
+  for (int i = 0; i < 200; ++i) {
+    HWND w = FindWindowW(nullptr, mod::settings::kWindowTitle);
+    if (w && IsWindowVisible(w)) {
+      *static_cast<bool*>(param) = true;
+      PostMessageW(w, WM_COMMAND, MAKEWPARAM(mod::settings::kCancel, BN_CLICKED), 0);
+      return 0;
+    }
+    Sleep(50);
+  }
+  return 0;
+}
+
 int main(int argc, char** argv) {
   wchar_t exe[MAX_PATH];
   GetModuleFileNameW(nullptr, exe, MAX_PATH);
@@ -340,8 +420,13 @@ int main(int argc, char** argv) {
   // Third run of the CI: tools served with a wrong checksum are rejected.
   if (argc > 1 && std::string(argv[1]) == "--tools-bad") {
     const std::wstring tools = dir + L"riffracer-reborn-tools\\";
-    auto results = listDir(L"R:\\YouTube\\Search\\Canalla\\*");
-    CHECK(results.empty(), "bad checksum: the search cannot be listed");
+    // The listing does not wait: a placeholder, then the failure folder once the installation failed.
+    const std::wstring failure = mod::youtube::failedFolderName(frenchUi());
+    auto failed = entriesWhen(L"R:\\YouTube\\Search\\Canalla\\*", [&](const std::vector<std::wstring>& found) {
+      return found.size() == 1 && found[0] == failure;
+    });
+    CHECK(failed.size() == 1 && failed[0] == failure, "bad checksum: the search shows the failure folder (got %u entries)",
+          static_cast<unsigned>(failed.size()));
     CHECK(!fileExists(tools + L"yt-dlp.exe") && !fileExists(tools + L"yt-dlp.exe.part"),
           "bad checksum: no yt-dlp.exe left");
     printf("%d failure(s)\n", g_failures);
@@ -400,6 +485,26 @@ int main(int argc, char** argv) {
   WaitForSingleObject(closer, 10000);
   CloseHandle(closer);
   CHECK(!reopened, "settings window not reopened at once");
+
+  // As in the game: a game window on this thread, which waits (no messages handled) while
+  // another thread lists R:\Settings. The window must show and close without waiting for it.
+  Sleep(5500);  // the window is not reopened within 5 seconds
+  HWND game = CreateWindowExW(0, L"STATIC", L"Fake game", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 640, 480, nullptr,
+                              nullptr, nullptr, nullptr);
+  bool shownFromWorker = false;
+  HANDLE canceller = CreateThread(nullptr, 0, cancelSettingsWhenShown, &shownFromWorker, 0, nullptr);
+  HANDLE lister = CreateThread(nullptr, 0, listSettings, nullptr, 0, nullptr);
+  const DWORD waited = WaitForSingleObject(lister, 20000);
+  WaitForSingleObject(canceller, 15000);
+  CloseHandle(canceller);
+  CHECK(shownFromWorker && waited == WAIT_OBJECT_0,
+        "settings window shown and closed from another thread while the game window waits");
+  if (waited != WAIT_OBJECT_0) {
+    printf("%d failure(s)\n", g_failures);  // the lister is stuck: the rest cannot run
+    return 1;
+  }
+  CloseHandle(lister);
+  DestroyWindow(game);
 
   // Browsing, with the new settings applied.
   // Root: the player's Jellyfin, YouTube, then the music shared by the server (renamed, same name), then Settings.

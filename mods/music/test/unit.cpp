@@ -118,6 +118,33 @@ int main() {
   CHECK(yt::quoteArg(L"") == L"\"\"", "empty argument");
   CHECK(yt::watchUrl("-abc") == "https://www.youtube.com/watch?v=-abc", "watch URL");
 
+  // Fetch command: tagged MP3, the URL last after "--".
+  const std::wstring fetch = yt::fetchCommand(L"C:\\t\\yt-dlp.exe", L"C:\\t", L"C:\\y\\tmp\\%(id)s.%(ext)s", "-abc");
+  CHECK(fetch.rfind(L"C:\\t\\yt-dlp.exe ", 0) == 0, "fetch command starts with yt-dlp");
+  CHECK(fetch.find(L" -x --audio-format mp3 --audio-quality 192K --ffmpeg-location C:\\t ") != std::wstring::npos,
+        "fetch command converts to MP3 with ffmpeg");
+  CHECK(fetch.find(L" --embed-metadata --parse-metadata \"title:(?P<artist>.+?) - (?P<title>.+)\" ") !=
+            std::wstring::npos,
+        "fetch command embeds the tags, artist from the title");
+  CHECK(fetch.find(L" --replace-in-metadata title (?i)") != std::wstring::npos, "fetch command cleans the title");
+  CHECK(fetch.find(L" \"artist,uploader,channel,creator\"") == std::wstring::npos &&
+            fetch.find(L" artist,uploader,channel,creator \" - Topic$\" \"\" ") != std::wstring::npos,
+        "fetch command removes \" - Topic\" from the artist");
+  CHECK(fetch.find(L" --parse-metadata :(?P<meta_description>) ") != std::wstring::npos,
+        "fetch command drops the description");
+  const std::wstring tail = L" -o C:\\y\\tmp\\%(id)s.%(ext)s -- https://www.youtube.com/watch?v=-abc";
+  CHECK(fetch.size() > tail.size() && fetch.compare(fetch.size() - tail.size(), tail.size(), tail) == 0,
+        "fetch command ends with the output and the URL after --");
+
+  // Tags of fetched songs.
+  CHECK(yt::hasArtistTag(std::string("ID3\x04\x00\x00\x00\x00\x01\x00TPE1\x00\x00\x00\x0a", 18)), "ID3 tag with an artist");
+  CHECK(!yt::hasArtistTag("ID3\x04\x00\x00\x00\x00\x00\x23TSSE"), "ID3 tag without an artist");
+  CHECK(!yt::hasArtistTag("\xff\xfb\x90\x64TPE1"), "no ID3 tag");
+  CHECK(!yt::hasArtistTag(""), "empty file");
+  CHECK(yt::pendingFolderName(true) != yt::pendingFolderName(false) &&
+            yt::failedFolderName(false).find(L"riffracer-reborn.log") != std::wstring::npos,
+        "placeholder folder names");
+
   printf("%d failure(s)\n", g_failures);
   return g_failures == 0 ? 0 : 1;
 }

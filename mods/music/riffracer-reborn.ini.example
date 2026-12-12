@@ -27,6 +27,8 @@ enabled=0
 ; Saved searches and playlists (written by the settings window and the search window).
 ; search1=Romeo Santos
 ; playlist1=https://www.youtube.com/playlist?list=...
+; First songs of each search or playlist downloaded in advance (0 to 20): opening them is immediate.
+prefetch=3
 
 [drive]
 ; Letter of the music drive in the in-game file browser. Must not be used by a real drive.

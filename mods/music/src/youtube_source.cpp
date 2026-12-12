@@ -2,15 +2,25 @@
 // with yt-dlp and ffmpeg (riffracer-reborn-tools\). Songs are kept for good in
 // riffracer-reborn-youtube\<id>.mp3 and listed in index.tsv.
 //
+// The game waits for every file call it makes (its image and sound stop): listings never
+// wait for YouTube. Results are fetched by a background worker, which also installs the
+// tools, refreshes the saved searches and playlists when the game starts, and fetches in
+// advance the first songs of a listing (riffracer-reborn-youtube\prefetch\). A listing
+// without results yet shows a "Searching" folder; the game lists the folder again when the
+// player comes back to it.
+//
 // Keys: "" root, "s" saved searches, "s/new" new search (opens the search window),
 // "s/q/<query>" a search, "p" playlists, "p/<url>" a playlist, "d" fetched songs,
-// "v/<id>" a song. Queries and URLs are UTF-8.
+// "v/<id>" a song, "x" a placeholder folder. Queries and URLs are UTF-8.
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
+#include <deque>
 #include <map>
 #include <memory>
+#include <set>
 
 #include "common.h"
 #include "names.h"
@@ -30,6 +40,28 @@ constexpr int64_t kRefreshSeconds = 24 * 60 * 60;
 constexpr DWORD kListTimeoutMs = 60 * 1000;
 constexpr DWORD kFetchTimeoutMs = 10 * 60 * 1000;
 constexpr DWORD kReopenDelayMs = 5000;
+constexpr DWORD kRetryMs = 30 * 1000;                         // a failed listing is tried again after this
+constexpr int64_t kPrefetchKeepSeconds = 7 * 24 * 60 * 60;    // songs fetched in advance and never opened
+constexpr size_t kTagBytes = 64 * 1024;                       // start of a song read to find its tags
+
+// Background work, done one job at a time by the worker thread.
+struct Job {
+  enum Kind { Warmup, Listing, Song } kind;
+  std::string key;     // Listing: key of the listing; Song: video id
+  std::string target;  // Listing: "ytsearch20:<query>" or playlist URL
+};
+
+std::string jobId(const Job& job) {
+  switch (job.kind) {
+    case Job::Warmup:
+      return "warmup";
+    case Job::Listing:
+      return "l:" + job.key;
+    case Job::Song:
+      return "v:" + job.key;
+  }
+  return "";
+}
 
 // Shared by every instance (a new instance is made each time the settings change).
 SRWLOCK g_lock = SRWLOCK_INIT;
@@ -39,9 +71,12 @@ struct LastSearch {
   DWORD closedAt = 0;
   std::vector<Video> videos;
 } g_last;
-LONG g_updateStarted = 0;
-// Last failed installation of the tools: not tried again for a few minutes (the game lists
-// folders over and over; each try downloads again).
+std::deque<Job> g_jobs;               // waiting jobs: warm-up and listings first, then songs
+std::set<std::string> g_pending;      // jobIds waiting or running, and songs being fetched for the game
+std::map<std::string, DWORD> g_failedAt;  // listing key -> tick of its last failure
+std::set<std::string> g_prefetchFailed;   // not fetched in advance again in this session
+bool g_workerRunning = false;
+// Last failed installation of the tools: not tried again for a few minutes (each try downloads again).
 bool g_installFailed = false;
 DWORD g_installFailedAt = 0;
 constexpr DWORD kInstallRetryMs = 5 * 60 * 1000;
@@ -53,6 +88,8 @@ class Locked {
   Locked(const Locked&) = delete;
   Locked& operator=(const Locked&) = delete;
 };
+
+bool french() { return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_FRENCH; }
 
 int64_t nowUnix() {
   FILETIME ft;
@@ -74,14 +111,15 @@ uint64_t fileSize(const std::wstring& path) {
   return (static_cast<uint64_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
 }
 
-std::string readFile(const std::wstring& path) {
+std::string readFile(const std::wstring& path, size_t limit = SIZE_MAX) {
   std::string out;
   HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
   if (f == INVALID_HANDLE_VALUE) return out;
   char buffer[8192];
   DWORD got = 0;
-  while (ReadFile(f, buffer, sizeof buffer, &got, nullptr) && got > 0) out.append(buffer, got);
+  while (out.size() < limit && ReadFile(f, buffer, sizeof buffer, &got, nullptr) && got > 0) out.append(buffer, got);
   CloseHandle(f);
+  if (out.size() > limit) out.resize(limit);
   return out;
 }
 
@@ -115,6 +153,12 @@ std::wstring dirPath(const wchar_t* sub = L"") {
 }
 
 std::wstring songPath(const std::string& id) { return config().youtubeDir + fromUtf8(id) + L".mp3"; }
+std::wstring prefetchPath(const std::string& id) { return dirPath(L"prefetch\\") + fromUtf8(id) + L".mp3"; }
+
+// A song file present, with its tags (songs fetched by older versions have none).
+bool songUsable(const std::wstring& path) {
+  return fileSize(path) > 0 && youtube::hasArtistTag(readFile(path, kTagBytes));
+}
 
 // Stored results of a search or playlist: results\<fnv1a of the key>.txt.
 std::wstring resultsPath(const std::string& key) {
@@ -133,6 +177,15 @@ void remember(const std::vector<Video>& videos) {
   for (const Video& v : videos) g_known[v.id] = v;
 }
 
+bool loadStored(const std::string& key, youtube::Listing& out, int64_t& storedAt) {
+  storedAt = 0;
+  if (!youtube::parseStoredVideos(readFile(resultsPath(key)), storedAt, out.title, out.videos)) return false;
+  remember(out.videos);
+  return true;
+}
+
+bool fresh(int64_t storedAt) { return nowUnix() >= storedAt && nowUnix() - storedAt < kRefreshSeconds; }
+
 // Deletes what yt-dlp left in tmp\ for a video (partial download, other formats).
 void cleanTemp(const std::string& id) {
   const std::wstring dir = config().youtubeDir + L"tmp\\";
@@ -141,6 +194,26 @@ void cleanTemp(const std::string& id) {
   if (find == INVALID_HANDLE_VALUE) return;
   do {
     DeleteFileW((dir + data.cFileName).c_str());
+  } while (FindNextFileW(find, &data));
+  FindClose(find);
+}
+
+// Songs fetched in advance a week ago and never opened.
+void cleanPrefetch() {
+  const std::wstring dir = dirPath(L"prefetch\\");
+  WIN32_FIND_DATAW data;
+  HANDLE find = FindFirstFileW((dir + L"*").c_str(), &data);
+  if (find == INVALID_HANDLE_VALUE) return;
+  FILETIME now;
+  GetSystemTimeAsFileTime(&now);
+  const uint64_t nowTicks = (static_cast<uint64_t>(now.dwHighDateTime) << 32) | now.dwLowDateTime;
+  do {
+    if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+    const uint64_t written =
+        (static_cast<uint64_t>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
+    if (nowTicks > written && (nowTicks - written) / 10000000ull > static_cast<uint64_t>(kPrefetchKeepSeconds)) {
+      DeleteFileW((dir + data.cFileName).c_str());
+    }
   } while (FindNextFileW(find, &data));
   FindClose(find);
 }
@@ -165,49 +238,244 @@ bool toolsReady(std::string& error) {
   return false;
 }
 
-// Results of a search ("ytsearch20:<query>") or playlist (its URL): stored results less
-// than a day old, else yt-dlp; stored results again when yt-dlp fails.
-bool fetchListing(const std::string& key, const std::string& target, youtube::Listing& out, std::string& error) {
+// Results of a search ("ytsearch20:<query>") or playlist (its URL) from YouTube, stored.
+bool fetchFromYoutube(const std::string& key, const std::string& target, youtube::Listing& out, std::string& error) {
   ReentryGuard guard;
-  const std::wstring stored = resultsPath(key);
-  youtube::Listing previous;
-  int64_t storedAt = 0;
-  const bool hasStored = youtube::parseStoredVideos(readFile(stored), storedAt, previous.title, previous.videos);
-  if (hasStored && nowUnix() - storedAt < kRefreshSeconds && nowUnix() >= storedAt) {
-    out = previous;
-    remember(out.videos);
-    return true;
-  }
-
-  std::string failure;
-  if (toolsReady(failure)) {
-    const std::wstring command = youtube::quoteArg(youtube::tools::ytdlp()) +
-                                 L" --encoding utf-8 --no-warnings --flat-playlist -J -- " +
-                                 youtube::quoteArg(fromUtf8(target));
-    process::Result r = process::run(command, kListTimeoutMs);
-    if (!r.started) {
-      failure = "yt-dlp cannot start";
-    } else if (r.timedOut) {
-      failure = "yt-dlp timed out";
-    } else if (r.exitCode != 0) {
-      failure = "yt-dlp failed (exit code " + std::to_string(r.exitCode) + ")";
-    } else if (youtube::parseListing(r.out, out, failure)) {
-      if (!writeFile(stored, youtube::serializeVideos(nowUnix(), out.title, out.videos))) {
-        log(L"cannot store the YouTube results of \"%hs\"", key.c_str());
-      }
-      remember(out.videos);
-      return true;
+  if (!toolsReady(error)) return false;
+  const std::wstring command = youtube::quoteArg(youtube::tools::ytdlp()) +
+                               L" --encoding utf-8 --no-warnings --flat-playlist -J -- " +
+                               youtube::quoteArg(fromUtf8(target));
+  process::Result r = process::run(command, kListTimeoutMs);
+  if (!r.started) {
+    error = "yt-dlp cannot start";
+  } else if (r.timedOut) {
+    error = "yt-dlp timed out";
+  } else if (r.exitCode != 0) {
+    error = "yt-dlp failed (exit code " + std::to_string(r.exitCode) + ")";
+  } else if (youtube::parseListing(r.out, out, error)) {
+    if (!writeFile(resultsPath(key), youtube::serializeVideos(nowUnix(), out.title, out.videos))) {
+      log(L"cannot store the YouTube results of \"%hs\"", key.c_str());
     }
-  }
-  if (hasStored) {
-    log(L"YouTube \"%hs\": %hs, stored results used", key.c_str(), failure.c_str());
-    out = previous;
     remember(out.videos);
     return true;
   }
-  error = failure;
   return false;
 }
+
+// For the search window, which waits for the results: stored results less than a day old,
+// else YouTube; stored results again when YouTube fails.
+bool fetchListingNow(const std::string& key, const std::string& target, youtube::Listing& out, std::string& error) {
+  youtube::Listing previous;
+  int64_t storedAt = 0;
+  const bool hasStored = loadStored(key, previous, storedAt);
+  if (hasStored && fresh(storedAt)) {
+    out = previous;
+    return true;
+  }
+  if (fetchFromYoutube(key, target, out, error)) return true;
+  if (!hasStored) return false;
+  log(L"YouTube \"%hs\": %hs, stored results used", key.c_str(), error.c_str());
+  out = previous;
+  return true;
+}
+
+// Fetches a song as a tagged MP3 into `dest`.
+bool fetchSong(const std::string& id, const std::wstring& dest, std::string& error) {
+  ReentryGuard guard;
+  if (!toolsReady(error)) return false;
+  const std::wstring tmp = dirPath(L"tmp\\");
+  std::wstring tools = config().toolsDir;
+  if (!tools.empty() && tools.back() == L'\\') tools.pop_back();
+  process::Result r = process::run(
+      youtube::fetchCommand(youtube::tools::ytdlp(), tools, tmp + L"%(id)s.%(ext)s", id), kFetchTimeoutMs);
+  const std::wstring fetched = tmp + fromUtf8(id) + L".mp3";
+  bool ok = false;
+  if (!r.started) {
+    error = "yt-dlp cannot start";
+  } else if (r.timedOut) {
+    error = "yt-dlp timed out";
+  } else if (r.exitCode != 0) {
+    error = "yt-dlp failed (exit code " + std::to_string(r.exitCode) + ")";
+  } else if (!fileExists(fetched) || fileSize(fetched) == 0) {
+    error = "yt-dlp produced no MP3 file";
+  } else if (!MoveFileExW(fetched.c_str(), dest.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED)) {
+    error = "cannot move the song into riffracer-reborn-youtube (error " + std::to_string(GetLastError()) + ")";
+  } else {
+    ok = true;
+  }
+  cleanTemp(id);
+  return ok;
+}
+
+// --- Worker -------------------------------------------------------------------
+
+DWORD WINAPI workerThread(void*);
+
+void enqueue(const Job& job) {
+  bool start = false;
+  {
+    Locked lock;
+    if (!g_pending.insert(jobId(job)).second) return;
+    if (job.kind == Job::Song) {
+      g_jobs.push_back(job);
+    } else {
+      // Before the songs: listings are what the player is waiting for.
+      auto firstSong = std::find_if(g_jobs.begin(), g_jobs.end(), [](const Job& j) { return j.kind == Job::Song; });
+      g_jobs.insert(job.kind == Job::Warmup ? g_jobs.begin() : firstSong, job);
+    }
+    if (!g_workerRunning) g_workerRunning = start = true;
+  }
+  if (!start) return;
+  HANDLE thread = CreateThread(nullptr, 0, workerThread, nullptr, 0, nullptr);
+  if (thread) {
+    CloseHandle(thread);
+    return;
+  }
+  log(L"YouTube: cannot start the background worker (error %lu)", GetLastError());
+  Locked lock;
+  for (const Job& j : g_jobs) g_pending.erase(jobId(j));
+  g_jobs.clear();
+  g_workerRunning = false;
+}
+
+// Asks for the results of a listing, unless its last try failed a moment ago (returns false
+// then: the listing shows its stored results, or the failure folder).
+bool requestListing(const std::string& key, const std::string& target) {
+  {
+    Locked lock;
+    auto failed = g_failedAt.find(key);
+    if (failed != g_failedAt.end() && GetTickCount() - failed->second < kRetryMs) return false;
+  }
+  enqueue(Job{Job::Listing, key, target});
+  return true;
+}
+
+// The first songs of a listing, fetched in advance: opening them does not wait for YouTube.
+void prefetch(const std::vector<Video>& videos) {
+  const size_t count = std::min<size_t>(config().youtubePrefetch, videos.size());
+  for (size_t i = 0; i < count; ++i) {
+    const std::string& id = videos[i].id;
+    {
+      Locked lock;
+      if (g_prefetchFailed.count(id)) continue;
+    }
+    if (fileExists(songPath(id)) || fileExists(prefetchPath(id))) continue;
+    enqueue(Job{Job::Song, id, ""});
+  }
+}
+
+std::string listingTarget(const std::string& key) {
+  if (key.rfind("s/q/", 0) == 0) return "ytsearch20:" + key.substr(4);
+  if (key.rfind("p/", 0) == 0) return key.substr(2);
+  return "";
+}
+
+void runListing(const Job& job) {
+  youtube::Listing listing;
+  std::string error;
+  if (fetchFromYoutube(job.key, job.target, listing, error)) {
+    log(L"YouTube \"%hs\": %u results", job.key.c_str(), static_cast<unsigned>(listing.videos.size()));
+    Locked lock;
+    g_failedAt.erase(job.key);
+    return;
+  }
+  const bool stored = fileExists(resultsPath(job.key));
+  log(L"YouTube \"%hs\": %hs%ls", job.key.c_str(), error.c_str(), stored ? L", stored results used" : L"");
+  Locked lock;
+  g_failedAt[job.key] = GetTickCount();
+}
+
+void runSong(const std::string& id) {
+  if (fileExists(songPath(id)) || fileExists(prefetchPath(id))) return;
+  std::string error;
+  if (fetchSong(id, prefetchPath(id), error)) {
+    log(L"YouTube: %hs fetched in advance", id.c_str());
+    return;
+  }
+  log(L"YouTube: fetching %hs in advance failed: %hs", id.c_str(), error.c_str());
+  Locked lock;
+  g_prefetchFailed.insert(id);
+}
+
+// Tools installed and updated, saved searches and playlists refreshed.
+void runWarmup() {
+  cleanPrefetch();
+  std::string error;
+  if (!toolsReady(error)) return;
+  youtube::tools::updateIfDue();
+  const SourceSettings settings = sourceSettings();
+  if (!settings.youtubeEnabled) return;
+  std::vector<std::string> keys;
+  for (const std::wstring& q : settings.youtubeSearches) keys.push_back("s/q/" + toUtf8(q));
+  for (const std::wstring& url : settings.youtubePlaylists) keys.push_back("p/" + toUtf8(url));
+  for (const std::string& key : keys) {
+    youtube::Listing listing;
+    int64_t storedAt = 0;
+    if (!loadStored(key, listing, storedAt) || !fresh(storedAt)) requestListing(key, listingTarget(key));
+  }
+}
+
+DWORD WINAPI workerThread(void*) {
+  ReentryGuard guard;
+  for (;;) {
+    Job job;
+    {
+      Locked lock;
+      if (g_jobs.empty()) {
+        g_workerRunning = false;
+        return 0;
+      }
+      job = g_jobs.front();
+      g_jobs.pop_front();
+    }
+    switch (job.kind) {
+      case Job::Warmup:
+        runWarmup();
+        break;
+      case Job::Listing:
+        runListing(job);
+        break;
+      case Job::Song:
+        runSong(job.key);
+        break;
+    }
+    Locked lock;
+    g_pending.erase(jobId(job));
+  }
+}
+
+// Takes the fetching of a song for the game: a song waiting in the queue is taken from it;
+// a song being fetched in advance is waited for. False after `timeoutMs`.
+bool claimSong(const std::string& id, DWORD timeoutMs) {
+  const std::string pending = "v:" + id;
+  const DWORD start = GetTickCount();
+  bool waited = false;
+  for (;;) {
+    {
+      Locked lock;
+      auto queued = std::find_if(g_jobs.begin(), g_jobs.end(),
+                                 [&](const Job& j) { return j.kind == Job::Song && j.key == id; });
+      if (queued != g_jobs.end()) {
+        g_jobs.erase(queued);  // its g_pending entry now belongs to the caller
+        return true;
+      }
+      if (g_pending.insert(pending).second) return true;
+    }
+    if (!waited) {
+      log(L"YouTube: waiting for %hs, being fetched in advance", id.c_str());
+      waited = true;
+    }
+    if (GetTickCount() - start > timeoutMs) return false;
+    Sleep(100);
+  }
+}
+
+void releaseSong(const std::string& id) {
+  Locked lock;
+  g_pending.erase("v:" + id);
+}
+
+// --- Listing items ----------------------------------------------------------------
 
 Item folder(const std::wstring& name, const std::string& key) {
   Item item;
@@ -221,7 +489,8 @@ Item song(const Video& v, const std::wstring& name) {
   Item item;
   item.name = name;
   const std::wstring local = songPath(v.id);
-  item.size = fileExists(local) ? fileSize(local) : youtube::estimatedSize(v);
+  const std::wstring early = config().youtubeDir + L"prefetch\\" + fromUtf8(v.id) + L".mp3";
+  item.size = fileExists(local) ? fileSize(local) : fileExists(early) ? fileSize(early) : youtube::estimatedSize(v);
   item.key = "v/" + v.id;
   return item;
 }
@@ -232,19 +501,27 @@ std::vector<Item> songs(const std::vector<Video>& videos) {
   return items;
 }
 
+// Folder shown while the results of a listing are fetched, or after a failure.
+Item placeholder(bool failed) {
+  return folder(failed ? youtube::failedFolderName(french()) : youtube::pendingFolderName(french()), "x");
+}
+
 bool sameText(const std::wstring& a, const std::wstring& b) { return lower(a) == lower(b); }
 
 class YoutubeSource : public Source {
  public:
-  explicit YoutubeSource(const SourceSettings& settings) : settings_(settings) {}
+  explicit YoutubeSource(const SourceSettings& settings) : settings_(settings) {
+    // In the background from the start: tools, then the saved searches and playlists.
+    enqueue(Job{Job::Warmup, "", ""});
+  }
 
   bool list(const std::string& key, std::vector<Item>& items, std::string& error) override {
     items.clear();
-    startUpdate();
     if (key.empty()) {
       items = {folder(L"Search", "s"), folder(L"Playlists", "p"), folder(L"Downloaded", "d")};
       return true;
     }
+    if (key == "x") return true;
     if (key == "s") {
       items.push_back(folder(L"New search", "s/new"));
       for (const std::wstring& query : settings_.youtubeSearches) {
@@ -253,14 +530,14 @@ class YoutubeSource : public Source {
       return true;
     }
     if (key == "p") {
-      // Folders named by the playlist title: known once the playlist was listed (stored for a day).
+      // Folders named by the playlist title, once the playlist was fetched; its URL until then.
       for (const std::wstring& url : settings_.youtubePlaylists) {
         const std::string playlistKey = "p/" + toUtf8(url);
         youtube::Listing listing;
-        std::string failure;
-        bool listed = fetchListing(playlistKey, toUtf8(url), listing, failure);
-        if (!listed) log(L"YouTube playlist %ls: %hs", url.c_str(), failure.c_str());
-        items.push_back(folder(listed && !listing.title.empty() ? fromUtf8(listing.title) : url, playlistKey));
+        int64_t storedAt = 0;
+        const bool stored = loadStored(playlistKey, listing, storedAt);
+        if (!stored || !fresh(storedAt)) requestListing(playlistKey, toUtf8(url));
+        items.push_back(folder(stored && !listing.title.empty() ? fromUtf8(listing.title) : url, playlistKey));
       }
       return true;
     }
@@ -281,18 +558,24 @@ class YoutubeSource : public Source {
       items = songs(g_last.videos);
       return true;
     }
-    youtube::Listing listing;
-    if (key.rfind("s/q/", 0) == 0) {
-      if (!fetchListing(key, "ytsearch20:" + key.substr(4), listing, error)) return false;
-      items = songs(listing.videos);
-      return true;
-    }
-    if (key.rfind("p/", 0) == 0) {
-      if (!fetchListing(key, key.substr(2), listing, error)) return false;
-      for (size_t i = 0; i < listing.videos.size(); ++i) {
-        const Video& v = listing.videos[i];
-        items.push_back(song(v, youtube::playlistFileName(v, i, listing.videos.size())));
+    if (key.rfind("s/q/", 0) == 0 || key.rfind("p/", 0) == 0) {
+      ReentryGuard guard;
+      youtube::Listing listing;
+      int64_t storedAt = 0;
+      if (!loadStored(key, listing, storedAt)) {
+        items.push_back(placeholder(!requestListing(key, listingTarget(key))));
+        return true;
       }
+      if (!fresh(storedAt)) requestListing(key, listingTarget(key));
+      if (key[0] == 's') {
+        items = songs(listing.videos);
+      } else {
+        for (size_t i = 0; i < listing.videos.size(); ++i) {
+          const Video& v = listing.videos[i];
+          items.push_back(song(v, youtube::playlistFileName(v, i, listing.videos.size())));
+        }
+      }
+      prefetch(listing.videos);
       return true;
     }
     error = "unknown YouTube folder";
@@ -315,7 +598,7 @@ class YoutubeSource : public Source {
       youtube::Listing listing;
       std::string failure;
       const std::string utf8 = toUtf8(q);
-      if (!fetchListing("s/q/" + utf8, "ytsearch20:" + utf8, listing, failure)) {
+      if (!fetchListingNow("s/q/" + utf8, "ytsearch20:" + utf8, listing, failure)) {
         log(L"YouTube search failed: %hs", failure.c_str());
         message = fromUtf8(failure);
         return false;
@@ -331,6 +614,7 @@ class YoutubeSource : public Source {
       g_last.videos = videos;
     }
     items = songs(videos);
+    prefetch(videos);
     if (query) {
       SourceSettings updated = sourceSettings();
       bool known = false;
@@ -347,12 +631,29 @@ class YoutubeSource : public Source {
     return true;
   }
 
-  bool cacheable(const std::string& key) override { return key != "s/new"; }
+  // Listings without results yet are not kept by the drive: they change as soon as the
+  // results arrive.
+  bool cacheable(const std::string& key) override {
+    if (key == "s/new" || key == "x") return false;
+    ReentryGuard guard;
+    if (key.rfind("s/q/", 0) == 0 || key.rfind("p/", 0) == 0) return fileExists(resultsPath(key));
+    if (key == "p") {
+      for (const std::wstring& url : settings_.youtubePlaylists) {
+        if (!fileExists(resultsPath("p/" + toUtf8(url)))) return false;
+      }
+    }
+    return true;
+  }
 
   std::optional<std::wstring> permanentFile(const std::string& key) override {
     if (key.rfind("v/", 0) != 0 || !youtube::validId(key.substr(2))) return std::nullopt;
     dirPath();
     return songPath(key.substr(2));
+  }
+
+  bool permanentFileUsable(const std::string& /*key*/, const std::wstring& file) override {
+    ReentryGuard guard;
+    return songUsable(file);
   }
 
   http::Result download(const std::string& key, const std::wstring& file) override {
@@ -363,62 +664,43 @@ class YoutubeSource : public Source {
       result.error = "unknown YouTube song";
       return result;
     }
-    if (fileExists(file)) {
+    if (songUsable(file)) {
       result.ok = true;
       result.status = 200;
       return result;
     }
-    if (!toolsReady(result.error)) return result;
-    const std::wstring tmp = dirPath(L"tmp\\");
-    std::wstring tools = config().toolsDir;
-    if (!tools.empty() && tools.back() == L'\\') tools.pop_back();
-    const std::wstring command =
-        youtube::quoteArg(youtube::tools::ytdlp()) +
-        L" --encoding utf-8 --no-warnings --no-playlist -f bestaudio/best -x --audio-format mp3"
-        L" --audio-quality 192K --ffmpeg-location " +
-        youtube::quoteArg(tools) + L" -o " + youtube::quoteArg(tmp + L"%(id)s.%(ext)s") + L" -- " +
-        youtube::quoteArg(fromUtf8(youtube::watchUrl(id)));
-    process::Result r = process::run(command, kFetchTimeoutMs);
-    const std::wstring fetched = tmp + fromUtf8(id) + L".mp3";
-    if (!r.started) {
-      result.error = "yt-dlp cannot start";
-    } else if (r.timedOut) {
-      result.error = "yt-dlp timed out";
-    } else if (r.exitCode != 0) {
-      result.error = "yt-dlp failed (exit code " + std::to_string(r.exitCode) + ")";
-    } else if (!fileExists(fetched) || fileSize(fetched) == 0) {
-      result.error = "yt-dlp produced no MP3 file";
-    } else if (!MoveFileExW(fetched.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING)) {
-      result.error = "cannot move the song into riffracer-reborn-youtube (error " + std::to_string(GetLastError()) + ")";
-    } else {
-      Video v{id, id, "", 1};
-      {
-        Locked lock;
-        auto known = g_known.find(id);
-        if (known != g_known.end()) v = known->second;
-      }
-      appendFile(config().youtubeDir + L"index.tsv", youtube::indexLine(v));
-      result.ok = true;
-      result.status = 200;
+    if (!claimSong(id, kFetchTimeoutMs)) {
+      result.error = "the song is still being fetched in advance";
+      return result;
     }
-    cleanTemp(id);
+    bool ok = songUsable(file);
+    const std::wstring early = prefetchPath(id);
+    if (!ok && songUsable(early)) {
+      ok = MoveFileExW(early.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) != 0;
+      if (!ok) {
+        result.error =
+            "cannot move the song into riffracer-reborn-youtube (error " + std::to_string(GetLastError()) + ")";
+      }
+    } else if (!ok) {
+      DeleteFileW(early.c_str());
+      ok = fetchSong(id, file, result.error);
+    }
+    releaseSong(id);
+    if (!ok) return result;
+    Video v{id, id, "", 1};
+    {
+      Locked lock;
+      auto known = g_known.find(id);
+      if (known != g_known.end()) v = known->second;
+    }
+    appendFile(config().youtubeDir + L"index.tsv", youtube::indexLine(v));
+    result.ok = true;
+    result.status = 200;
     return result;
   }
 
  private:
   const SourceSettings settings_;
-
-  // yt-dlp is updated once a day, in the background, from the first YouTube listing.
-  static void startUpdate() {
-    if (InterlockedCompareExchange(&g_updateStarted, 1, 0) != 0) return;
-    HANDLE thread = CreateThread(nullptr, 0, updateThread, nullptr, 0, nullptr);
-    if (thread) CloseHandle(thread);
-  }
-
-  static DWORD WINAPI updateThread(void*) {
-    youtube::tools::updateIfDue();
-    return 0;
-  }
 };
 
 }  // namespace

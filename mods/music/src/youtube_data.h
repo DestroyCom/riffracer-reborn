@@ -55,4 +55,24 @@ std::wstring quoteArg(const std::wstring& arg);
 // Watch URL of a video: ids starting with "-" are never passed as bare arguments.
 std::string watchUrl(const std::string& id);
 
+// Command line that fetches a video as a 192 kbit/s MP3 named after `outputTemplate`, with
+// its ID3 tags: artist and title (from "Artist - Title" video titles, else from YouTube's
+// music data or the channel), without "(Official Video)" and the like, nor the description.
+// The game identifies a song by its tags.
+std::wstring fetchCommand(const std::wstring& ytdlp, const std::wstring& toolsDir, const std::wstring& outputTemplate,
+                          const std::string& id);
+
+// Start of an MP3 file (its first 64 KB) holds an ID3v2 tag with an artist (TPE1 frame).
+// Songs fetched before the tags were written have none: they are fetched again.
+bool hasArtistTag(const std::string& head);
+
+// Placeholder folders shown in a search or playlist while its results are fetched in the
+// background, or after a failure (details in the log). French when `french`.
+inline std::wstring pendingFolderName(bool french) {
+  return french ? L"Recherche en cours - revenez dans un instant" : L"Searching - come back in a moment";
+}
+inline std::wstring failedFolderName(bool french) {
+  return french ? L"Echec de la recherche - voir riffracer-reborn.log" : L"Search failed - see riffracer-reborn.log";
+}
+
 }  // namespace mod::youtube

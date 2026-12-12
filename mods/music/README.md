@@ -45,11 +45,14 @@ Anyone holding the token can browse and download the shared library.
 
 - Enable it with the **YouTube** box of the settings window (or `enabled=1` in `[youtube]`).
 - The first time, the mod downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) and an [ffmpeg build](https://github.com/yt-dlp/FFmpeg-Builds) (about 100 MB once extracted) from their official GitHub releases into `riffracer-reborn-tools\`. Each file is checked against the SHA-256 sums published with the release; a file that does not match is deleted. yt-dlp updates itself once a day, or with the **Update** button of the settings window.
+- The game stops (image and sound) while it waits for the drive, so YouTube is queried in the background: when the game starts, the mod installs the tools and refreshes the saved searches and playlists. A search or playlist whose results are not there yet shows a `Searching - come back in a moment` folder: go back and open it again a few seconds later. After a failure it shows `Search failed - see riffracer-reborn.log` for 30 seconds, then tries again.
 - `YouTube\Search\New search` opens a search window: type a query, the 20 first videos are shown and the query is saved as a folder of `YouTube\Search\`.
-- Playlists are added in the settings window (address containing `list=`) and appear under their title in `YouTube\Playlists\`. Private playlists and videos are not supported.
-- A song is downloaded as MP3 (192 kbit/s) when the game opens it, and kept in `riffracer-reborn-youtube\`: these songs are not removed by the cache size limit, and are listed in `YouTube\Downloaded\`. Lives, premieres and videos without a duration are left out.
-- Search and playlist results are stored for a day and reused when YouTube cannot be reached.
-- No YouTube account, no cookies: nothing is sent to YouTube but the searches, playlist addresses and videos you open.
+- Playlists are added in the settings window (address containing `list=`) and appear under their title in `YouTube\Playlists\` (under their address until fetched). Private playlists and videos are not supported.
+- A song is downloaded as MP3 (192 kbit/s) and kept in `riffracer-reborn-youtube\`: these songs are not removed by the cache size limit, and are listed in `YouTube\Downloaded\`. Lives, premieres and videos without a duration are left out.
+- Songs carry their ID3 tags, which the game uses to identify them (shared tracks, leaderboards): artist and title, taken from `Artist - Title` video titles, else from YouTube's music data or the channel (`Artist - Topic` channels give `Artist`). `(Official Video)`, `[Clip officiel]`, `(Lyrics)`, `(HD)` and the like are removed from the title. Songs downloaded by earlier versions of the mod, without tags, are downloaded again when opened.
+- The first songs of a search or playlist (3, `prefetch` in `[youtube]`) are downloaded in the background as soon as it is listed, into `riffracer-reborn-youtube\prefetch\`: opening them is immediate. They move to `riffracer-reborn-youtube\` when opened; those never opened are deleted after a week. Other songs are downloaded when the game opens them, and the game waits for them (about 10 seconds).
+- Search and playlist results are stored, refreshed in the background after a day, and reused when YouTube cannot be reached.
+- No YouTube account, no cookies: nothing is sent to YouTube but the searches and playlist addresses you saved, and the videos you open or list (the first ones of each listing are downloaded in advance).
 - **Windows only for now.** Under Proton the YouTube folder may not work yet.
 
 ## Drive layout
@@ -90,7 +93,7 @@ Opening the `Settings` folder of the drive in the game's file browser shows a se
 - YouTube: the opt-in box, the version of the tools (**Update**), the saved searches and playlists (**Remove**, **Add**). Saving with YouTube enabled installs the tools first if they are missing;
 - **Test** checks the connection, **Save** writes `riffracer-reborn.ini` and applies the settings without restarting the game.
 
-The game waits while the window is open, as with a message box. In exclusive fullscreen the game is minimised while the window is shown, as with Alt+Tab. The window is in French when Windows is in French, in English otherwise.
+The game waits while the window is open, as with a message box. The window is shown above the game and in the taskbar; in exclusive fullscreen the game is minimised while the window is shown, as with Alt+Tab, and comes back when it is closed. The window is in French when Windows is in French, in English otherwise.
 
 ## Configuration
 
@@ -107,6 +110,7 @@ The game waits while the window is open, as with a message box. In exclusive ful
 | `youtube` | `enabled` | `0` | `1` shows `R:\YouTube` (see [YouTube](#youtube-optional)) |
 | `youtube` | `search1`, `search2`... | | Saved searches (numbered from 1, no gap) |
 | `youtube` | `playlist1`, `playlist2`... | | Playlist addresses (numbered from 1, no gap) |
+| `youtube` | `prefetch` | `3` | First songs of each search or playlist downloaded in advance (0 to 20; `0` downloads only the songs the game opens) |
 | `youtube` | `tools_url` | *(GitHub)* | Other location of `yt-dlp.exe`, `SHA2-256SUMS`, `ffmpeg.zip` and `checksums.sha256` (tests) |
 | `drive` | `letter` | `R` | Drive letter. Must not be used by a real drive |
 | `cache` | `max_size_mb` | `2048` | Maximum size of the cache; the least recently played songs are removed first |
@@ -129,7 +133,9 @@ A source is used when it is complete (`[jellyfin]` with `url` and `user`, `[serv
 | `YouTube tools installation failed: ... checksum mismatch` | A download was corrupted or altered: it was deleted and is retried 5 minutes later |
 | `tar.exe not found` | The ffmpeg archive is extracted with `tar.exe`, part of Windows 10 and later |
 | `yt-dlp failed (exit code 1)` | YouTube changed: press **Update** in the settings window, or the video is private or removed |
-| `stored results used` | YouTube unreachable: results of the last day are shown |
+| `stored results used` | YouTube unreachable: the stored results are shown |
+| `Search failed - see riffracer-reborn.log` folder | The lines `YouTube "s/q/..."` or `YouTube "p/..."` of the log give the reason (tools, yt-dlp); tried again 30 seconds later |
+| `fetching "..." again (outdated copy)` | A song downloaded without tags by an earlier version is downloaded again with its tags |
 
 ## Uninstallation
 

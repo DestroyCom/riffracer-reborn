@@ -5,8 +5,8 @@
 // - --version: prints 2026.12.01;  -U: exits 0;
 // - --flat-playlist -J ... ytsearch20:<q>: one result titled <q> (plus a live stream);
 // - --flat-playlist -J ... <url with list=>: playlist "Road trip", 3 entries, the last with id "fail";
-// - -o <template> ... watch?v=<id>: writes <id>.mp3 ("ID3fake-<id>"); id "fail" writes
-//   fail.webm and exits 1;
+// - -o <template> ... watch?v=<id>: writes <id>.mp3 ("ID3fake-<id>", "ID3TPE1fake-<id>" with
+//   --embed-metadata, as if tagged with an artist); id "fail" writes fail.webm and exits 1;
 // - with FAKE_YTDLP_FAIL set in the environment: every call fails (YouTube unreachable).
 
 #include <windows.h>
@@ -124,6 +124,6 @@ int main() {
     writeFileUtf8(output(L"webm"), "partial");
     return 1;
   }
-  writeFileUtf8(output(L"mp3"), "ID3fake-" + id);
+  writeFileUtf8(output(L"mp3"), std::string(has(L"--embed-metadata") ? "ID3TPE1" : "ID3") + "fake-" + id);
   return 0;
 }

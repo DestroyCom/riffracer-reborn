@@ -39,6 +39,7 @@ struct Config {
   std::wstring youtubeDir;  // songs fetched from YouTube, never trimmed (trailing backslash)
   std::wstring toolsDir;    // yt-dlp.exe and ffmpeg.exe (trailing backslash)
   std::wstring toolsUrl;    // [youtube] tools_url: where the tools are downloaded from (empty: GitHub)
+  unsigned youtubePrefetch = 3;  // [youtube] prefetch: first songs of a listing fetched in advance (0 to 20)
 };
 
 const Config& config();

@@ -111,6 +111,9 @@ void loadConfig(HMODULE self) {
   g_settings.youtubePlaylists = readList(ini, L"youtube", L"playlist");
   g_config.toolsUrl = trim(readIni(ini, L"youtube", L"tools_url", L""));
   while (!g_config.toolsUrl.empty() && g_config.toolsUrl.back() == L'/') g_config.toolsUrl.pop_back();
+  std::wstring prefetch = trim(readIni(ini, L"youtube", L"prefetch", L"3"));
+  unsigned long prefetchCount = wcstoul(prefetch.c_str(), nullptr, 10);
+  g_config.youtubePrefetch = static_cast<unsigned>(prefetchCount > 20 ? 20 : prefetchCount);
 
   std::wstring letter = trim(readIni(ini, L"drive", L"letter", L"R"));
   if (!letter.empty() && iswalpha(letter[0])) g_config.driveLetter = towupper(letter[0]);

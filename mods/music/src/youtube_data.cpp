@@ -224,4 +224,32 @@ std::string watchUrl(const std::string& id) {
   return "https://www.youtube.com/watch?v=" + id;
 }
 
+std::wstring fetchCommand(const std::wstring& ytdlp, const std::wstring& toolsDir, const std::wstring& outputTemplate,
+                          const std::string& id) {
+  // Python regular expressions, applied by yt-dlp in this order before the download.
+  // "(Official Video)", "[Clip officiel]", "(Lyrics)", "(HD)"... removed from the title.
+  const std::wstring noise =
+      L"(?i)\\s*[\\(\\[][^\\)\\]]*\\b(?:official|officiel(?:le)?|clip|lyrics?|paroles|audio|video|vid\u00e9o|"
+      L"visuali[sz]er|hd|hq|4k)\\b[^\\)\\]]*[\\)\\]]";
+  const std::vector<std::wstring> args = {
+      L"--encoding", L"utf-8", L"--no-warnings", L"--no-playlist", L"-f", L"bestaudio/best", L"-x",
+      L"--audio-format", L"mp3", L"--audio-quality", L"192K", L"--ffmpeg-location", toolsDir,
+      // Tags: "Artist - Title" split when the title has that form.
+      L"--embed-metadata", L"--parse-metadata", L"title:(?P<artist>.+?) - (?P<title>.+)",
+      L"--replace-in-metadata", L"title", noise, L"",
+      // "Artist - Topic": channels of YouTube Music.
+      L"--replace-in-metadata", L"artist,uploader,channel,creator", L" - Topic$", L"",
+      // No description in the file (long, and useless to the game).
+      L"--parse-metadata", L":(?P<meta_description>)", L"--parse-metadata", L":(?P<meta_synopsis>)",
+      L"-o", outputTemplate, L"--"};
+  std::wstring command = quoteArg(ytdlp);
+  for (const std::wstring& a : args) command += L" " + quoteArg(a);
+  return command + L" " + quoteArg(widen(watchUrl(id)));
+}
+
+bool hasArtistTag(const std::string& head) {
+  if (head.compare(0, 3, "ID3") != 0) return false;
+  return head.find("TPE1") != std::string::npos;
+}
+
 }  // namespace mod::youtube

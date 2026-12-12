@@ -34,6 +34,8 @@ class Source {
   // Where the file of `key` is kept for good, outside the cache trimmed by [cache]
   // max_size_mb; nullopt to use that cache. Never downloaded again once present.
   virtual std::optional<std::wstring> permanentFile(const std::string& /*key*/) { return std::nullopt; }
+  // A permanent file already present can be used as it is (false: fetched again).
+  virtual bool permanentFileUsable(const std::string& /*key*/, const std::wstring& /*file*/) { return true; }
   // False for a folder whose listing the drive must not keep (a folder that opens a window).
   virtual bool cacheable(const std::string& /*key*/) { return true; }
   // Lists a folder the game opened (not a folder looked up on the way to a file). Only
