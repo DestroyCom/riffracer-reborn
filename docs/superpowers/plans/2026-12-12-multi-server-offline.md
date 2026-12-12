@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Let the mod point the game at a list of servers without patching any game file, fall back to an offline server inside the mod, and add race scrobbling, audio hashes and 44.1 kHz resampling.
+**Goal:** Let the mod point the game at a list of servers without patching any game file, fall back to an offline server inside the mod, and add audio hashes and 44.1 kHz resampling (scrobbling dropped by the owner: ReRiff has it).
 
-**Architecture:** The `CreateFileW` hook hands the CLR a generated copy of `ParseOctane.dll` whose address slot is `http://127.0.0.1:<relay port>`. A relay (own listener, one thread per connection like `web.cpp`) forwards each game request to the server chosen at launch (WinHTTP, HTTPS allowed), or answers it from an offline Parse store that ports `server/src/parse`. Portable logic (slot patching, server choice, Parse queries and store, race detection, scrobble payloads, audio headers) lives in files without Windows calls and is unit-tested natively; Windows plumbing stays thin and is tested by the Windows harness.
+**Architecture:** The `CreateFileW` hook hands the CLR a generated copy of `ParseOctane.dll` whose address slot is `http://127.0.0.1:<relay port>`. A relay (own listener, one thread per connection like `web.cpp`) forwards each game request to the server chosen at launch (WinHTTP, HTTPS allowed), or answers it from an offline Parse store that ports `server/src/parse`. Portable logic (slot patching, server choice, Parse queries and store, track hash rewrites, audio headers) lives in files without Windows calls and is unit-tested natively; Windows plumbing stays thin and is tested by the Windows harness.
 
 **Tech Stack:** C++17, MinGW-w64 i686, Win32 (WinHTTP via `http.cpp`, Winsock, BCrypt), CMake; tests: `test/unit.cpp` (native), `test/harness.cpp` + `test/fake-server.mts` on `windows-latest` (`.github/workflows/mod-music.yml`), plus a small C# program compiled on the runner with .NET Framework's `csc.exe` to prove the CLR path.
 
@@ -18,8 +18,7 @@
 - `[network]` keys: `enabled` (1), `port` (5146), `server1`..`serverN` (default `server1=https://riffracer.stroyco.eu`), `offline` (1), `offline_only` (0).
 - Probe: `GET <server>/classes/Version`, all servers in parallel, 3 s timeout each; winner = first in list order answering 200 with a JSON `results` array; none → offline if `offline=1`, else no redirect. Game requests wait for the choice (3 s max). The choice is fixed for the session.
 - Offline store: `%LOCALAPPDATA%\RiffRacerReborn\offline\<Class>.json` + `files\`; `Configuration.TrackConversionCost` = 0; News text plain ASCII, no accents.
-- Log: one line per relayed request (method, path without query, status, ms). Never session tokens, bodies, Last.fm/ListenBrainz secrets.
-- Scrobbling off by default; each player's own Last.fm API key and secret; ListenBrainz user token.
+- Log: one line per relayed request (method, path without query, status, ms). Never session tokens or bodies.
 - Track field added by the relay: `AudioSha256` (lowercase hex).
 - Resampling: FLAC and WAV above 44,100 Hz only, with ffmpeg, after the player's consent on the settings page.
 - Settings page texts in English and French, tokens of `docs/DESIGN.md`.
@@ -44,8 +43,7 @@
 | `src/relay.h/.cpp` (create) | Windows: listener, forwarding, file URL rewrite, probe, routing to offline |
 | `src/parse_query.h/.cpp` (create) | Portable: port of `server/src/parse/query.ts` |
 | `src/parse_store.h/.cpp` (create) | Portable: offline store (classes, users, files, counters) and the Parse routes (port of `server/src/parse/index.ts`) |
-| `src/race.h/.cpp` (create) | Portable: race start/end detection from relayed exchanges, Last.fm signature and ListenBrainz payload |
-| `src/scrobble.cpp` (create) | Windows: sending scrobbles, Last.fm web auth |
+| `src/track_hash.h/.cpp` (create) | Portable: add `AudioSha256` to Track bodies and lookups |
 | `src/audio_info.h/.cpp` (create) | Portable: sample rate from FLAC/WAV headers |
 | `src/json.h/.cpp` (modify) | Add a writer and object setters |
 | `src/http.h/.cpp` (modify) | Raw exchange returning every status and the response `Content-Type` |
@@ -129,27 +127,16 @@
 - [ ] **Step 5:** Relay routes to `Store` when `chooseServer` gives -1. Harness offline run (`offline_only=1`): Version answered, a Track created then found by `where={"Artist":...}`, a ghost file uploaded and fetched. Workflow: fourth harness run `--offline`.
 - [ ] **Step 6:** Commit `Mod: offline server when no server answers`.
 
-### Task 7: Race scrobbling
+### Task 7: Audio hash on tracks
 
-**Files:** Create `src/race.h/.cpp`, `src/scrobble.cpp`; modify `src/relay.cpp`, `src/common.*` (`[lastfm] api_key, api_secret, session_key, enabled`; `[listenbrainz] token, enabled`), `src/web.cpp`, `src/web_page.cpp`, tests.
+**Files:** Modify `src/hooks.cpp` (record last audio file opened: `.mp3 .ogg .flac .wav`, real or `R:` cache path, with time), `src/relay.cpp`, `src/track_hash.h/.cpp` (create, portable rewrite helpers), tests.
 
-**Interfaces:** Produces `namespace mod::race { struct Song { std::string artist, title; double durationSec; }; class Tracker { public: void observe(const std::string& method, const std::string& path, const json::Value& requestBody, const json::Value& responseBody, int64_t nowSec); std::optional<Event> next(); }; struct Event { enum Kind { NowPlaying, Scrobble } kind; Song song; int64_t startedAt; }; std::string lastfmSignature(std::vector<std::pair<std::string,std::string>> params, const std::string& secret); /* sorted name+value pairs + secret, before MD5 */ std::string listenbrainzPayload(const Event&); }`. `Tracker` learns Track artist/title from any relayed Track object (`Artist`, `Title`; duration field if present) by objectId.
-
-- [ ] **Step 1: Failing unit tests:** Track seen in a find answer, then `PUT /classes/Track/<id>` with `Plays: {__op:"Increment"}` → `NowPlaying`; then `POST /classes/Score` with `SongID` = that id → `Scrobble` with the start time; Score without a known track → no event; two Increments without Score → second `NowPlaying` replaces the first; signature string for `{method=auth.getSession, api_key=k, token=t}` + `s` = `api_keykmethodauth.getSessiontokents`; ListenBrainz payload `{"listen_type":"single","payload":[{"listened_at":<start>,"track_metadata":{"artist_name":...,"track_name":...}}]}`.
-- [ ] **Step 2:** Fail. **Step 3:** Implement; `scrobble.cpp` sends on a worker thread (MD5 through BCrypt), one retry later in the session, Last.fm auth: page button → opens `https://www.last.fm/api/auth/?api_key=<k>&cb=http://127.0.0.1:<web port>/lastfm/callback` → callback calls `auth.getSession`, saves `session_key`.
-- [ ] **Step 4:** Unit tests pass; harness: fake ListenBrainz endpoint in `fake-server.mts` (`[listenbrainz] url` key for tests only) receives one listen after the Track increment + Score sequence through the relay; secrets absent from the log (extend the existing grep).
-- [ ] **Step 5:** Commit `Mod: scrobble races to Last.fm and ListenBrainz`. Ask the owner for the log of one real race to confirm the sequence.
-
-### Task 8: Audio hash on tracks
-
-**Files:** Modify `src/hooks.cpp` (record last audio file opened: `.mp3 .ogg .flac .wav`, real or `R:` cache path, with time), `src/relay.cpp`, `src/race.cpp` (portable rewrite helpers), tests.
-
-**Interfaces:** Produces `void mod::hooks::lastAudioFile(std::wstring& path, int64_t& openedAtMs)`; portable `std::string race::addAudioHash(const std::string& createBody, const std::string& sha)` and `std::string race::lookupWithHash(const std::string& whereJson, const std::string& sha)` (adds `AudioSha256` only when `Artist` is missing or empty).
+**Interfaces:** Produces `void mod::hooks::lastAudioFile(std::wstring& path, int64_t& openedAtMs)`; portable `std::string trackhash::addAudioHash(const std::string& createBody, const std::string& sha)` and `std::string trackhash::lookupWithHash(const std::string& whereJson, const std::string& sha)` (adds `AudioSha256` only when `Artist` is missing or empty).
 
 - [ ] **Step 1: Failing tests:** unit for both helpers (empty artist → where gains `AudioSha256`; tagged → unchanged; create body gains the field, existing field kept); harness: open a local test file, then `POST /classes/Track` through the relay → fake server receives `AudioSha256` equal to `sha256sum` of the file.
 - [ ] **Step 2:** Fail. **Step 3:** Implement (hash computed in the background after open, cached by path + size + write time; reuse `sha256File` from `youtube_tools.cpp`, moved to `common.cpp`; nothing added if the file was opened more than 10 minutes before). **Step 4:** Pass. **Step 5:** Commit `Mod: tracks carry the SHA-256 of their audio file`.
 
-### Task 9: 44.1 kHz resampling
+### Task 8: 44.1 kHz resampling
 
 **Files:** Create `src/audio_info.h/.cpp`; modify `src/hooks.cpp`, `src/youtube_tools.*` (install ffmpeg alone), `src/common.*` (`[audio] resample=0|1`), `src/jellyfin.cpp` (`MaxAudioSampleRate=44100` on transcoded downloads), page, tests.
 
@@ -158,10 +145,10 @@
 - [ ] **Step 1: Failing tests:** unit — 96 kHz FLAC header → 96000, with a 1 KB ID3 tag in front → 96000, 44.1 kHz WAV → 44100, MP3 → 0, truncated → 0. Harness — `[audio] resample=1`, fake ffmpeg (extend `fake-ytdlp.cpp` to copy input to output and log args) → opening a 96 kHz test FLAC returns the cached copy and ffmpeg got `-ar 44100`; with `resample=0` the original is opened.
 - [ ] **Step 2:** Fail. **Step 3:** Implement (the hook reads 64 KB under `ReentryGuard`; conversion blocks the open, like downloads; failure → original file and a log line). **Step 4:** Pass. **Step 5:** Commit `Mod: high sample rate songs resampled to 44.1 kHz`. Ask the owner to confirm the game's bug with a 96 kHz FLAC before release.
 
-### Task 10: Documentation, site, credits
+### Task 9: Documentation, site, credits
 
 **Files:** Modify `mods/music/README.md`, `mods/README.md`, `docs/architecture.md`, `riffracer-reborn.ini.example`, `server/src/web/public/connect.html`, `mods.html`, `i18n.js` (EN/FR), site footer, root `README.md`.
 
-- [ ] **Step 1:** Write: relay, server list, offline mode and where its data lives, ReRiff coexistence, scrobbling setup (own Last.fm key), resampling consent; `/connect`: "with the mod, no patch needed"; credits. Keep `server/test` green (`npm test` in `server/`), since pages are tested there.
+- [ ] **Step 1:** Write: relay, server list, offline mode and where its data lives, ReRiff coexistence (and a short "other community projects" section on the mods page: ReRiff, rebane's archive), resampling consent; `/connect`: "with the mod, no patch needed"; credits. Keep `server/test` green (`npm test` in `server/`), since pages are tested there.
 - [ ] **Step 2:** Run `npm test` (server) and the unit build. **Step 3:** Commit `Docs: several servers, offline play and credits`.
 - [ ] **Step 4:** Open the PR (base: the PR #1 branch while it is open, else `main`).

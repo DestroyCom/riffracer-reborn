@@ -8,7 +8,7 @@ Today a player chooses a server by patching `ParseOctane.dll` (`/connect`), once
 
 1. **Durability.** If Riff Racer Reborn stops, or its server is down, players must keep playing, including creating new tracks. The project must not become a single point of failure, as Parse and later rebane's server were.
 2. **Several servers without repatching.** Reborn by default, plus any other compatible server (rebane's archive, a ReRiff or LAN server, a friend's instance), chosen from the mod.
-3. **The small extras seen in ReRiff** that fit the mod: scrobbling, song identity by file hash, high sample rate files.
+3. **The small extras seen in ReRiff** that fit the mod: song identity by file hash, high sample rate files. Scrobbling was dropped by the owner (2026-12-12): ReRiff already does it, and the owner does not want to compete head-on with ReRiff.
 
 ## Goals
 
@@ -16,7 +16,6 @@ Today a player chooses a server by patching `ParseOctane.dll` (`/connect`), once
 - A list of servers, in order, edited on the mod's settings page. At launch, the first one that answers is used.
 - When none answers (or when the player chooses it), an **offline server inside the mod**: the game sees an online, free-conversion server; tracks, scores, ghosts and profile are stored on the player's PC.
 - Modern HTTPS to the servers (the relay uses WinHTTP): with the mod, a server no longer needs plain HTTP or the 31-character address limit.
-- Scrobbling of races to Last.fm and ListenBrainz.
 - Each track created through the mod carries the SHA-256 of its audio file.
 - Audio files above 44.1 kHz are handed to the game resampled to 44.1 kHz.
 
@@ -24,6 +23,7 @@ Today a player chooses a server by patching `ParseOctane.dll` (`/connect`), once
 
 - Synchronising offline data to a server later (scores, tracks and ghosts made offline stay offline). Possible follow-up: an export/import on the settings page.
 - Switching server in the middle of a session (object ids and session tokens belong to one server). A change on the settings page applies at the next launch.
+- Scrobbling (Last.fm, ListenBrainz): ReRiff already offers it.
 - CJK fonts: ReRiff patches the engine's font atlases, far deeper than this mod goes. Players who need them are pointed to ReRiff.
 - Replacing `/connect`: players without the mod still patch their DLL, and the page stays.
 - Proton/Steam Deck validation: must not break there, checked later (as for YouTube).
@@ -101,10 +101,6 @@ offline_only=0
 
 ### Extras from ReRiff
 
-- **Scrobbling.** The relay sees the race: an update of a `Track` incrementing `Plays` (race start, "now playing"), then a `Score` creation for that track (race finished, scrobble with the start time). Artist and title come from the `Track` object (from the answers already relayed, or fetched). Works with any server and offline.
-  - ListenBrainz: the player pastes their user token on the settings page.
-  - Last.fm: each player enters their own Last.fm API key and secret on the settings page (owner's decision, as in ReRiff; the page links to Last.fm's API account form), then web authentication from the settings page (`last.fm/api/auth` → callback on the settings page → `auth.getSession`); session key stored in the ini.
-  - Off by default; failures are logged and retried once later in the session, never shown in game.
 - **Audio hash.** The hooks already see the audio files the game opens (local or `R:`). When the game creates a `Track`, the relay adds `AudioSha256`: the SHA-256 of the last audio file it opened (computed in the background, cached by path, size and date). Servers store it as any other field. For untagged files (empty artist), the relay adds `AudioSha256` to the game's `Track` lookup, so two different untagged songs no longer share a leaderboard (ReRiff's rule).
 - **High sample rate.** When the game opens a FLAC or WAV above 44.1 kHz, the hook hands it a 44.1 kHz copy made with ffmpeg in the cache (ffmpeg downloaded and checked as for YouTube, without yt-dlp, after the player agrees on the settings page). Without ffmpeg, the file is handed as is and the log says why. Songs of the `R:` drive are asked already at 44.1 kHz from Jellyfin when the format allows.
 
@@ -112,14 +108,14 @@ offline_only=0
 
 - `mods/music/README.md` (renamed "Riff Racer Reborn mod" in its title), `riffracer-reborn.ini.example`, `docs/architecture.md`: relay, server list, offline, extras.
 - `/connect` and `/mods` pages: with the mod, no patching needed; offline play explained.
-- Credits (README and site footer): ReRiff (MIT) for the server list with probing and local fallback, race scrobbling, hash identity and 44.1 kHz resampling ideas; RiffRacer-Offline for showing that offline track creation is possible. Any ReRiff code reused keeps its MIT notice in `mods/music/third_party/`.
+- Credits (README and site footer): ReRiff (MIT) for the server list with probing and local fallback, hash identity and 44.1 kHz resampling ideas; RiffRacer-Offline for showing that offline track creation is possible. Any ReRiff code reused keeps its MIT notice in `mods/music/third_party/`.
 
 ### Order of work
 
 1. **Proof first:** redirection of `ParseOctane.dll` + relay forwarding to one server. Wine harness test with a fake `ParseOctane.dll`, then a test build run by the owner on Windows with the real game. If the CLR does not go through `CreateFileW`, switch to plan B before anything else.
 2. Server list, probing, settings page.
 3. Offline server.
-4. Scrobbling, audio hash, resampling.
+4. Audio hash, resampling.
 
 ## Left to the builder
 
@@ -130,5 +126,4 @@ offline_only=0
 ## To verify on the owner's PC
 
 - The CLR opens `ParseOctane.dll` through `CreateFileW` (step 1).
-- The `Track`/`Score` sequence the relay relies on for scrobbling (log of one race).
 - That the game mis-analyses FLAC/WAV above 44.1 kHz (ReRiff's issue #2) before shipping the resampling.
