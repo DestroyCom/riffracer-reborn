@@ -1,4 +1,9 @@
-# Riff Racer Reborn
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="./brand/riff-racer-reborn-logo-light.svg">
+    <img src="./brand/riff-racer-reborn-logo-dark.svg" alt="Riff Racer Reborn" width="420">
+  </picture>
+</h1>
 
 Community server and mods for [Riff Racer](https://store.steampowered.com/app/351990).
 
@@ -16,6 +21,7 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 |---|---|
 | [`server/`](server) | Server (TypeScript): game API and website, split into modules |
 | [`mods/`](mods) | Mods running inside the game: [music mod](mods/music) (each player's own Jellyfin; YouTube, opt-in) |
+| [`brand/`](brand) | Official logo files and their [usage rules](brand/README.md) |
 | [`docs/`](docs) | [Architecture](docs/architecture.md), [design system](docs/DESIGN.md), [in-game texts and mod naming](docs/IN-GAME.md), design brief |
 
 ## Features
@@ -86,7 +92,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | `NEWS_TITLE_<LANG>`, `NEWS_MESSAGE_<LANG>` | *(unset)* | Per-language overrides, `<LANG>` among `EN`, `FR`, `DE`, `ES`, `IT`, `RU` |
 | `TRACK_CONVERSION_COST` | `300` | Coin cost of a track conversion |
 | `DATA_DIR` | `/app/server/data` in the image, `data` otherwise | Database (`parse.sqlite`) and uploaded files (ghosts). Mount a volume on it |
-| `PUBLIC_URL` | *(empty)* | Address suggested by the `/connect` page. When empty, derived from the address used to open the page |
+| `PUBLIC_URL` | *(empty)* | Address suggested by the `/connect` page, and base of the absolute URLs of link previews (`og:image`, `og:url`). When empty, derived from the address used to open the page (`X-Forwarded-Proto` / `X-Forwarded-Host` behind a reverse proxy) |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`... |
 | `LOG_BODIES` | `false` | `true` logs the body of game requests (binary uploads are logged as their size) |
 | `MUSIC_TOKEN` | *(unset)* | Secret required to use the music shared by the server. Required when a music source is configured |

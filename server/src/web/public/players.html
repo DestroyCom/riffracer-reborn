@@ -6,7 +6,23 @@
 <meta name="color-scheme" content="dark light">
 <title>Player · Riff Racer Reborn</title>
 <meta name="description" content="Player profile on this Riff Racer server: level, records, best scores and created tracks.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%2314000C'/%3E%3Cpath d='M5 14h3l2-6 3 12 3-9 2 3h5' fill='none' stroke='%23FF3DFF' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/brand/riff-racer-reborn-monogram-dark.svg">
+<link rel="apple-touch-icon" href="/brand/riff-racer-reborn-app-icon-1024.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#14000C" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFF7FD" media="(prefers-color-scheme: light)">
+<!-- Link previews. The server makes og:image and og:url absolute for each request. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Riff Racer Reborn">
+<meta property="og:title" content="Player · Riff Racer Reborn">
+<meta property="og:description" content="Player profile on this Riff Racer server: level, records, best scores and created tracks.">
+<meta property="og:url" content="">
+<meta property="og:image" content="/brand/riff-racer-reborn-og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Riff Racer Reborn">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -15,8 +31,10 @@
 <header class="topbar">
   <div class="container topbar__inner">
     <a class="brand" href="/">
-      <svg class="brand__mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect class="frame" x="0.5" y="0.5" width="27" height="27" rx="7"/><path class="wave" d="M5 14h3l2-6 3 12 3-9 2 3h5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>Riff Racer Reborn</span>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="/brand/riff-racer-reborn-logo-light.svg">
+        <img class="brand__logo" src="/brand/riff-racer-reborn-logo-dark.svg" alt="Riff Racer Reborn" width="219" height="40">
+      </picture>
     </a>
     <nav class="nav" data-i18n-attr="aria-label:nav.label" aria-label="Main">
       <a class="nav__link" href="/connect" data-i18n="nav.connect">Connect the game</a>

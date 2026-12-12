@@ -190,7 +190,8 @@ code, pre { font-family: var(--font-mono); }
   column-gap: var(--space-6);
   row-gap: var(--space-2);
   min-height: 64px;
-  padding-block: var(--space-3);
+  /* Clear space around the logo: at least half the width of its monogram (14 px at 40 px high). */
+  padding-block: var(--space-4);
 }
 .brand {
   display: inline-flex;
@@ -203,9 +204,9 @@ code, pre { font-family: var(--font-mono); }
   text-decoration: none;
 }
 .brand:hover { color: var(--fg); }
-.brand__mark { flex-shrink: 0; }
-.brand__mark .frame { stroke: var(--input); }
-.brand__mark .wave { stroke: var(--primary); }
+/* Official logo (brand/): fixed height, width from its proportions; never recoloured or filtered. */
+.brand picture { display: contents; }
+.brand__logo { display: block; flex-shrink: 0; height: 40px; width: auto; }
 
 .nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 .nav__link {
@@ -332,6 +333,9 @@ code, pre { font-family: var(--font-mono); }
   font-weight: 800;
   letter-spacing: -0.01em;
 }
+.hero__title--logo { line-height: 0; padding-block: var(--space-6); }
+.hero__title--logo picture { display: block; }
+.hero__logo { display: block; width: min(100%, 481px); height: auto; }
 .hero__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); padding-top: var(--space-2); }
 .hero__art { flex: 1 1 380px; min-width: 0; }
 .hero__art svg { display: block; width: 100%; height: auto; }

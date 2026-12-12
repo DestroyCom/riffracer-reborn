@@ -5,7 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch --disable-warning=ExperimentalWarning src/server.ts",
-    "build": "tsc && cp src/web/public/*.html src/web/public/*.css dist/web/public/",
+    "build": "tsc && cp src/web/public/*.html src/web/public/*.css dist/web/public/ && cp src/web/public/*.webmanifest dist/web/public/ && cp -r src/web/public/brand dist/web/public/",
     "start": "node --disable-warning=ExperimentalWarning dist/server.js",
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",

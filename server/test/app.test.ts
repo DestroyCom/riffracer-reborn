@@ -77,6 +77,73 @@ test("the project page and its assets are served", async () => {
   }
 });
 
+test("every page shows the official logo and favicon, served as SVG", async () => {
+  const files = ["logo-dark", "logo-light", "monogram-dark"].map((f) => `/brand/riff-racer-reborn-${f}.svg`);
+  for (const url of ["/", "/connect", "/mods", "/tracks", "/leaderboards", "/ideas", "/players/abc123def456"]) {
+    const page = await app.inject({ method: "GET", url });
+    for (const file of files) {
+      const ref = page.body.match(new RegExp(`"(${file.replace(/[.]/g, "\\.")}\\?v=[0-9a-f]{12})"`));
+      assert.ok(ref, `${url}: versioned ${file}`);
+      const res = await app.inject({ method: "GET", url: ref[1] });
+      assert.equal(res.statusCode, 200, file);
+      assert.match(res.headers["content-type"] as string, /image\/svg\+xml/, file);
+    }
+    assert.ok(page.body.includes('alt="Riff Racer Reborn"'), `${url}: logo alt text`);
+  }
+});
+
+test("every page carries link preview tags with absolute URLs", async () => {
+  for (const url of ["/", "/connect", "/mods", "/tracks", "/leaderboards", "/ideas", "/players/abc123def456"]) {
+    const page = await app.inject({ method: "GET", url, headers: { host: "riff.example.com" } });
+    const title = page.body.match(/<title>([^<]*)<\/title>/)?.[1];
+    assert.ok(page.body.includes(`<meta property="og:title" content="${title}">`), `${url}: og:title`);
+    assert.ok(page.body.includes(`<meta property="og:url" content="http://riff.example.com${url}">`), `${url}: og:url`);
+    const image = page.body.match(/<meta property="og:image" content="([^"]+)">/)?.[1] ?? "";
+    assert.match(image, /^http:\/\/riff\.example\.com\/brand\/riff-racer-reborn-og\.png\?v=[0-9a-f]{12}$/, url);
+    assert.ok(page.body.includes('<meta name="twitter:card" content="summary_large_image">'), `${url}: twitter:card`);
+    const png = await app.inject({ method: "GET", url: new URL(image).pathname + new URL(image).search });
+    assert.equal(png.statusCode, 200);
+    assert.equal(png.headers["content-type"], "image/png");
+    assert.deepEqual([...png.rawPayload.subarray(1, 4)], [...Buffer.from("PNG")], "PNG bytes unchanged");
+    assert.equal(png.rawPayload.readUInt32BE(16), 1200);
+    assert.equal(png.rawPayload.readUInt32BE(20), 630);
+  }
+});
+
+test("link preview URLs: PUBLIC_URL first, then the forwarded address, never an odd host", async () => {
+  const withUrl = await buildApp(testConfig({ PUBLIC_URL: "https://riff.example.org/sub/" }));
+  const page = await withUrl.inject({ method: "GET", url: "/tracks", headers: { host: "other.example" } });
+  assert.ok(page.body.includes('<meta property="og:url" content="https://riff.example.org/tracks">'));
+
+  const proxied = await app.inject({
+    method: "GET",
+    url: "/",
+    headers: { host: "127.0.0.1:5144", "x-forwarded-proto": "https", "x-forwarded-host": "riff.example.net" },
+  });
+  assert.ok(proxied.body.includes('<meta property="og:url" content="https://riff.example.net/">'));
+
+  const odd = await app.inject({ method: "GET", url: "/", headers: { host: 'evil"><script>' } });
+  assert.ok(!odd.body.includes("<script>x"));
+  assert.ok(!odd.body.includes("evil"));
+  assert.ok(!odd.body.includes('property="og:url"'));
+  assert.match(odd.body, /<meta property="og:image" content="\/brand\//);
+});
+
+test("the web app manifest lists the versioned app icons", async () => {
+  const page = await app.inject({ method: "GET", url: "/" });
+  const ref = page.body.match(/<link rel="manifest" href="(\/site\.webmanifest\?v=[0-9a-f]{12})">/)?.[1];
+  assert.ok(ref, "versioned manifest");
+  const res = await app.inject({ method: "GET", url: ref });
+  assert.match(res.headers["content-type"] as string, /application\/manifest\+json/);
+  const manifest = JSON.parse(res.body) as { icons: { src: string }[] };
+  for (const icon of manifest.icons) {
+    assert.match(icon.src, /^\/brand\/riff-racer-reborn-app-icon.*\?v=[0-9a-f]{12}$/);
+    assert.equal((await app.inject({ method: "GET", url: icon.src })).statusCode, 200, icon.src);
+  }
+  const touch = page.body.match(/<link rel="apple-touch-icon" href="([^"]+)">/)?.[1] ?? "";
+  assert.equal((await app.inject({ method: "GET", url: touch })).headers["content-type"], "image/png");
+});
+
 test("the patch module is served to the browser", async () => {
   const res = await app.inject({ method: "GET", url: "/patch-dll.js" });
   assert.equal(res.statusCode, 200);
@@ -96,7 +163,7 @@ test("a disabled module is not loaded", async () => {
 });
 
 test("pages reference versioned assets and are not cached; assets are cached", async () => {
-  for (const url of ["/", "/connect", "/mods", "/tracks", "/leaderboards", "/players/abc123def456"]) {
+  for (const url of ["/", "/connect", "/mods", "/tracks", "/leaderboards", "/ideas", "/players/abc123def456"]) {
     const page = await app.inject({ method: "GET", url });
     assert.equal(page.headers["cache-control"], "no-cache", url);
     assert.ok(!page.body.includes('"/style.css"'), `${url}: unversioned style.css`);
@@ -169,7 +236,7 @@ test("the ideas page sends ideas and bugs to GitHub, and every page links to it"
   assert.equal(ideas.statusCode, 200);
   assert.ok(ideas.body.includes("/discussions/new?category=ideas"));
   assert.ok(ideas.body.includes("/issues/new?template=bug_report.yml"));
-  for (const url of ["/", "/connect", "/mods", "/tracks", "/leaderboards", "/players/abc123def456"]) {
+  for (const url of ["/", "/connect", "/mods", "/tracks", "/leaderboards", "/ideas", "/players/abc123def456"]) {
     const page = await app.inject({ method: "GET", url });
     assert.ok(page.body.includes('href="/ideas"'), url);
   }

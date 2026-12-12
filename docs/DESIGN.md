@@ -11,6 +11,18 @@ Reference for every page served from `server/src/web/public/`. All values live a
 - No gradients. One glow per page, on the primary action.
 - Usable from 375 px wide without horizontal scrolling.
 
+## Logo
+
+The project logo comes only from [`brand/`](../brand), whose [README](../brand/README.md) holds the rules: never redrawn, retyped or recoloured.
+
+- Pages use the copies in `server/src/web/public/brand/`, served as `/brand/<file>.svg` (versioned like the other assets). A new logo file used by a page must be copied there and added to `ASSETS` in `server/src/web/index.ts`.
+- Top bar: horizontal logo, `-dark` by default and `-light` through `<picture>` + `prefers-color-scheme: light`, 40 px high, `alt="Riff Racer Reborn"`. Home page title: the same logo, up to 481 px wide.
+- Favicon: `riff-racer-reborn-monogram-dark.svg`.
+- No halo on the logo: the single glow of a page stays on the primary action.
+- Link previews (every page): Open Graph and `twitter:card` tags, with the title and description of the page. Image: `brand/riff-racer-reborn-og.png`, 1200 × 630, the horizontal logo on `#14000C` with its neon halo (the only element of that image). It is rendered from `brand/social/og-image.html` by `node brand/social/render.mjs` (headless Edge or Chrome), then copied to `server/src/web/public/brand/`. The server makes `og:image` and `og:url` absolute for each request.
+- Home screen and app icons: `apple-touch-icon` and `site.webmanifest` use `riff-racer-reborn-app-icon.svg` / `-1024.png`. `theme-color` follows the theme (`#14000C` / `#FFF7FD`).
+- The music mod settings page (`mods/music/src/web_page.cpp`) embeds the same files as base64 data URIs.
+
 ## Colour tokens
 
 | Token | Dark | Light | Use |
@@ -60,7 +72,7 @@ Radius: 4 (inline code), 6 (buttons, fields), 8 (drop zone, messages, code block
 
 | Component | Classes | Notes |
 |---|---|---|
-| Top bar | `.topbar`, `.brand`, `.nav`, `.nav__link`, `.lang` | Current page link: `aria-current="page"`. Language buttons: `data-lang`, `aria-pressed`. Wraps on small screens; targets ≥ 44 px. |
+| Top bar | `.topbar`, `.brand`, `.nav`, `.nav__link`, `.lang` | `.brand` holds the official logo (`.brand__logo`, 40 px high). Current page link: `aria-current="page"`. Language buttons: `data-lang`, `aria-pressed`. Wraps on small screens; targets ≥ 44 px. |
 | Buttons | `.btn` + `--primary` / `--outline` / `--ghost` / `--sm` | `:disabled` = 45 % opacity, no glow. |
 | Status badge | `.badge` + `--available` / `--progress` / `--planned` | Status is readable from text and shape (full, half, dashed dot), not colour alone. Adding a status = one modifier class. |
 | Card | `.card` | |
