@@ -7,6 +7,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY LICENSE ./
+COPY brand/LICENSE.md ./LICENSE-logo.md
 COPY mods/music ./mods/music
 ARG MOD_VERSION=dev
 RUN cmake -S mods/music -B /build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake \
@@ -15,6 +16,7 @@ RUN cmake -S mods/music -B /build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake 
  && mkdir /dist \
  && cp /build/xinput1_3.dll mods/music/riffracer-reborn.ini.example mods/music/README.md /dist/ \
  && cp LICENSE /dist/LICENSE \
+ && cp LICENSE-logo.md /dist/LICENSE-logo.md \
  && cp mods/music/third_party/minhook/LICENSE.txt /dist/LICENSE-MinHook.txt \
  && cd /dist && zip -q -r /riffracer-reborn-music-mod.zip .
 

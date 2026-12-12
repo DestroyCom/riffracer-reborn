@@ -18,6 +18,7 @@ const ASSETS: Record<string, string> = {
   "/i18n.js": "text/javascript",
   "/patch-dll.js": "text/javascript",
   // Official logo files, copied from brand/ at the root of the repository.
+  // Not open source: excluded from the GPL-3.0 license (brand/LICENSE.md).
   "/brand/riff-racer-reborn-logo-dark.svg": "image/svg+xml",
   "/brand/riff-racer-reborn-logo-light.svg": "image/svg+xml",
   "/brand/riff-racer-reborn-monogram-dark.svg": "image/svg+xml",

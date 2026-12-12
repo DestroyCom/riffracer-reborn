@@ -5,7 +5,7 @@
 // after the design system (design-system/: tokens.css, shadcn/ui components, vouvoiement,
 // infinitive button labels), in plain CSS. Kept ASCII: accents are \u escapes in the script.
 // The logo (favicon and top bar) is embedded from brand/ at the root of the repository,
-// unchanged, as base64 data URIs.
+// unchanged, as base64 data URIs. The logo is not open source (brand/LICENSE.md).
 
 namespace mod::web {
 

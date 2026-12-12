@@ -12,11 +12,13 @@ on:
       - "mods/music/**"
       - "server/**"
       - ".github/workflows/mod-music.yml"
+      - "brand/**"
   pull_request:
     paths:
       - "mods/music/**"
       - "server/**"
       - ".github/workflows/mod-music.yml"
+      - "brand/**"
   workflow_dispatch:
 
 concurrency:
@@ -55,6 +57,7 @@ jobs:
           cp mods/music/riffracer-reborn.ini.example dist/
           cp mods/music/README.md dist/README.md
           cp LICENSE dist/LICENSE
+          cp brand/LICENSE.md dist/LICENSE-logo.md
           cp mods/music/third_party/minhook/LICENSE.txt dist/LICENSE-MinHook.txt
       - uses: actions/upload-artifact@v4
         with:

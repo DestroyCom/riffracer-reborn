@@ -1,5 +1,7 @@
 # Logo Riff Racer Reborn — consignes pour agents
 
+> **Not open source.** © StroyCo, all rights reserved: these files are excluded from the GPL-3.0 license of the repository. See [LICENSE.md](LICENSE.md).
+
 Tu travailles sur **Riff Racer Reborn** (marque StroyCo). Chaque fois qu'un écran, une page, un README, une icône, une image sociale ou un document doit afficher le logo, utilise **uniquement les fichiers de ce dossier**. Ne redessine pas le logo, ne le retape pas en texte et ne le génère pas.
 
 ## Fichiers

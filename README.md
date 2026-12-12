@@ -157,7 +157,9 @@ Game files must never be committed (`*.dll` is listed in `.gitignore`).
 
 ## License
 
-[GPL-3.0](LICENSE).
+Code and documentation: [GPL-3.0](LICENSE).
+
+The Riff Racer Reborn logo, monogram, app icon and link preview image (files in [`brand/`](brand) and their copies) are **not open source**: © StroyCo, all rights reserved. They are excluded from the GPL-3.0 license; see [brand/LICENSE.md](brand/LICENSE.md). Forks must use their own logo.
 
 ## Credits
 
