@@ -2,6 +2,7 @@
 // yt-dlp.exe (fetches the songs) and ffmpeg.exe (converts them to MP3).
 #pragma once
 
+#include <functional>
 #include <string>
 
 namespace mod::youtube::tools {
@@ -15,5 +16,11 @@ bool installed();
 void updateIfDue();
 // Version printed by "yt-dlp --version", empty when it cannot run.
 std::wstring version();
+
+// Downloads the missing tools, checks them against the SHA-256 published with the release
+// and extracts ffmpeg.exe with Windows' tar.exe. From GitHub (yt-dlp releases, yt-dlp's
+// FFmpeg builds), or from [youtube] tools_url when set. `progress` receives short status
+// lines. One installation at a time; on failure nothing is left in the tools folder.
+bool install(const std::function<void(const std::wstring&)>& progress, std::string& error);
 
 }  // namespace mod::youtube::tools

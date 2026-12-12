@@ -6,7 +6,8 @@
 // - --flat-playlist -J ... ytsearch20:<q>: one result titled <q> (plus a live stream);
 // - --flat-playlist -J ... <url with list=>: playlist "Road trip", 3 entries, the last with id "fail";
 // - -o <template> ... watch?v=<id>: writes <id>.mp3 ("ID3fake-<id>"); id "fail" writes
-//   fail.webm and exits 1.
+//   fail.webm and exits 1;
+// - with FAKE_YTDLP_FAIL set in the environment: every call fails (YouTube unreachable).
 
 #include <windows.h>
 
@@ -84,6 +85,7 @@ int main() {
     return 0;
   }
   if (has(L"-U")) return 0;
+  if (GetEnvironmentVariableW(L"FAKE_YTDLP_FAIL", nullptr, 0) > 0) return 1;
 
   if (has(L"--flat-playlist")) {
     if (target.rfind("ytsearch20:", 0) == 0) {

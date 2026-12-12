@@ -140,11 +140,13 @@ static DWORD WINAPI closeWindowIfShown(void* param) {
   return 0;
 }
 
-// The YouTube folder, with the fake yt-dlp of fake-ytdlp.cpp in riffracer-reborn-tools.
+// The YouTube folder. The tools (fake-ytdlp.cpp as yt-dlp.exe, an archive holding it as
+// ffmpeg.exe) are installed from the fake tools server at the first search.
 static void youtubeDrive(const std::wstring& dir) {
   const std::wstring songs = dir + L"riffracer-reborn-youtube\\";
   const std::wstring tools = dir + L"riffracer-reborn-tools\\";
   const std::wstring ini = dir + L"riffracer-reborn.ini";
+  CHECK(!fileExists(tools + L"yt-dlp.exe"), "no YouTube tools before the first search");
 
   auto yt = entries(L"R:\\YouTube\\*");
   CHECK(yt.size() == 3 && contains(yt, L"Search") && contains(yt, L"Playlists") && contains(yt, L"Downloaded"),
@@ -159,6 +161,9 @@ static void youtubeDrive(const std::wstring& dir) {
   auto canalla = entries(L"R:\\YouTube\\Search\\Canalla\\*");
   CHECK(canalla.size() == 1 && canalla[0] == L"Fake Channel - Canalla.mp3",
         "saved search: one result, the live stream dropped (got %u entries)", static_cast<unsigned>(canalla.size()));
+  CHECK(fileExists(tools + L"yt-dlp.exe") && fileExists(tools + L"ffmpeg.exe") && !fileExists(tools + L"ffmpeg.zip.part") &&
+            GetFileAttributesW((tools + L"tmp").c_str()) == INVALID_FILE_ATTRIBUTES,
+        "tools installed, checked and extracted, nothing left over");
   WIN32_FIND_DATAW data;
   HANDLE h = FindFirstFileW(result, &data);
   CHECK(h != INVALID_HANDLE_VALUE && data.nFileSizeLow == 200 * 24000, "result size estimated from its duration");
@@ -219,7 +224,7 @@ static void youtubeDrive(const std::wstring& dir) {
             readFile(songs + L"index.tsv").find("fail\t") == std::string::npos,
         "failed fetch: no file, no temporary file, no index line");
 
-  // yt-dlp missing and stored results out of date: the stored results are listed.
+  // YouTube unreachable (yt-dlp fails) and stored results out of date: the stored results are listed.
   WIN32_FIND_DATAW stored;
   HANDLE find = FindFirstFileW((songs + L"results\\*.txt").c_str(), &stored);
   if (find != INVALID_HANDLE_VALUE) {
@@ -236,12 +241,12 @@ static void youtubeDrive(const std::wstring& dir) {
     } while (FindNextFileW(find, &stored));
     FindClose(find);
   }
-  MoveFileW((tools + L"yt-dlp.exe").c_str(), (tools + L"yt-dlp-away.exe").c_str());
+  SetEnvironmentVariableW(L"FAKE_YTDLP_FAIL", L"1");
   auto offline = entries(L"R:\\YouTube\\Search\\say _hi_ & bye\\*");
-  CHECK(offline.size() == 1, "yt-dlp unavailable: stored results listed (got %u entries)",
+  CHECK(offline.size() == 1, "yt-dlp failing: stored results listed (got %u entries)",
         static_cast<unsigned>(offline.size()));
-  CHECK(contains(entries(L"R:\\Jellyfin\\*"), L"Albums"), "yt-dlp unavailable: Jellyfin still listed");
-  MoveFileW((tools + L"yt-dlp-away.exe").c_str(), (tools + L"yt-dlp.exe").c_str());
+  CHECK(contains(entries(L"R:\\Jellyfin\\*"), L"Albums"), "yt-dlp failing: Jellyfin still listed");
+  SetEnvironmentVariableW(L"FAKE_YTDLP_FAIL", nullptr);
 
   CHECK(!fileExists(dir + L"riffracer-reborn-cache\\" + std::wstring(id.begin(), id.end()) + L".mp3"),
         "YouTube songs are not in the trimmed cache");
@@ -315,6 +320,18 @@ int main(int argc, char** argv) {
 
   // Drive list.
   CHECK(GetLogicalDrives() & (1u << ('R' - 'A')), "drive R: listed by GetLogicalDrives");
+
+  // Third run of the CI: tools served with a wrong checksum are rejected.
+  if (argc > 1 && std::string(argv[1]) == "--tools-bad") {
+    const std::wstring tools = dir + L"riffracer-reborn-tools\\";
+    auto results = listDir(L"R:\\YouTube\\Search\\Canalla\\*");
+    CHECK(results.empty(), "bad checksum: the search cannot be listed");
+    CHECK(!fileExists(tools + L"yt-dlp.exe") && !fileExists(tools + L"yt-dlp.exe.part"),
+          "bad checksum: no yt-dlp.exe left");
+    printf("%d failure(s)\n", g_failures);
+    if (g_ci && g_failures) printf("::error title=%d failed check(s)::%s\n", g_failures, g_failed.c_str() + 3);
+    return g_failures == 0 ? 0 : 1;
+  }
 
   // Second run of the CI, with [youtube] enabled=0: no YouTube folder.
   if (argc > 1 && std::string(argv[1]) == "--youtube-off") {

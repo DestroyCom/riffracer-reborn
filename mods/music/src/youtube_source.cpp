@@ -40,6 +40,11 @@ struct LastSearch {
   std::vector<Video> videos;
 } g_last;
 LONG g_updateStarted = 0;
+// Last failed installation of the tools: not tried again for a few minutes (the game lists
+// folders over and over; each try downloads again).
+bool g_installFailed = false;
+DWORD g_installFailedAt = 0;
+constexpr DWORD kInstallRetryMs = 5 * 60 * 1000;
 
 class Locked {
  public:
@@ -140,6 +145,26 @@ void cleanTemp(const std::string& id) {
   FindClose(find);
 }
 
+// yt-dlp and ffmpeg present, installed now when missing.
+bool toolsReady(std::string& error) {
+  if (youtube::tools::installed()) return true;
+  {
+    Locked lock;
+    if (g_installFailed && GetTickCount() - g_installFailedAt < kInstallRetryMs) {
+      error = "YouTube tools not installed (last try failed, see the log)";
+      return false;
+    }
+  }
+  std::string failure;
+  if (youtube::tools::install([](const std::wstring&) {}, failure)) return true;
+  log(L"YouTube tools installation failed: %hs", failure.c_str());
+  Locked lock;
+  g_installFailed = true;
+  g_installFailedAt = GetTickCount();
+  error = "YouTube tools installation failed: " + failure;
+  return false;
+}
+
 // Results of a search ("ytsearch20:<query>") or playlist (its URL): stored results less
 // than a day old, else yt-dlp; stored results again when yt-dlp fails.
 bool fetchListing(const std::string& key, const std::string& target, youtube::Listing& out, std::string& error) {
@@ -155,9 +180,7 @@ bool fetchListing(const std::string& key, const std::string& target, youtube::Li
   }
 
   std::string failure;
-  if (!youtube::tools::installed()) {
-    failure = "yt-dlp is not installed";
-  } else {
+  if (toolsReady(failure)) {
     const std::wstring command = youtube::quoteArg(youtube::tools::ytdlp()) +
                                  L" --encoding utf-8 --no-warnings --flat-playlist -J -- " +
                                  youtube::quoteArg(fromUtf8(target));
@@ -345,10 +368,7 @@ class YoutubeSource : public Source {
       result.status = 200;
       return result;
     }
-    if (!youtube::tools::installed()) {
-      result.error = "yt-dlp is not installed";
-      return result;
-    }
+    if (!toolsReady(result.error)) return result;
     const std::wstring tmp = dirPath(L"tmp\\");
     std::wstring tools = config().toolsDir;
     if (!tools.empty() && tools.back() == L'\\') tools.pop_back();

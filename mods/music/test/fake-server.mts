@@ -3,11 +3,14 @@
 // The mod uses both: the fake Jellyfin directly (user + password, like a player's own
 // server) and the music shared by the Riff Racer Reborn server (API key).
 //
-// Usage: tsx fake-server.mts <port>   (prints "ready" when both servers listen)
+// With FAKE_TOOLS_DIR set, port + 2 serves its files (/<folder>/<file>): the YouTube
+// tools that the mod downloads from [youtube] tools_url.
+//
+// Usage: tsx fake-server.mts <port>   (prints "ready" when the servers listen)
 
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, normalize, sep } from "node:path";
 import Fastify from "fastify";
 import { buildApp } from "../../../server/src/app.js";
 import { loadConfig } from "../../../server/src/config.js";
@@ -100,4 +103,20 @@ const app = await buildApp(
   }),
 );
 await app.listen({ port, host: "127.0.0.1" });
+
+const toolsDir = process.env.FAKE_TOOLS_DIR;
+if (toolsDir) {
+  const tools = Fastify();
+  tools.get("/*", async (req, reply) => {
+    const file = normalize(join(toolsDir, decodeURIComponent(req.url.split("?")[0])));
+    if (!file.startsWith(normalize(toolsDir) + sep)) return reply.code(404).send();
+    try {
+      if (!statSync(file).isFile()) return reply.code(404).send();
+      return reply.type("application/octet-stream").send(readFileSync(file));
+    } catch {
+      return reply.code(404).send();
+    }
+  });
+  await tools.listen({ port: port + 2, host: "127.0.0.1" });
+}
 console.log("ready");
