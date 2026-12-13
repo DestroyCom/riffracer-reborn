@@ -391,9 +391,53 @@ std::optional<std::wstring> ntParseOctaneRedirect(POBJECT_ATTRIBUTES attributes,
   return L"\\??\\" + *copy;
 }
 
+// Diagnostics: which audio files the game opens, and how, at the lowest level (once per
+// file, at most 40 lines), and the programs it starts (at most 20 lines). Says in the log
+// whether the songs of a local folder reach the hooks above.
+CRITICAL_SECTION g_diagLock;
+
+void logAudioOpening(const UNICODE_STRING* name, ACCESS_MASK access, ULONG disposition, const char* via) {
+  if (!name || !name->Buffer || ReentryGuard::active()) return;
+  const size_t length = name->Length / sizeof(wchar_t);
+  bool audio = false;
+  for (const wchar_t* ext : {L".mp3", L".ogg", L".flac", L".wav", L".m4a", L".wma", L".aac"}) {
+    const size_t n = wcslen(ext);
+    if (length > n && _wcsnicmp(name->Buffer + length - n, ext, n) == 0) audio = true;
+  }
+  if (!audio) return;
+  ReentryGuard guard;
+  static std::set<std::wstring> seen;
+  const std::wstring path(name->Buffer, length);
+  Lock lock(g_diagLock);
+  if (seen.size() >= 40 || !seen.insert(path).second) return;
+  log(L"audio file opened by the game (%hs): %ls, access 0x%lx, disposition %lu", via, path.c_str(), access,
+      disposition);
+}
+
+decltype(&CreateProcessW) oCreateProcessW[2];
+
+template <int M>
+BOOL WINAPI hCreateProcessW(LPCWSTR app, LPWSTR command, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta,
+                            BOOL inherit, DWORD flags, LPVOID env, LPCWSTR dir, LPSTARTUPINFOW si,
+                            LPPROCESS_INFORMATION pi) {
+  // The mod's own tools (yt-dlp, ffmpeg) are not the game's.
+  const bool ours = command && wcsstr(command, L"riffracer-reborn-tools");
+  if (!ReentryGuard::active() && !ours) {
+    ReentryGuard guard;
+    static int logged = 0;
+    Lock lock(g_diagLock);
+    if (logged < 20) {
+      ++logged;
+      log(L"the game starts a program: %ls %ls", app ? app : L"", command ? command : L"");
+    }
+  }
+  return oCreateProcessW[M](app, command, pa, ta, inherit, flags, env, dir, si, pi);
+}
+
 NTSTATUS NTAPI hNtCreateFile(PHANDLE handle, ACCESS_MASK access, POBJECT_ATTRIBUTES attributes, PIO_STATUS_BLOCK io,
                              PLARGE_INTEGER size, ULONG fileAttributes, ULONG share, ULONG disposition, ULONG options,
                              PVOID ea, ULONG eaLength) {
+  if (attributes) logAudioOpening(attributes->ObjectName, access, disposition, "NtCreateFile");
   if (auto copy = ntParseOctaneRedirect(attributes, access, disposition)) {
     UNICODE_STRING name;
     name.Buffer = copy->data();
@@ -409,6 +453,7 @@ NTSTATUS NTAPI hNtCreateFile(PHANDLE handle, ACCESS_MASK access, POBJECT_ATTRIBU
 
 NTSTATUS NTAPI hNtOpenFile(PHANDLE handle, ACCESS_MASK access, POBJECT_ATTRIBUTES attributes, PIO_STATUS_BLOCK io,
                            ULONG share, ULONG options) {
+  if (attributes) logAudioOpening(attributes->ObjectName, access, FILE_OPEN, "NtOpenFile");
   if (auto copy = ntParseOctaneRedirect(attributes, access, FILE_OPEN)) {
     UNICODE_STRING name;
     name.Buffer = copy->data();
@@ -559,6 +604,7 @@ bool hook(const char* name, T kernel32Detour, T kernelbaseDetour, T (&originals)
 bool install() {
   InitializeCriticalSection(&g_findLock);
   InitializeCriticalSection(&g_parseOctaneLogLock);
+  InitializeCriticalSection(&g_diagLock);
   wchar_t exe[MAX_PATH];
   const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
   if (n > 0 && n < MAX_PATH) {
@@ -592,6 +638,7 @@ bool install() {
   ok &= HOOK(GetFileAttributesExW);
   ok &= HOOK(GetLongPathNameW);
   ok &= HOOK(GetShortPathNameW);
+  ok &= HOOK(CreateProcessW);
   ok &= hookIn(L"ntdll", "NtCreateFile", &hNtCreateFile, &oNtCreateFile);
   ok &= hookIn(L"ntdll", "NtOpenFile", &hNtOpenFile, &oNtOpenFile);
   if (!ok) return false;
