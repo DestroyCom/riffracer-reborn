@@ -488,13 +488,14 @@ DWORD WINAPI relayThread(void*) {
       log(L"relay off: ports %u to %u are taken", n.port, n.port + 9);
     }
     g_port = chosen;
-    if (g_slot && listener == INVALID_SOCKET) {
-      writeSlot(g_originalUrl);  // nobody listens: the game keeps its own address
-      g_slot = nullptr;
-    } else if (g_slot && chosen != n.port) {
+    if (g_slot && listener != INVALID_SOCKET && chosen != n.port) {
       writeSlot("http://127.0.0.1:" + std::to_string(chosen));
       log(L"port %u taken: ParseOctane.dll in memory points to port %u", n.port, chosen);
     }
+  }
+  if (g_slot && listener == INVALID_SOCKET) {
+    writeSlot(g_originalUrl);  // nobody listens: the game keeps its own address
+    g_slot = nullptr;
   }
   // Requests of the game wait for the choice (see clientThread): accept them already.
   if (listener != INVALID_SOCKET) {
@@ -504,7 +505,7 @@ DWORD WINAPI relayThread(void*) {
     g_choice = chooseServer();
     if (g_choice >= 0) g_upstream = n.servers[static_cast<size_t>(g_choice)];
     if (g_choice != -2) g_copy = prepareCopy(original, g_port);
-    if (g_slot && g_choice == -2 && g_originalUrl.rfind("http://127.0.0.1:", 0) != 0) {
+    if (g_slot && g_choice == -2 && g_originalUrl != "http://127.0.0.1:" + std::to_string(g_port)) {
       // The address in memory already points here: the requests go where they went before.
       g_choice = kPassThrough;
       g_upstream = fromUtf8(g_originalUrl);
@@ -539,6 +540,10 @@ void start() {
   if (thread) {
     CloseHandle(thread);
   } else {
+    if (g_slot) {
+      writeSlot(g_originalUrl);  // no relay: the game keeps its own address
+      g_slot = nullptr;
+    }
     SetEvent(g_ready);
   }
 }

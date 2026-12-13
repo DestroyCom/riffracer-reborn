@@ -305,7 +305,12 @@ void Store::resetCounters(int64_t nowMs) {
   const char* fields[] = {"PlaysDaily", "PlaysWeekly"};
 
   Value meta = Value::emptyObject();
-  if (auto text = files_.read(dir_ + kMetaFile)) {
+  auto metaText = files_.read(dir_ + kMetaFile);
+  // Unreadable but there: taken as missing, the counters would never be reset again.
+  if (!metaText && files_.exists && files_.exists(dir_ + kMetaFile)) {
+    throw ParseError{500, 1, "Cannot read the offline data."};
+  }
+  if (auto& text = metaText) {
     Value v;
     std::string error;
     if (json::parse(*text, v, error) && v.isObject()) meta = v;

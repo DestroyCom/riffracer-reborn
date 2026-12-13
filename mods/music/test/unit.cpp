@@ -441,8 +441,12 @@ static void offlineStoreTests() {
     fail = false;
     auto after = store.handle(g, day2);
     auto reloaded = offlineStore(resetDir).handle(g, day2);
-    CHECK(refused && parsed(after.body)["results"].at(0)["PlaysDaily"].num() == 0 &&
-              parsed(reloaded.body)["results"].at(0)["PlaysDaily"].num() == 0,
+    auto resetTo0 = [](const mod::parse::HttpResponse& res) {
+      const auto body = parsed(res.body);
+      return res.status == 200 && body["results"].size() == 1 && body["results"].at(0)["Title"].str() == "T" &&
+             body["results"].at(0)["PlaysDaily"].isNumber() && body["results"].at(0)["PlaysDaily"].num() == 0;
+    };
+    CHECK(refused && resetTo0(after) && resetTo0(reloaded),
           (std::string("offline: failed counter reset (") + failing_file + ") refused, then done on the next request")
               .c_str());
   }

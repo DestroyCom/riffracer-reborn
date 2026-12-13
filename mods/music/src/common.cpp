@@ -142,7 +142,10 @@ bool saveNetworkSettings(const network::NetworkSettings& settings) {
   // new one, never a mix of both.
   const std::wstring tmpPath = g_config.iniPath + L".tmp";
   const wchar_t* ini = tmpPath.c_str();
-  if (!CopyFileW(g_config.iniPath.c_str(), ini, FALSE) && GetLastError() != ERROR_FILE_NOT_FOUND) return false;
+  if (!CopyFileW(g_config.iniPath.c_str(), ini, FALSE)) {
+    if (GetLastError() != ERROR_FILE_NOT_FOUND) return false;
+    DeleteFileW(ini);  // no settings yet: start from an empty file, not a leftover copy
+  }
   bool ok = true;
   // Numbered keys are rewritten from 1, then every old one past the end removed (a list
   // written by hand may have gaps: up to server99 is checked).
