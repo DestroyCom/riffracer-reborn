@@ -82,7 +82,8 @@ bool validClass(const std::string& cls) {
     const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
     if (!ok) return false;
   }
-  return cls[0] != '_' || cls == kUserClass;
+  // The game registers its installation at startup (_Installation), as the server accepts.
+  return cls[0] != '_' || cls == kUserClass || cls == "_Installation";
 }
 
 std::string className(const std::string& name) {

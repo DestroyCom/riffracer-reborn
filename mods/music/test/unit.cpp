@@ -363,6 +363,14 @@ static void offlineStoreTests() {
   CHECK(readOnly.handle(w, day1).status == 500 && readOnly.handle(w, day1).status == 500,
         "offline: failed signup reported, no half-created account");
 
+  {
+    HttpRequest c;
+    c.method = "POST";
+    c.path = "/classes/_Installation";
+    c.body = R"({"deviceType":"embedded","installationId":"x"})";
+    CHECK(offlineStore(tempDir()).handle(c, day1).status == 201, "offline: the game's installation is recorded");
+  }
+
   // Only this store's files follow the relay's port.
   {
     const std::string ownDir = tempDir();
