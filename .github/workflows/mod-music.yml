@@ -51,6 +51,7 @@ jobs:
         run: |
           i686-w64-mingw32-g++ -std=c++17 -Wall -O1 -static -o mods/music/build/harness.exe mods/music/test/harness.cpp -lws2_32
           i686-w64-mingw32-g++ -std=c++17 -Wall -O1 -static -o mods/music/build/fake-ytdlp.exe mods/music/test/fake-ytdlp.cpp
+          i686-w64-mingw32-g++ -std=c++17 -Wall -O1 -shared -static -o mods/music/build/fake-parseoctane.dll mods/music/test/fake-parseoctane.cpp
       - name: Package
         run: |
           mkdir -p dist
@@ -70,6 +71,7 @@ jobs:
           path: |
             mods/music/build/harness.exe
             mods/music/build/fake-ytdlp.exe
+            mods/music/build/fake-parseoctane.dll
 
   test-windows:
     needs: build
@@ -168,11 +170,11 @@ jobs:
           printf '[network]\r\nport=5146\r\nserver1=http://127.0.0.1:5199\r\n' > work/riffracer-reborn.ini
           (cd work && ./Probe.exe) || { status=1; echo "::error title=CLR probe::the .NET runtime did not load the relay's copy of ParseOctane.dll"; }
           annotate "Mod log (CLR probe)" work/riffracer-reborn.log
-          # Same, with ParseOctane.dll already loaded when the mod starts: patched in memory.
-          rm -rf "$LOCALAPPDATA/RiffRacerReborn"/ParseOctane-*
-          (cd work && ./Probe.exe --loaded) || { status=1; echo "::error title=CLR probe (loaded first)::ParseOctane.dll loaded before the mod still has its own address"; }
-          grep -q "replaced in memory" work/riffracer-reborn.log || { status=1; echo "::error title=CLR probe (loaded first)::the mod did not patch the loaded ParseOctane.dll"; }
-          annotate "Mod log (CLR probe, loaded first)" work/riffracer-reborn.log
+          # ParseOctane.dll already loaded when the mod starts (as in the game): patched in memory.
+          cp work/fake-parseoctane.dll work/ParseOctane.dll
+          printf '[network]\r\nport=5146\r\nserver1=http://127.0.0.1:5199\r\n' > work/riffracer-reborn.ini
+          (cd work && ./harness.exe --loaded) || status=$?
+          annotate "Mod log (ParseOctane.dll loaded first)" work/riffracer-reborn.log
           exit $status
 
   release:

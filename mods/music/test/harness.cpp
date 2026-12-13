@@ -591,6 +591,32 @@ int main(int argc, char** argv) {
   std::wstring dir(exe);
   dir.erase(dir.find_last_of(L"\\/") + 1);
 
+  // --loaded: ParseOctane.dll (fake-parseoctane.dll, put in place by the CI) is loaded before
+  // the mod, as in the game; the mod replaces its server address in memory.
+  if (argc > 1 && std::string(argv[1]) == "--loaded") {
+    HMODULE parse = LoadLibraryW((dir + L"ParseOctane.dll").c_str());
+    using AddressFn = const char*(__cdecl*)();
+    auto address = parse ? reinterpret_cast<AddressFn>(reinterpret_cast<void*>(GetProcAddress(parse, "ServerAddress")))
+                         : nullptr;
+    CHECK(address && std::string(address()) == "https://parseapi.back4app.com",
+          "loaded first: ParseOctane.dll loaded with its own address");
+    HMODULE mod = LoadLibraryW((dir + L"xinput1_3.dll").c_str());
+    CHECK(mod != nullptr, "loaded first: mod DLL loaded");
+    const std::string now = address ? address() : "";
+    CHECK(now == "http://127.0.0.1:5146", "loaded first: ParseOctane.dll in memory points to the relay (\"%s\")",
+          now.c_str());
+    HttpReply version;
+    for (int i = 0; i < 50 && version.status != 200; ++i) {
+      version = httpTo(5146, "GET", "/classes/Version", "", false, "");
+      if (version.status != 200) Sleep(100);
+    }
+    CHECK(version.status == 200, "loaded first: the relay answers (%d)", version.status);
+    CHECK(has(readFile(dir + L"riffracer-reborn.log"), "replaced in memory"), "loaded first: said in the log");
+    printf("%d failure(s)\n", g_failures);
+    if (g_ci && g_failures) printf("::error title=%d failed check(s)::%s\n", g_failures, g_failed.c_str() + 3);
+    return g_failures == 0 ? 0 : 1;
+  }
+
   // Before the mod: it prepares its copy of ParseOctane.dll when it starts.
   if (FILE* po = _wfopen((dir + L"ParseOctane.dll").c_str(), L"wb")) {
     const std::string fake = fakeParseOctane();
