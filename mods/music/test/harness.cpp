@@ -123,8 +123,16 @@ struct HttpReply {
 
 // One request to the settings page. `changeHeader`: the X-Riff-Reborn header that every
 // change needs; `host` replaces the Host header (checks against other sites).
+static HttpReply httpTo(unsigned port, const char* method, const std::string& path, const std::string& body,
+                        bool changeHeader, const std::string& host);
+
 static HttpReply http(const char* method, const std::string& path, const std::string& body = "",
                       bool changeHeader = true, const std::string& host = "") {
+  return httpTo(g_webPort, method, path, body, changeHeader, host);
+}
+
+static HttpReply httpTo(unsigned port, const char* method, const std::string& path, const std::string& body,
+                        bool changeHeader, const std::string& host) {
   HttpReply reply;
   SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
   if (s == INVALID_SOCKET) return reply;
@@ -132,14 +140,14 @@ static HttpReply http(const char* method, const std::string& path, const std::st
   setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof timeout);
   sockaddr_in address = {};
   address.sin_family = AF_INET;
-  address.sin_port = htons(static_cast<u_short>(g_webPort));
+  address.sin_port = htons(static_cast<u_short>(port));
   address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   if (connect(s, reinterpret_cast<sockaddr*>(&address), sizeof address) != 0) {
     closesocket(s);
     return reply;
   }
   std::string request = std::string(method) + " " + path + " HTTP/1.1\r\nHost: " +
-                        (host.empty() ? "127.0.0.1:" + std::to_string(g_webPort) : host) + "\r\nConnection: close\r\n";
+                        (host.empty() ? "127.0.0.1:" + std::to_string(port) : host) + "\r\nConnection: close\r\n";
   if (changeHeader) request += "X-Riff-Reborn: 1\r\n";
   if (!body.empty()) request += "Content-Type: application/json\r\n";
   request += "Content-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
@@ -366,6 +374,215 @@ static void youtubeDrive(const std::wstring& dir) {
         "YouTube songs are not in the trimmed cache");
 }
 
+// --- Relay -------------------------------------------------------------------------------
+// ParseOctane.dll written next to the harness before the mod is loaded: the address slot
+// between its neighbouring strings, as in the game's file (see src/parse_octane.cpp).
+static std::string fakeParseOctane() {
+  std::string slot = "https://parseapi.back4app.com";
+  slot.resize(32, '\0');
+  return std::string("MZ fake ParseOctane ", 20) + std::string("system\0\0", 8) + slot + std::string("User\0", 5) +
+         "end of the fake file";
+}
+
+static std::string readThrough(const std::wstring& path) {
+  HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+  if (h == INVALID_HANDLE_VALUE) return "";
+  std::string out(4096, '\0');
+  DWORD read = 0;
+  ReadFile(h, &out[0], static_cast<DWORD>(out.size()), &read, nullptr);
+  CloseHandle(h);
+  out.resize(read);
+  return out;
+}
+
+// Same, opened with ntdll's NtOpenFile (as the .NET runtime or the loader may do).
+static std::string readThroughNt(const std::wstring& path) {
+  struct Unicode {
+    USHORT Length, MaximumLength;
+    PWSTR Buffer;
+  };
+  struct Attributes {
+    ULONG Length;
+    HANDLE RootDirectory;
+    Unicode* ObjectName;
+    ULONG Attributes;
+    PVOID SecurityDescriptor, SecurityQualityOfService;
+  };
+  struct IoStatus {
+    union {
+      LONG Status;
+      PVOID Pointer;
+    };
+    ULONG_PTR Information;
+  };
+  using NtOpenFileFn = LONG(WINAPI*)(PHANDLE, ACCESS_MASK, Attributes*, IoStatus*, ULONG, ULONG);
+  auto open = reinterpret_cast<NtOpenFileFn>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtOpenFile"));
+  if (!open) return "";
+  std::wstring nt = L"\\??\\" + path;
+  Unicode name{static_cast<USHORT>(nt.size() * 2), static_cast<USHORT>(nt.size() * 2), &nt[0]};
+  Attributes attributes{sizeof(Attributes), nullptr, &name, 0x40 /* OBJ_CASE_INSENSITIVE */, nullptr, nullptr};
+  IoStatus io{};
+  HANDLE h = nullptr;
+  if (open(&h, GENERIC_READ | SYNCHRONIZE, &attributes, &io, FILE_SHARE_READ,
+           0x20 /* FILE_SYNCHRONOUS_IO_NONALERT */ | 0x40 /* FILE_NON_DIRECTORY_FILE */) < 0) {
+    return "";
+  }
+  std::string out(4096, '\0');
+  DWORD read = 0;
+  ReadFile(h, &out[0], static_cast<DWORD>(out.size()), &read, nullptr);
+  CloseHandle(h);
+  out.resize(read);
+  return out;
+}
+
+static std::string slotOf(const std::string& dll) {
+  size_t at = dll.find(std::string("system\0\0", 8));
+  if (at == std::string::npos) return "";
+  return std::string(dll.c_str() + at + 8);
+}
+
+static void relayChecks(const std::wstring& dir) {
+  const unsigned relayPort = 5146;
+  wchar_t cwd[MAX_PATH];
+  GetCurrentDirectoryW(MAX_PATH, cwd);
+  SetCurrentDirectoryW(dir.c_str());
+  const std::string relative = slotOf(readThrough(L"ParseOctane.dll"));
+  SetCurrentDirectoryW(cwd);
+  CHECK(relative == "http://127.0.0.1:5146", "ParseOctane.dll (relative path) points to the relay (\"%s\")",
+        relative.c_str());
+  CHECK(slotOf(readThrough(dir + L"PARSEOCTANE.DLL")) == "http://127.0.0.1:5146",
+        "ParseOctane.dll (other case) points to the relay");
+  CHECK(slotOf(readThrough(L"\\\\?\\" + dir + L"ParseOctane.dll")) == "http://127.0.0.1:5146",
+        "ParseOctane.dll (\\\\?\\ path) points to the relay");
+  const std::string viaNt = slotOf(readThroughNt(dir + L"ParseOctane.dll"));
+  CHECK(viaNt == "http://127.0.0.1:5146", "ParseOctane.dll (NtOpenFile) points to the relay (\"%s\")", viaNt.c_str());
+  wchar_t shortName[MAX_PATH];
+  const DWORD shortLength = GetShortPathNameW((dir + L"ParseOctane.dll").c_str(), shortName, MAX_PATH);
+  if (shortLength > 0 && shortLength < MAX_PATH && wcsstr(shortName, L"~")) {
+    CHECK(slotOf(readThrough(shortName)) == "http://127.0.0.1:5146", "ParseOctane.dll (8.3 name) points to the relay");
+  } else {
+    printf("ok   - ParseOctane.dll (8.3 name): no short names on this volume, skipped\n");
+  }
+  {
+    HANDLE h = CreateFileW((dir + L"ParseOctane.dll").c_str(), FILE_READ_DATA | FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ,
+                           nullptr, OPEN_EXISTING, 0, nullptr);
+    std::string data(4096, '\0');
+    DWORD read = 0;
+    if (h != INVALID_HANDLE_VALUE) {
+      ReadFile(h, &data[0], static_cast<DWORD>(data.size()), &read, nullptr);
+      CloseHandle(h);
+    }
+    data.resize(read);
+    CHECK(slotOf(data) == "https://parseapi.back4app.com",
+          "ParseOctane.dll opened to change its attributes is the original (\"%s\")", slotOf(data).c_str());
+  }
+  CHECK(has(readFile(dir + L"riffracer-reborn.log"), "the relay's copy is used"),
+        "the log says when the game gets the relay's copy of ParseOctane.dll");
+  CreateDirectoryW((dir + L"sub").c_str(), nullptr);
+  FILE* f = _wfopen((dir + L"sub\\ParseOctane.dll").c_str(), L"wb");
+  if (f) {
+    const std::string fake = fakeParseOctane();
+    fwrite(fake.data(), 1, fake.size(), f);
+    fclose(f);
+  }
+  CHECK(slotOf(readThrough(dir + L"sub\\ParseOctane.dll")) == "https://parseapi.back4app.com",
+        "another ParseOctane.dll is not redirected");
+
+  HttpReply version = httpTo(relayPort, "GET", "/classes/Version", "", false, "");
+  CHECK(version.status == 200 && has(version.body, "\"Ver\":100"), "relay: Version from the server (%d)",
+        version.status);
+  HttpReply missing = httpTo(relayPort, "PUT", "/classes/Track/nope", "{\"Plays\":1}", false, "");
+  CHECK(missing.status == 404 && has(missing.body, "\"code\":101"),
+        "relay: Parse errors reach the game unchanged (%d %s)", missing.status, missing.body.c_str());
+
+  // Files (ghosts, track analysis): uploaded, then fetched through the URL the relay gives back.
+  HttpReply upload = httpTo(relayPort, "POST", "/files/run.ghost", "GHOST-DATA-123", false, "");
+  const std::string prefix = "\"url\":\"http://127.0.0.1:5146/_file?u=";
+  const size_t at = upload.body.find(prefix);
+  CHECK(upload.status == 201 && at != std::string::npos, "relay: uploaded file URL points to the relay (%s)",
+        upload.body.c_str());
+  if (at != std::string::npos) {
+    const size_t start = at + 7 + std::string("http://127.0.0.1:5146").size();
+    const std::string path = upload.body.substr(start, upload.body.find('"', start) - start);
+    HttpReply file = httpTo(relayPort, "GET", path, "", false, "");
+    CHECK(file.status == 200 && file.body == "GHOST-DATA-123", "relay: file fetched through the relay (%d)",
+          file.status);
+  }
+  // Tracks carry the SHA-256 of the last audio file the game opened.
+  if (FILE* song = _wfopen((dir + L"Untagged.flac").c_str(), L"wb")) {
+    fputs("RIFF-FAKE-FLAC-AUDIO", song);
+    fclose(song);
+  }
+  CloseHandle(CreateFileW((dir + L"Untagged.flac").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0,
+                          nullptr));
+  const std::string songSha = "654266d4648fd153e59f90d50512eb7a99d5d25d65881d16868363c8cd8e34e0";
+  HttpReply track = httpTo(relayPort, "POST", "/classes/Track",
+                           R"({"Artist":"","Title":"Untagged","TitleStripped":"untagged","Plays":1})", false, "");
+  const size_t idAt = track.body.find("\"objectId\":\"");
+  const std::string trackId = idAt == std::string::npos ? "" : track.body.substr(idAt + 12, 10);
+  HttpReply stored = httpTo(5199, "GET", "/classes/Track/" + trackId, "", false, "");
+  CHECK(track.status == 201 && has(stored.body, "\"AudioSha256\":\"" + songSha + "\""),
+        "relay: created track carries the SHA-256 of its audio file (%s)", stored.body.c_str());
+  HttpReply lookup = httpTo(relayPort, "GET",
+                            "/classes/Track?where=%7B%22Artist%22%3A%22%22%2C%22TitleStripped%22%3A%22untagged%22%7D",
+                            "", false, "");
+  CHECK(has(lookup.body, trackId) && !trackId.empty(), "relay: untagged track found again with its hash (%s)",
+        lookup.body.c_str());
+}
+
+// Fourth run of the CI: no server answers, the mod's offline server answers the game.
+static void offlineChecks(const std::wstring& dir) {
+  const unsigned relayPort = 5146;
+  CHECK(slotOf(readThrough(dir + L"ParseOctane.dll")) == "http://127.0.0.1:5146",
+        "offline: ParseOctane.dll points to the relay");
+  HttpReply version = httpTo(relayPort, "GET", "/classes/Version", "", false, "");
+  CHECK(version.status == 200 && has(version.body, "\"Ver\":100"), "offline: Version answered (%d)", version.status);
+  HttpReply created = httpTo(relayPort, "POST", "/classes/Track", "{\"Title\":\"Offline song\",\"Plays\":1}", false, "");
+  CHECK(created.status == 201 && has(created.body, "\"objectId\""), "offline: track created (%d %s)", created.status,
+        created.body.c_str());
+  HttpReply found = httpTo(relayPort, "GET", "/classes/Track?where=%7B%22Title%22%3A%22Offline%20song%22%7D", "", false, "");
+  CHECK(found.status == 200 && has(found.body, "Offline song"), "offline: track found by a query (%s)", found.body.c_str());
+  HttpReply upload = httpTo(relayPort, "POST", "/files/run.ghost", "GHOST-OFFLINE", false, "");
+  const std::string prefix = "\"url\":\"http://127.0.0.1:5146/files/data/";
+  const size_t at = upload.body.find(prefix);
+  CHECK(upload.status == 201 && at != std::string::npos, "offline: ghost stored (%s)", upload.body.c_str());
+  if (at != std::string::npos) {
+    const size_t start = at + 7 + std::string("http://127.0.0.1:5146").size();
+    const std::string path = upload.body.substr(start, upload.body.find('"', start) - start);
+    HttpReply file = httpTo(relayPort, "GET", path, "", false, "");
+    CHECK(file.status == 200 && file.body == "GHOST-OFFLINE", "offline: ghost read back (%d)", file.status);
+  }
+  wchar_t local[MAX_PATH] = L"";
+  GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
+  CHECK(has(readFile(std::wstring(local) + L"\\RiffRacerReborn\\offline\\Track.json"), "Offline song"),
+        "offline: tracks saved on this PC");
+}
+
+// A 96 kHz FLAC file (STREAMINFO only, then fake frames), for the mono checks.
+static std::wstring writeFlac(const std::wstring& dir, const wchar_t* name, unsigned channels) {
+  std::string flac = std::string("fLaC\x00\x00\x00\x22", 8);
+  std::string info(34, '\0');
+  info[10] = static_cast<char>(96000 >> 12);
+  info[11] = static_cast<char>((96000 >> 4) & 0xff);
+  info[12] = static_cast<char>((96000 & 15) << 4 | (channels - 1) << 1);
+  flac += info + "FRAMES";
+  const std::wstring path = dir + name;
+  if (FILE* f = _wfopen(path.c_str(), L"wb")) {
+    fwrite(flac.data(), 1, flac.size(), f);
+    fclose(f);
+  }
+  return path;
+}
+
+static std::string firstBytesOf(const std::wstring& path) {
+  FILE* f = _wfopen(path.c_str(), L"rb");
+  if (!f) return "";
+  char buffer[64];
+  size_t n = fread(buffer, 1, sizeof buffer, f);
+  fclose(f);
+  return std::string(buffer, n);
+}
+
 int main(int argc, char** argv) {
   WSADATA wsa;
   WSAStartup(MAKEWORD(2, 2), &wsa);
@@ -373,6 +590,39 @@ int main(int argc, char** argv) {
   GetModuleFileNameW(nullptr, exe, MAX_PATH);
   std::wstring dir(exe);
   dir.erase(dir.find_last_of(L"\\/") + 1);
+
+  // --loaded: ParseOctane.dll (fake-parseoctane.dll, put in place by the CI) is loaded before
+  // the mod, as in the game; the mod replaces its server address in memory.
+  if (argc > 1 && std::string(argv[1]) == "--loaded") {
+    HMODULE parse = LoadLibraryW((dir + L"ParseOctane.dll").c_str());
+    using AddressFn = const char*(__cdecl*)();
+    auto address = parse ? reinterpret_cast<AddressFn>(reinterpret_cast<void*>(GetProcAddress(parse, "ServerAddress")))
+                         : nullptr;
+    CHECK(address && std::string(address()) == "https://parseapi.back4app.com",
+          "loaded first: ParseOctane.dll loaded with its own address");
+    HMODULE mod = LoadLibraryW((dir + L"xinput1_3.dll").c_str());
+    CHECK(mod != nullptr, "loaded first: mod DLL loaded");
+    const std::string now = address ? address() : "";
+    CHECK(now == "http://127.0.0.1:5146", "loaded first: ParseOctane.dll in memory points to the relay (\"%s\")",
+          now.c_str());
+    HttpReply version;
+    for (int i = 0; i < 50 && version.status != 200; ++i) {
+      version = httpTo(5146, "GET", "/classes/Version", "", false, "");
+      if (version.status != 200) Sleep(100);
+    }
+    CHECK(version.status == 200, "loaded first: the relay answers (%d)", version.status);
+    CHECK(has(readFile(dir + L"riffracer-reborn.log"), "replaced in memory"), "loaded first: said in the log");
+    printf("%d failure(s)\n", g_failures);
+    if (g_ci && g_failures) printf("::error title=%d failed check(s)::%s\n", g_failures, g_failed.c_str() + 3);
+    return g_failures == 0 ? 0 : 1;
+  }
+
+  // Before the mod: it prepares its copy of ParseOctane.dll when it starts.
+  if (FILE* po = _wfopen((dir + L"ParseOctane.dll").c_str(), L"wb")) {
+    const std::string fake = fakeParseOctane();
+    fwrite(fake.data(), 1, fake.size(), po);
+    fclose(po);
+  }
 
   HMODULE mod = LoadLibraryW((dir + L"xinput1_3.dll").c_str());
   CHECK(mod != nullptr, "mod DLL loaded");
@@ -384,6 +634,27 @@ int main(int argc, char** argv) {
   BYTE state[16] = {};
   DWORD xr = getState ? getState(0, state) : 0xFFFFFFFF;
   CHECK(xr == ERROR_SUCCESS || xr == ERROR_DEVICE_NOT_CONNECTED, "XInputGetState forwarded (result %lu)", xr);
+
+  if (argc > 1 && std::string(argv[1]) == "--offline") {
+    offlineChecks(dir);
+    printf("%d failure(s)\n", g_failures);
+    if (g_ci && g_failures) printf("::error title=%d failed check(s)::%s\n", g_failures, g_failed.c_str() + 3);
+    return g_failures == 0 ? 0 : 1;
+  }
+  relayChecks(dir);
+  {
+    // Opened for writing, the file is never redirected: this is the file on disk.
+    HANDLE h = CreateFileW((dir + L"ParseOctane.dll").c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                           OPEN_EXISTING, 0, nullptr);
+    std::string disk(4096, '\0');
+    DWORD read = 0;
+    if (h != INVALID_HANDLE_VALUE) {
+      ReadFile(h, &disk[0], static_cast<DWORD>(disk.size()), &read, nullptr);
+      CloseHandle(h);
+    }
+    disk.resize(read);
+    CHECK(disk == fakeParseOctane(), "ParseOctane.dll on disk unchanged");
+  }
 
   // Drive list.
   CHECK(GetLogicalDrives() & (1u << ('R' - 'A')), "drive R: listed by GetLogicalDrives");
@@ -420,6 +691,8 @@ int main(int argc, char** argv) {
     CHECK(http("GET", "/api/youtube/results?key=s%2Fq%2FCanalla").status == 409, "YouTube disabled: no results asked");
     CHECK(http("POST", "/api/youtube/search", R"({"query":"Canalla"})").status == 409,
           "YouTube disabled: no search sent");
+    // [audio] mono_to_stereo is off by default: a mono song is opened as is.
+    CHECK(firstBytesOf(writeFlac(dir, L"Mono.flac", 1)).rfind("fLaC", 0) == 0, "mono to stereo off: mono FLAC opened as is");
     printf("%d failure(s)\n", g_failures);
     if (g_ci && g_failures) printf("::error title=%d failed check(s)::%s\n", g_failures, g_failed.c_str() + 3);
     return g_failures == 0 ? 0 : 1;
@@ -445,6 +718,21 @@ int main(int argc, char** argv) {
   CHECK(pageState.status == 200 && has(pageState.body, "\"searches\":[\"Canalla\"]") &&
             has(pageState.body, "\"youtube\":{\"enabled\":true"),
         "settings page: saved search and YouTube on (status %d)", pageState.status);
+
+  // Game servers: [network] server1 is closed, server2 is the fake server.
+  HttpReply net = http("GET", "/api/network");
+  CHECK(has(net.body, "\"mode\":\"server\",\"active\":\"http://127.0.0.1:5199\"") &&
+            has(net.body, "{\"server\":\"http://127.0.0.1:1\",\"result\":\"unreachable\"}"),
+        "servers: the first one that answers is used (%s)", net.body.c_str());
+  net = http("POST", "/api/network", "{\"servers\":[\"http://127.0.0.1:5199/\"],\"offline\":true,\"offlineOnly\":false}");
+  wchar_t second[256];
+  GetPrivateProfileStringW(L"network", L"server2", L"none", second, 256, ini.c_str());
+  wchar_t first[256];
+  GetPrivateProfileStringW(L"network", L"server1", L"", first, 256, ini.c_str());
+  CHECK(net.status == 200 && std::wstring(first) == L"http://127.0.0.1:5199" && std::wstring(second) == L"none",
+        "servers: list saved from the settings page (%d)", net.status);
+  net = http("POST", "/api/network", "{\"servers\":[\"ftp://x\"]}");
+  CHECK(net.status == 400, "servers: invalid address refused (%d)", net.status);
   DWORD before = GetTickCount();
   auto settingsDir = listDir(L"R:\\Settings\\*");
   CHECK(settingsDir.size() == 2 && GetTickCount() - before < 2000, "R:\\Settings is an empty folder, listed at once");
@@ -596,6 +884,43 @@ int main(int argc, char** argv) {
   if (f) fclose(f);
 
   youtubeDrive(dir);
+
+  // [audio] mono_to_stereo=1, ffmpeg installed with the YouTube tools: a mono song is opened
+  // as its stereo copy (the fake ffmpeg writes "STEREO:" + the input); a stereo one as is.
+  {
+    const std::wstring flac = writeFlac(dir, L"Mono song with a long name.flac", 1);
+    const std::string opened = firstBytesOf(flac);
+    CHECK(opened.rfind("STEREO:fLaC", 0) == 0, "mono to stereo: mono FLAC opened as its stereo copy (\"%s\")",
+          opened.substr(0, 11).c_str());
+    CHECK(readFile(dir + L"riffracer-reborn-tools\\fake-ytdlp.log").find("[-ac] [2]") != std::string::npos,
+          "mono to stereo: ffmpeg asked for 2 channels");
+    CHECK(firstBytesOf(flac).rfind("STEREO:fLaC", 0) == 0, "mono to stereo: copy opened again from the cache");
+    CHECK(firstBytesOf(writeFlac(dir, L"HiRes.flac", 2)).rfind("fLaC", 0) == 0,
+          "mono to stereo: 96 kHz stereo FLAC opened as is");
+    // The game opens the songs of a local folder by their 8.3 names (SONG~1.FLA), in ANSI.
+    wchar_t shortName[MAX_PATH];
+    const DWORD n = GetShortPathNameW(flac.c_str(), shortName, MAX_PATH);
+    if (n > 0 && n < MAX_PATH && wcschr(shortName, L'~')) {
+      std::string ansi(MAX_PATH * 2, '\0');
+      ansi.resize(WideCharToMultiByte(CP_ACP, 0, shortName, -1, &ansi[0], MAX_PATH * 2, nullptr, nullptr));
+      std::string viaShort;
+      HANDLE h = CreateFileA(ansi.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+      if (h != INVALID_HANDLE_VALUE) {
+        char buffer[16];
+        DWORD got = 0;
+        ReadFile(h, buffer, sizeof buffer, &got, nullptr);
+        viaShort.assign(buffer, got);
+        CloseHandle(h);
+      }
+      CHECK(viaShort.rfind("STEREO:fLaC", 0) == 0, "mono to stereo: opened by its 8.3 name %ls, stereo copy (\"%s\")",
+            shortName, viaShort.substr(0, 11).c_str());
+    } else {
+      printf("note: no 8.3 names on this volume, short-name opening not checked\n");
+    }
+    HttpReply audio = http("GET", "/api/state");
+    CHECK(has(audio.body, "\"audio\":{\"monoToStereo\":true,\"ffmpeg\":true}"),
+          "mono to stereo: shown on the settings page");
+  }
 
   // Regular files keep working.
   std::wstring tmp = dir + L"regular-file.txt";

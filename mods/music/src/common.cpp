@@ -1,5 +1,7 @@
 #include "common.h"
 
+#include <bcrypt.h>
+
 #include <cstdarg>
 #include <cstdio>
 #include <cwchar>
@@ -10,6 +12,7 @@ namespace mod {
 namespace {
 Config g_config;
 SourceSettings g_settings;
+volatile LONG g_monoToStereo = 0;  // [audio] mono_to_stereo
 CRITICAL_SECTION g_settingsLock;
 CRITICAL_SECTION g_logLock;
 bool g_logReady = false;
@@ -111,7 +114,64 @@ bool ensureUtf16(const std::wstring& path) {
 }
 }  // namespace
 
+network::NetworkSettings readNetwork(const std::wstring& ini) {
+  network::NetworkSettings n;
+  n.enabled = trim(readIni(ini, L"network", L"enabled", L"1")) != L"0";
+  unsigned long port = wcstoul(trim(readIni(ini, L"network", L"port", L"5146")).c_str(), nullptr, 10);
+  if (port >= 1024 && port <= 65000) n.port = static_cast<unsigned>(port);
+  for (std::wstring server : readList(ini, L"network", L"server")) {
+    server = trim(server);
+    while (!server.empty() && server.back() == L'/') server.pop_back();
+    if (!server.empty()) n.servers.push_back(server);
+  }
+  // Only a missing list gets the default: an emptied list means "offline only".
+  if (n.servers.empty() && readIni(ini, L"network", L"server1", L"\x01") == L"\x01") {
+    n.servers.push_back(L"https://riffracer.stroyco.eu");
+  }
+  n.offline = trim(readIni(ini, L"network", L"offline", L"1")) != L"0";
+  n.offlineOnly = trim(readIni(ini, L"network", L"offline_only", L"0")) == L"1";
+  return n;
+}
+
 const Config& config() { return g_config; }
+
+network::NetworkSettings savedNetworkSettings() { return readNetwork(g_config.iniPath); }
+
+bool saveNetworkSettings(const network::NetworkSettings& settings) {
+  // Edited on a copy, which then replaces the file: the list on disk is the old one or the
+  // new one, never a mix of both.
+  const std::wstring tmpPath = g_config.iniPath + L".tmp";
+  const wchar_t* ini = tmpPath.c_str();
+  if (!CopyFileW(g_config.iniPath.c_str(), ini, FALSE)) {
+    if (GetLastError() != ERROR_FILE_NOT_FOUND) return false;
+    DeleteFileW(ini);  // no settings yet: start from an empty file, not a leftover copy
+  }
+  bool ok = true;
+  // Numbered keys are rewritten from 1, then every old one past the end removed (a list
+  // written by hand may have gaps: up to server99 is checked).
+  for (size_t i = 0; i < settings.servers.size(); ++i) {
+    ok &= WritePrivateProfileStringW(L"network", (L"server" + std::to_wstring(i + 1)).c_str(),
+                                     settings.servers[i].c_str(), ini) != 0;
+  }
+  for (size_t i = settings.servers.size(); i < 99; ++i) {
+    const std::wstring key = L"server" + std::to_wstring(i + 1);
+    if (readIni(ini, L"network", key.c_str(), L"\x01") == L"\x01") continue;
+    ok &= WritePrivateProfileStringW(L"network", key.c_str(), nullptr, ini) != 0;
+  }
+  // An empty list is kept as "server1=" (offline only), not replaced by the default server.
+  if (settings.servers.empty()) ok &= WritePrivateProfileStringW(L"network", L"server1", L"", ini) != 0;
+  ok &= WritePrivateProfileStringW(L"network", L"offline", settings.offline ? L"1" : L"0", ini) != 0;
+  ok &= WritePrivateProfileStringW(L"network", L"offline_only", settings.offlineOnly ? L"1" : L"0", ini) != 0;
+  WritePrivateProfileStringW(nullptr, nullptr, nullptr, ini);  // flush the profile cache
+  ok = ok && MoveFileExW(ini, g_config.iniPath.c_str(), MOVEFILE_REPLACE_EXISTING);
+  if (!ok) {
+    DeleteFileW(ini);
+    return false;
+  }
+  log(L"server list saved from the settings page (%u servers), applied at the next launch",
+      static_cast<unsigned>(settings.servers.size()));
+  return true;
+}
 
 void loadConfig(HMODULE self) {
   InitializeCriticalSection(&g_logLock);
@@ -148,6 +208,8 @@ void loadConfig(HMODULE self) {
   unsigned long port = wcstoul(trim(readIni(ini, L"web", L"port", L"5145")).c_str(), nullptr, 10);
   if (port >= 1024 && port <= 65000) g_config.webPort = static_cast<unsigned>(port);
   g_config.webBrowser = trim(readIni(ini, L"web", L"browser", L"1")) != L"0";
+  g_config.network = readNetwork(ini);
+  g_monoToStereo = trim(readIni(ini, L"audio", L"mono_to_stereo", L"0")) == L"1" ? 1 : 0;
 
   std::wstring letter = trim(readIni(ini, L"drive", L"letter", L"R"));
   if (!letter.empty() && iswalpha(letter[0])) g_config.driveLetter = towupper(letter[0]);
@@ -302,5 +364,48 @@ std::wstring lower(std::wstring s) {
 ReentryGuard::ReentryGuard() : previous_(t_reentry) { t_reentry = true; }
 ReentryGuard::~ReentryGuard() { t_reentry = previous_; }
 bool ReentryGuard::active() { return t_reentry; }
+
+// SHA-256 of a file, lowercase hex; empty on error.
+std::string sha256File(const std::wstring& path) {
+  std::string hex;
+  BCRYPT_ALG_HANDLE algorithm = nullptr;
+  BCRYPT_HASH_HANDLE hash = nullptr;
+  HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+  if (f == INVALID_HANDLE_VALUE) return hex;
+  if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) == 0 &&
+      BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0) == 0) {
+    std::vector<char> buffer(64 * 1024);
+    DWORD got = 0;
+    bool ok = true;
+    for (;;) {
+      // A read error is not the end of the file: no hash rather than the hash of a part.
+      if (!ReadFile(f, buffer.data(), static_cast<DWORD>(buffer.size()), &got, nullptr)) ok = false;
+      if (!ok || got == 0) break;
+      ok = BCryptHashData(hash, reinterpret_cast<PUCHAR>(buffer.data()), got, 0) == 0;
+    }
+    unsigned char digest[32];
+    if (ok && BCryptFinishHash(hash, digest, sizeof digest, 0) == 0) {
+      static const char* const kHex = "0123456789abcdef";
+      for (unsigned char b : digest) {
+        hex += kHex[b >> 4];
+        hex += kHex[b & 15];
+      }
+    }
+  }
+  if (hash) BCryptDestroyHash(hash);
+  if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
+  CloseHandle(f);
+  return hex;
+}
+
+bool monoToStereoEnabled() { return InterlockedCompareExchange(&g_monoToStereo, 0, 0) != 0; }
+
+bool saveMonoToStereo(bool enabled) {
+  if (!WritePrivateProfileStringW(L"audio", L"mono_to_stereo", enabled ? L"1" : L"0", g_config.iniPath.c_str())) {
+    return false;
+  }
+  InterlockedExchange(&g_monoToStereo, enabled ? 1 : 0);
+  return true;
+}
 
 }  // namespace mod

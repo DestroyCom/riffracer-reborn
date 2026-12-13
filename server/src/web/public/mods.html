@@ -80,12 +80,17 @@
         <h3 class="feature__title" data-i18n="youtube.title">Music source: YouTube</h3>
         <p class="feature__text" data-i18n-html="youtube.text">Included in the music mod, off by default: YouTube searches and playlists in the same drive, downloaded on your PC with yt-dlp. Against YouTube's terms of service; enable it in R:\Settings only if you accept that. Windows only for now.</p>
       </li>
+      <li class="feature">
+        <span class="badge badge--progress" data-i18n="status.experimental">Experimental</span>
+        <h3 class="feature__title" data-i18n="servers.title">Game servers and offline play</h3>
+        <p class="feature__text" data-i18n-html="servers.text">Included in the music mod: no <code class="inline-code">ParseOctane.dll</code> patch needed. At launch, the game uses the first server of your list that answers (this server by default). When none answers, it plays offline: tracks, scores and ghosts stay on your PC. The list is in <code class="inline-code">R:\Settings</code>.</p>
+      </li>
     </ul>
   </section>
 
   <section class="section" aria-labelledby="standalone-title">
     <h2 class="section-title" id="standalone-title" data-i18n="standalone.title">Without Riff Racer Reborn</h2>
-    <p class="prose" data-i18n="standalone.text">The mod does not need this server: your Jellyfin library and YouTube are reached from your computer. The game itself needs a server, or a replacement for it, to convert a new song into a track. Any of the options below works with the mod.</p>
+    <p class="prose" data-i18n="standalone.text">The mod does not need this server: your Jellyfin library and YouTube are reached from your computer. The game itself needs a server to convert a new song into a track: put any of the options below in the mod's server list, or let the mod play offline.</p>
     <ul class="features features--fit">
       <li class="feature">
         <h3 class="feature__title" data-i18n-html="standalone.reborn.title"><a href="/connect">This server</a></h3>
@@ -97,13 +102,27 @@
       </li>
       <li class="feature">
         <h3 class="feature__title" data-i18n-html="standalone.offline.title">Offline, without a server</h3>
-        <p class="feature__text" data-i18n-html="standalone.offline.text"><a href="https://github.com/moylien/RiffRacer-Offline">RiffRacer-Offline</a> by moylien replaces the three Parse DLLs of the game: new tracks work without any server. It does not touch <code class="inline-code">xinput1_3.dll</code>, so both can be installed together.</p>
+        <p class="feature__text" data-i18n-html="standalone.offline.text">The music mod plays offline by itself when no server of its list answers. <a href="https://github.com/moylien/RiffRacer-Offline">RiffRacer-Offline</a> by moylien does it without the mod, by replacing the three Parse DLLs of the game.</p>
       </li>
     </ul>
     <p class="note">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
       <span data-i18n="standalone.note">Without this server, the library shared by its host is not available, and scores and tracks stay with the server or the offline replacement you use. The mod has been tested with Riff Racer Reborn; the other combinations are not tested yet.</span>
     </p>
+  </section>
+
+  <section class="section" aria-labelledby="community-title">
+    <h2 class="section-title" id="community-title" data-i18n="community.title">Other community projects</h2>
+    <ul class="features features--fit">
+      <li class="feature">
+        <h3 class="feature__title"><a href="https://github.com/Aftonstjarna/ReRiff">ReRiff</a></h3>
+        <p class="feature__text" data-i18n="community.reriff.text">By Aftonstjarna: a modded game client with its own server, launcher, mod manager, liveries and Last.fm scrobbling. When ReRiff is installed, the music mod leaves the choice of the server to it, and its drive works as usual.</p>
+      </li>
+      <li class="feature">
+        <h3 class="feature__title"><a href="https://riffapi.hobune.stream/">riffapi.hobune.stream</a></h3>
+        <p class="feature__text" data-i18n="community.hobune.text">By rebane2001: the community server that kept the game online, now a read-only archive of the official scores. Its riffapi-local is the base of this server.</p>
+      </li>
+    </ul>
   </section>
 
   <section class="section" aria-labelledby="install-title">
@@ -164,7 +183,7 @@
 
   <section class="section" aria-labelledby="remove-title">
     <h2 class="section-title" id="remove-title" data-i18n="remove.title">Uninstallation</h2>
-    <p class="prose" data-i18n-html="remove.text">Delete <code class="inline-code">xinput1_3.dll</code>, <code class="inline-code">riffracer-reborn.ini</code>, <code class="inline-code">riffracer-reborn.log</code> and the <code class="inline-code">riffracer-reborn-cache</code> folder from the game folder.</p>
+    <p class="prose" data-i18n-html="remove.text">Delete <code class="inline-code">xinput1_3.dll</code>, <code class="inline-code">riffracer-reborn.ini</code>, <code class="inline-code">riffracer-reborn.log</code> and the <code class="inline-code">riffracer-reborn-cache</code>, <code class="inline-code">riffracer-reborn-tools</code> and <code class="inline-code">riffracer-reborn-youtube</code> folders from the game folder, and the <code class="inline-code">%LOCALAPPDATA%\RiffRacerReborn</code> folder (offline tracks and scores).</p>
   </section>
 </main>
 
@@ -172,6 +191,7 @@
   <div class="container footer__inner">
     <p data-i18n="footer.disclaimer">Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.</p>
     <p data-i18n-html="footer.based">Based on <a href="https://github.com/rebane2001/riffapi-local">riffapi-local</a> by rebane2001.</p>
+    <p data-i18n-html="footer.ideas">Ideas of the music mod from <a href="https://github.com/Aftonstjarna/ReRiff">ReRiff</a> (server list, song hash) and <a href="https://github.com/moylien/RiffRacer-Offline">RiffRacer-Offline</a> (offline tracks).</p>
     <p data-i18n-html="footer.credit">Made by <a href="http://portfolio.stroyco.eu/">StroyCo</a> · <a href="https://github.com/DestroyCom/riffracer-reborn">Source code on GitHub</a></p>
   </div>
 </footer>
@@ -209,14 +229,20 @@ const STRINGS = {
     "download.missing": "This server does not provide the file. It is also available in the <a href=\"https://github.com/DestroyCom/riffracer-reborn/releases/latest\">releases</a>.",
     "youtube.title": "Music source: YouTube",
     "youtube.text": "Included in the music mod, off by default. Once enabled in the settings page, type words or paste the link of a YouTube video or playlist in its search: the songs appear in <code class=\"inline-code\">R:\\YouTube\\Search</code> and <code class=\"inline-code\">R:\\YouTube\\Playlists</code>. yt-dlp and ffmpeg (about 100 MB) are downloaded the first time, from their official releases. Against YouTube's terms of service: enable it only if you accept that. Windows only for now.",
+    "servers.title": "Game servers and offline play",
+    "servers.text": "Included in the music mod: no <code class=\"inline-code\">ParseOctane.dll</code> patch needed. At launch, the game uses the first server of your list that answers (this server by default). When none answers, it plays offline: tracks, scores and ghosts stay on your PC. The list is in <code class=\"inline-code\">R:\\Settings</code>.",
+    "community.title": "Other community projects",
+    "community.reriff.text": "By Aftonstjarna: a modded game client with its own server, launcher, mod manager, liveries and Last.fm scrobbling. When ReRiff is installed, the music mod leaves the choice of the server to it, and its drive works as usual.",
+    "community.hobune.text": "By rebane2001: the community server that kept the game online, now a read-only archive of the official scores. Its riffapi-local is the base of this server.",
+    "footer.ideas": "Ideas of the music mod from <a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a> (server list, song hash) and <a href=\"https://github.com/moylien/RiffRacer-Offline\">RiffRacer-Offline</a> (offline tracks).",
     "standalone.title": "Without Riff Racer Reborn",
-    "standalone.text": "The mod does not need this server: your Jellyfin library and YouTube are reached from your computer. The game itself needs a server, or a replacement for it, to convert a new song into a track. Any of the options below works with the mod.",
+    "standalone.text": "The mod does not need this server: your Jellyfin library and YouTube are reached from your computer. The game itself needs a server to convert a new song into a track: put any of the options below in the mod's server list, or let the mod play offline.",
     "standalone.reborn.title": "<a href=\"/connect\">This server</a>",
     "standalone.reborn.text": "Shared tracks, leaderboards, ghosts and player profiles, plus the library shared by the host, if any.",
     "standalone.other.title": "Another community server",
     "standalone.other.text": "For example <a href=\"https://riffapi.hobune.stream/\">riffapi.hobune.stream</a> by rebane2001: tracks are converted, but no new score is saved. Or a server run at home, such as <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> or the one of <a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a>.",
     "standalone.offline.title": "Offline, without a server",
-    "standalone.offline.text": "<a href=\"https://github.com/moylien/RiffRacer-Offline\">RiffRacer-Offline</a> by moylien replaces the three Parse DLLs of the game: new tracks work without any server. It does not touch <code class=\"inline-code\">xinput1_3.dll</code>, so both can be installed together.",
+    "standalone.offline.text": "The music mod plays offline by itself when no server of its list answers. <a href=\"https://github.com/moylien/RiffRacer-Offline\">RiffRacer-Offline</a> by moylien does it without the mod, by replacing the three Parse DLLs of the game.",
     "standalone.note": "Without this server, the library shared by its host is not available, and scores and tracks stay with the server or the offline replacement you use. The mod has been tested with Riff Racer Reborn; the other combinations are not tested yet.",
     "install.title": "Installation",
     "i1.title": "Download and extract the archive",
@@ -236,7 +262,7 @@ const STRINGS = {
     "ini.server": "music shared by this server",
     "proton": "Linux and Steam Deck: add <code class=\"inline-code\">WINEDLLOVERRIDES=\"xinput1_3=n,b\" %command%</code> to the launch options of the game, otherwise Proton loads its own <code class=\"inline-code\">xinput1_3.dll</code>.",
     "remove.title": "Uninstallation",
-    "remove.text": "Delete <code class=\"inline-code\">xinput1_3.dll</code>, <code class=\"inline-code\">riffracer-reborn.ini</code>, <code class=\"inline-code\">riffracer-reborn.log</code> and the <code class=\"inline-code\">riffracer-reborn-cache</code>, <code class=\"inline-code\">riffracer-reborn-tools</code> and <code class=\"inline-code\">riffracer-reborn-youtube</code> folders from the game folder.",
+    "remove.text": "Delete <code class=\"inline-code\">xinput1_3.dll</code>, <code class=\"inline-code\">riffracer-reborn.ini</code>, <code class=\"inline-code\">riffracer-reborn.log</code> and the <code class=\"inline-code\">riffracer-reborn-cache</code>, <code class=\"inline-code\">riffracer-reborn-tools</code> and <code class=\"inline-code\">riffracer-reborn-youtube</code> folders from the game folder, and the <code class=\"inline-code\">%LOCALAPPDATA%\\RiffRacerReborn</code> folder (offline tracks and scores).",
     "copy": "Copy",
     "copy.done": "Copied",
     "copy.announce": "Configuration copied to the clipboard.",
@@ -270,14 +296,20 @@ const STRINGS = {
     "download.missing": "Ce serveur ne fournit pas le fichier. Il est aussi disponible dans les <a href=\"https://github.com/DestroyCom/riffracer-reborn/releases/latest\">releases</a>.",
     "youtube.title": "Source de musique : YouTube",
     "youtube.text": "Inclus dans le mod musique, désactivé par défaut. Une fois activé dans la page de réglages, saisir des mots-clés ou coller le lien d’une vidéo ou d’une playlist YouTube dans sa recherche : les morceaux apparaissent dans <code class=\"inline-code\">R:\\YouTube\\Search</code> et <code class=\"inline-code\">R:\\YouTube\\Playlists</code>. yt-dlp et ffmpeg (environ 100 Mo) sont téléchargés la première fois, depuis leurs publications officielles. Contraire aux conditions d’utilisation de YouTube : à activer seulement si vous l’acceptez. Windows uniquement pour l’instant.",
+    "servers.title": "Serveurs de jeu et mode hors ligne",
+    "servers.text": "Inclus dans le mod musique : aucun patch de <code class=\"inline-code\">ParseOctane.dll</code> nécessaire. Au lancement, le jeu utilise le premier serveur de votre liste qui répond (ce serveur par défaut). Si aucun ne répond, il passe hors ligne : pistes, scores et fantômes restent sur votre PC. La liste se règle dans <code class=\"inline-code\">R:\\Settings</code>.",
+    "community.title": "Autres projets de la communauté",
+    "community.reriff.text": "Par Aftonstjarna : un client du jeu modifié avec son propre serveur, un lanceur, un gestionnaire de mods, des livrées et le scrobbling Last.fm. Quand ReRiff est installé, le mod musique lui laisse le choix du serveur, et son lecteur fonctionne comme d’habitude.",
+    "community.hobune.text": "Par rebane2001 : le serveur communautaire qui a gardé le jeu en ligne, désormais une archive en lecture seule des scores officiels. Son riffapi-local est la base de ce serveur.",
+    "footer.ideas": "Idées du mod musique reprises de <a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a> (liste de serveurs, empreinte des morceaux) et <a href=\"https://github.com/moylien/RiffRacer-Offline\">RiffRacer-Offline</a> (pistes hors ligne).",
     "standalone.title": "Sans Riff Racer Reborn",
-    "standalone.text": "Le mod n’a pas besoin de ce serveur : votre bibliothèque Jellyfin et YouTube sont joints depuis votre ordinateur. C’est le jeu lui-même qui a besoin d’un serveur, ou d’un remplaçant, pour convertir un nouveau morceau en piste. Chacune des options ci-dessous fonctionne avec le mod.",
+    "standalone.text": "Le mod n’a pas besoin de ce serveur : votre bibliothèque Jellyfin et YouTube sont joints depuis votre ordinateur. C’est le jeu lui-même qui a besoin d’un serveur pour convertir un nouveau morceau en piste : mettez l’une des options ci-dessous dans la liste de serveurs du mod, ou laissez le mod passer hors ligne.",
     "standalone.reborn.title": "<a href=\"/connect\">Ce serveur</a>",
     "standalone.reborn.text": "Pistes partagées, classements, fantômes et profils de joueurs, plus la bibliothèque partagée par l’hébergeur, s’il y en a une.",
     "standalone.other.title": "Un autre serveur communautaire",
     "standalone.other.text": "Par exemple <a href=\"https://riffapi.hobune.stream/\">riffapi.hobune.stream</a> par rebane2001 : les pistes sont converties, mais aucun nouveau score n’est enregistré. Ou un serveur lancé chez vous, comme <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> ou celui de <a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a>.",
     "standalone.offline.title": "Hors ligne, sans serveur",
-    "standalone.offline.text": "<a href=\"https://github.com/moylien/RiffRacer-Offline\">RiffRacer-Offline</a> par moylien remplace les trois DLL Parse du jeu : les nouvelles pistes fonctionnent sans aucun serveur. Il ne touche pas à <code class=\"inline-code\">xinput1_3.dll</code>, les deux peuvent donc être installés ensemble.",
+    "standalone.offline.text": "Le mod musique passe hors ligne tout seul si aucun serveur de sa liste ne répond. <a href=\"https://github.com/moylien/RiffRacer-Offline\">RiffRacer-Offline</a> par moylien le fait sans le mod, en remplaçant les trois DLL Parse du jeu.",
     "standalone.note": "Sans ce serveur, la bibliothèque partagée par son hébergeur n’est pas disponible, et scores et pistes restent sur le serveur ou le remplaçant hors ligne utilisé. Le mod a été testé avec Riff Racer Reborn ; les autres combinaisons ne le sont pas encore.",
     "install.title": "Installation",
     "i1.title": "Télécharger et extraire l’archive",
@@ -297,7 +329,7 @@ const STRINGS = {
     "ini.server": "musique partagée par ce serveur",
     "proton": "Linux et Steam Deck : ajouter <code class=\"inline-code\">WINEDLLOVERRIDES=\"xinput1_3=n,b\" %command%</code> aux options de lancement du jeu, sinon Proton charge son propre <code class=\"inline-code\">xinput1_3.dll</code>.",
     "remove.title": "Désinstallation",
-    "remove.text": "Supprimer <code class=\"inline-code\">xinput1_3.dll</code>, <code class=\"inline-code\">riffracer-reborn.ini</code>, <code class=\"inline-code\">riffracer-reborn.log</code> et les dossiers <code class=\"inline-code\">riffracer-reborn-cache</code>, <code class=\"inline-code\">riffracer-reborn-tools</code> et <code class=\"inline-code\">riffracer-reborn-youtube</code> du dossier du jeu.",
+    "remove.text": "Supprimer <code class=\"inline-code\">xinput1_3.dll</code>, <code class=\"inline-code\">riffracer-reborn.ini</code>, <code class=\"inline-code\">riffracer-reborn.log</code> et les dossiers <code class=\"inline-code\">riffracer-reborn-cache</code>, <code class=\"inline-code\">riffracer-reborn-tools</code> et <code class=\"inline-code\">riffracer-reborn-youtube</code> du dossier du jeu, ainsi que le dossier <code class=\"inline-code\">%LOCALAPPDATA%\\RiffRacerReborn</code> (pistes et scores hors ligne).",
     "copy": "Copier",
     "copy.done": "Copié",
     "copy.announce": "Configuration copiée dans le presse-papiers.",

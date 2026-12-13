@@ -158,6 +158,29 @@ ol.results .meta{font-size:12px;line-height:16px;color:var(--muted-foreground);w
 </div>
 <p class="msg" id="sources-status" role="status"></p>
 </section>
+
+<section class="card" aria-labelledby="net-title">
+<h2 id="net-title" data-t="netTitle"></h2>
+<p class="desc" data-t="netHint"></p>
+<p class="msg msg--info" id="net-active" role="status"></p>
+<ol class="list" id="net-servers"></ol>
+<p class="empty" id="net-none" data-t="netNone"></p>
+<form class="row" id="net-form">
+<input class="input" type="url" id="net-url" autocomplete="off" aria-labelledby="net-url-label" placeholder="https://riffracer.stroyco.eu">
+<button class="btn" type="submit" data-t="add"></button>
+</form>
+<span id="net-url-label" hidden data-t="netUrl"></span>
+<label class="switch-row"><input class="switch" type="checkbox" role="switch" id="net-offline"> <span data-t="netOffline"></span></label>
+<label class="switch-row"><input class="switch" type="checkbox" role="switch" id="net-offline-only"> <span data-t="netOfflineOnly"></span></label>
+<p class="msg" id="net-status" role="status"></p>
+</section>
+
+<section class="card" aria-labelledby="mono-title">
+<h2 id="mono-title" data-t="monoTitle"></h2>
+<p class="desc" data-t="monoHint"></p>
+<label class="switch-row"><input class="switch" type="checkbox" role="switch" id="mono-stereo"> <span data-t="monoStereo"></span></label>
+<p class="msg" id="mono-status" role="status"></p>
+</section>
 </main>
 <footer class="footer">
 <div class="container footer__inner">
@@ -193,7 +216,18 @@ const STRINGS = {
     nothing: "Nothing to test: fill in an address and a user, or a server address and a token.",
     artists: "artists", folders: "folders", ok: "OK", server: "Server", fetched: "Downloaded", colon: ": ",
     offline: "The game does not answer: this page only works while Riff Racer is running.",
-    madeBy: "Made by", sourceCode: "Source code on GitHub"
+    madeBy: "Made by", sourceCode: "Source code on GitHub",
+    monoTitle: "Mono songs",
+    monoHint: "The game cannot play mono songs (\u201cFailed to convert file to PCM samples\u201d). For mono FLAC and WAV files, the mod can hand it a stereo copy, made on this PC with ffmpeg (downloaded once, about 100 MB).",
+    monoStereo: "Play mono songs as stereo", monoReady: "ffmpeg is installed.", monoMissing: "ffmpeg is not installed: it is downloaded when you turn this on.",
+    netTitle: "Game servers",
+    netHint: "At launch, the game uses the first server of this list that answers. Changes apply at the next launch of the game.",
+    netNone: "No server in the list.", netUrl: "Server address", up: "Up", down: "Down",
+    netOffline: "Play offline when no server answers (tracks, scores and ghosts stay on this PC)",
+    netOfflineOnly: "Always play offline",
+    netNow: "Now: ", netServer: "connected to ", netOfflineNow: "offline (data on this PC)",
+    netOff: "the game uses the server written in its own files", netStarting: "starting…",
+    netSaved: "Saved: applies at the next launch of the game.", netBad: "The address must start with http:// or https://."
   },
   fr: {
     pageTitle: "Riff Racer Reborn - R\u00e9glages musique",
@@ -221,7 +255,18 @@ const STRINGS = {
     nothing: "Rien \u00e0 tester : renseignez une adresse et un utilisateur, ou une adresse de serveur et un jeton.",
     artists: "artistes", folders: "dossiers", ok: "OK", server: "Serveur", fetched: "T\u00e9l\u00e9charg\u00e9", colon: " : ",
     offline: "Le jeu ne r\u00e9pond pas : cette page fonctionne uniquement pendant que Riff Racer est lanc\u00e9.",
-    madeBy: "R\u00e9alis\u00e9 par", sourceCode: "Code source sur GitHub"
+    madeBy: "R\u00e9alis\u00e9 par", sourceCode: "Code source sur GitHub",
+    monoTitle: "Chansons mono",
+    monoHint: "Le jeu ne sait pas lire les chansons mono (\u00ab Failed to convert file to PCM samples \u00bb). Pour les fichiers FLAC et WAV mono, le mod peut lui donner une copie st\u00e9r\u00e9o, faite sur ce PC avec ffmpeg (t\u00e9l\u00e9charg\u00e9 une fois, environ 100 Mo).",
+    monoStereo: "Lire les chansons mono en st\u00e9r\u00e9o", monoReady: "ffmpeg est install\u00e9.", monoMissing: "ffmpeg n'est pas install\u00e9 : il est t\u00e9l\u00e9charg\u00e9 quand vous activez cette option.",
+    netTitle: "Serveurs de jeu",
+    netHint: "Au lancement, le jeu utilise le premier serveur de cette liste qui r\u00e9pond. Les changements s'appliquent au prochain lancement du jeu.",
+    netNone: "Aucun serveur dans la liste.", netUrl: "Adresse du serveur", up: "Monter", down: "Descendre",
+    netOffline: "Jouer hors ligne si aucun serveur ne r\u00e9pond (pistes, scores et fant\u00f4mes restent sur ce PC)",
+    netOfflineOnly: "Toujours jouer hors ligne",
+    netNow: "Actuellement : ", netServer: "connect\u00e9 \u00e0 ", netOfflineNow: "hors ligne (donn\u00e9es sur ce PC)",
+    netOff: "le jeu utilise le serveur \u00e9crit dans ses propres fichiers", netStarting: "d\u00e9marrage\u2026",
+    netSaved: "Enregistr\u00e9 : s'applique au prochain lancement du jeu.", netBad: "L'adresse doit commencer par http:// ou https://."
   }
 };
 // Same storage key as the project web site; English unless French is chosen or preferred.
@@ -246,8 +291,9 @@ function applyLang() {
   $("query").placeholder = T.queryPlaceholder;
   $("lang").setAttribute("aria-label", lang === "fr" ? "Langue" : "Language");
   document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
-  for (const id of ["search-status", "tools-status", "yt-status", "sources-status"]) show($(id), "", "");
+  for (const id of ["search-status", "tools-status", "yt-status", "sources-status", "net-status", "mono-status"]) show($(id), "", "");
   if (state) render(false);
+  if (net) renderNet();
   if (shown) showResults(shown.key, shown.r);
 }
 document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => {
@@ -328,6 +374,11 @@ function render(fields) {
   $("tools-btn").disabled = tools.busy;
   if (tools.busy) show($("tools-status"), T.toolsBusy, "info");
   else show($("tools-status"), tools.message, tools.message ? "error" : "");
+  const audio = state.audio;
+  $("mono-stereo").checked = audio.monoToStereo;
+  if (tools.busy && audio.monoToStereo && !audio.ffmpeg) show($("mono-status"), T.toolsBusy, "info");
+  else if (tools.message && audio.monoToStereo && !audio.ffmpeg) show($("mono-status"), tools.message, "error");
+  else show($("mono-status"), audio.ffmpeg ? T.monoReady : T.monoMissing, "");
 }
 
 async function load(fields) {
@@ -452,6 +503,17 @@ $("tools-btn").addEventListener("click", async () => {
   } catch (e) { show($("tools-status"), e.message, "error"); }
 });
 
+$("mono-stereo").addEventListener("change", async e => {
+  try {
+    await api("POST", "/api/audio", { monoToStereo: e.target.checked });
+    await load(false);
+  } catch (err) {
+    // The switch shows what is saved (a failed request may come after the save).
+    try { await load(false); } catch (_) {}
+    show($("mono-status"), err.message, "error");
+  }
+});
+
 function sourcesBody() {
   return {
     jellyfin: { url: $("jf-url").value, user: $("jf-user").value, password: $("jf-password").value, apiKey: $("jf-key").value },
@@ -479,7 +541,72 @@ $("sources-test").addEventListener("click", async () => {
   } catch (e) { show(status, e.message, "error"); }
 });
 
+// --- Game servers -------------------------------------------------------------------
+let net = null;
+function renderNet() {
+  net.servers = net.servers.filter((url, i) => net.servers.indexOf(url) === i);  // one row per address
+  const relay = net.relay;
+  const now = relay.mode === "server" ? T.netServer + relay.active : relay.mode === "offline" ? T.netOfflineNow
+    : relay.mode === "starting" ? T.netStarting : T.netOff;
+  $("net-active").textContent = T.netNow + now;
+  const list = $("net-servers");
+  list.textContent = "";
+  net.servers.forEach((url, i) => {
+    const probe = relay.probes.find(p => p.server === url);
+    const buttons = [];
+    if (i > 0) buttons.push([T.up, () => saveNet(n => ({ servers: move(n.servers, n.servers.indexOf(url), -1) }))]);
+    if (i < net.servers.length - 1) buttons.push([T.down, () => saveNet(n => ({ servers: move(n.servers, n.servers.indexOf(url), 1) }))]);
+    buttons.push([T.remove, () => saveNet(n => ({ servers: n.servers.filter(x => x !== url) })), true]);
+    list.appendChild(li(url + (probe ? " \u2014 " + probe.result : ""), buttons));
+  });
+  $("net-none").hidden = net.servers.length > 0;
+  $("net-offline").checked = net.offline;
+  $("net-offline-only").checked = net.offlineOnly;
+}
+function move(list, i, by) {
+  const out = list.slice();
+  if (i < 0 || i + by < 0 || i + by >= out.length) return out;
+  [out[i], out[i + by]] = [out[i + by], out[i]];
+  return out;
+}
+// Edits are queued, each built from the answer to the previous one: quick clicks are not lost.
+let netQueue = Promise.resolve();
+function saveNet(change) {
+  const run = () => saveNetNow(change);
+  netQueue = netQueue.then(run, run);
+  return netQueue;
+}
+async function saveNetNow(change) {
+  const body = Object.assign({ servers: net.servers, offline: net.offline, offlineOnly: net.offlineOnly }, change(net));
+  try {
+    net = await api("POST", "/api/network", body);
+    renderNet();
+    show($("net-status"), T.netSaved, "ok");
+    return true;
+  } catch (e) { show($("net-status"), e.message, "error"); return false; }
+}
+$("net-form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const url = $("net-url").value.trim().replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(url)) { show($("net-status"), T.netBad, "error"); return; }
+  if (await saveNet(n => ({ servers: n.servers.includes(url) ? n.servers : n.servers.concat([url]) }))) $("net-url").value = "";
+});
+$("net-offline").addEventListener("change", e => { const v = e.target.checked; saveNet(() => ({ offline: v })); });
+$("net-offline-only").addEventListener("change", e => { const v = e.target.checked; saveNet(() => ({ offlineOnly: v })); });
+// Read through the same queue as the edits: a late answer never undoes a saved edit.
+function loadNet() {
+  const run = async () => {
+    net = await api("GET", "/api/network");
+    renderNet();
+    if (net.relay.mode === "starting") setTimeout(() => loadNet().catch(() => { }), 1000);
+  };
+  const done = netQueue.then(run, run);
+  netQueue = done.catch(() => { });
+  return done;
+}
+
 applyLang();
+loadNet().catch(e => show($("net-status"), e.message, "error"));
 load(true).then(() => {
   if (location.hash === "#search") $("query").focus();
 }).catch(e => show($("sources-status"), e.message, "error"));

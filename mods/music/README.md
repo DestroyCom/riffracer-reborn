@@ -2,6 +2,8 @@
 
 Adds a drive to the Riff Racer file browser with your own Jellyfin music library, optionally the music shared by a Riff Racer Reborn server, and optionally YouTube searches and playlists. A song selected on this drive is downloaded to a local cache, then analysed by the game as a local file.
 
+It also chooses the game's server: Riff Racer Reborn by default, any other server you list, and an offline mode on this PC when none answers, without patching `ParseOctane.dll` (see [Game servers and offline play](#game-servers-and-offline-play)).
+
 **Status: experimental.** Tested on Windows by the CI with a test program that uses the same functions as the game. The drive has been validated with the game through a server; the direct Jellyfin connection is tested by the CI only.
 
 ## How it works
@@ -10,6 +12,8 @@ Adds a drive to the Riff Racer file browser with your own Jellyfin music library
 Game.exe ── file browser ──► xinput1_3.dll (this mod) ──► your Jellyfin server
                                                      ├──► Riff Racer Reborn server (optional, shared music)
                                                      └──► yt-dlp + ffmpeg on this PC (optional, YouTube)
+Game.exe ── ParseOctane.dll ──► relay of the mod (127.0.0.1:5146) ──► first server of the list that answers
+                                                                └──► offline server on this PC (none answers)
 ```
 
 - The game loads `xinput1_3.dll` (controller support) from its own folder first. The mod is named after this DLL, forwards every controller call to the Windows DLL, and installs hooks on the Windows file functions.
@@ -19,7 +23,21 @@ Game.exe ── file browser ──► xinput1_3.dll (this mod) ──► your J
 
 ## Without a Riff Racer Reborn server
 
-The mod does not depend on a Riff Racer Reborn server: Jellyfin and YouTube are reached from this computer, and the `[server]` section is optional. The game still needs a server, or a replacement such as [RiffRacer-Offline](https://github.com/moylien/RiffRacer-Offline), to convert a new song into a track. See [Mods without this server](../../README.md#mods-without-this-server) for the options. Only the combination with Riff Racer Reborn has been tested so far.
+The mod does not depend on a Riff Racer Reborn server: Jellyfin and YouTube are reached from this computer, and the `[server]` section is optional. The game needs a server to convert a new song into a track: the mod picks one from its list, and when none answers its offline server takes over (see below). See [Mods without this server](../../README.md#mods-without-this-server) for the other options.
+
+## Game servers and offline play
+
+The game reads its server address from `ParseOctane.dll`. When the game opens that file, the mod hands it a copy (in `%LOCALAPPDATA%\RiffRacerReborn\`) whose address is the mod's relay, `http://127.0.0.1:5146`. The original file is never changed, so no patch is needed, and removing the mod gives the game its own server back.
+
+- **Server list.** At launch, the relay asks every server of the list (`GET /classes/Version`, 3 seconds at most) and uses the first one, in list order, that answers as a Parse server, for the whole session. The default list is the Riff Racer Reborn server; add others (a friend's server, a LAN server, [rebane2001's archive](https://riffapi.hobune.stream), which is read-only) and reorder them in the **Game servers** card of the settings page. Changes apply at the next launch.
+- **Offline play.** When no server answers (or with **Always play offline**), the relay answers the game itself: tracks are created for free, and scores, ranks and ghosts are kept in `%LOCALAPPDATA%\RiffRacerReborn\offline\`, on this PC only. They are not sent to any server later. Turn it off (`offline=0`) to let the game use its own server when none of the list answers.
+- **Song identity.** Each track the game creates carries `AudioSha256`, the SHA-256 of the song file. For songs without tags (no artist), the game's track lookup also asks for it, so two different untagged songs with the same file name no longer share a leaderboard.
+- **ReRiff.** When [ReRiff](https://github.com/Aftonstjarna/ReRiff) is installed (`ReRiff.ClientConfig.dll` next to the game), it chooses the server itself: the relay stays off and the music drive works as usual.
+- The relay also stays off without `ParseOctane.dll` next to the game, with an unknown `ParseOctane.dll`, or with `enabled=0` in `[network]`. The log says which.
+
+## Mono songs
+
+The game cannot play mono songs: it shows "Failed to convert file to PCM samples", whatever their sample rate (songs above 44.1 kHz in stereo play fine). With the **Mono songs** switch of the settings page (`mono_to_stereo=1` in `[audio]`, off by default), the mod hands the game a stereo copy of mono FLAC and WAV files, made once on this PC with ffmpeg and kept in the cache. This works for local folders too: the game opens their songs by their short 8.3 names (`SONG~1.FLA`), which the mod expands. Turning it on installs ffmpeg alone (the same checked download as for YouTube) if it is missing. Songs of the `R:` drive transcoded by Jellyfin are asked in stereo.
 
 ## Jellyfin account
 
@@ -95,7 +113,9 @@ The mod serves a settings page to this PC only, at `http://127.0.0.1:5145/` (the
 
 - YouTube search: type a query, see the videos found and the folder where they are in the game;
 - YouTube: the opt-in switch, the version of the tools (**Install**, **Update**), the saved searches (**Show**, **Remove**) and playlists (**Add**). Enabling YouTube installs the tools in the background if they are missing;
-- Jellyfin address, user, password or API key, address and music token of a Riff Racer Reborn server (optional). **Test** checks the connection, **Save** writes `riffracer-reborn.ini`.
+- Jellyfin address, user, password or API key, address and music token of a Riff Racer Reborn server (optional). **Test** checks the connection, **Save** writes `riffracer-reborn.ini`;
+- Game servers: the server in use and what each server answered at launch, the list (**Add**, **Up**, **Down**, **Remove**), offline play;
+- Mono songs: the switch for stereo copies of mono songs.
 
 Every change applies to the game without restarting it, and the game never waits for the page. The page is in French when the browser is in French, in English otherwise; it loads the Satoshi font from the Fontshare CDN (the system font when offline). Only programs of this PC can reach it: the server listens on `127.0.0.1` only and refuses requests made by other web sites.
 
@@ -120,6 +140,12 @@ Every change applies to the game without restarting it, and the game never waits
 | `web` | `port` | `5145` | Port of the settings page (1024 to 65000; the next 9 are tried when it is taken) |
 | `web` | `browser` | `1` | `0` does not open the web browser: the address of the page is written in the log |
 | `cache` | `max_size_mb` | `2048` | Maximum size of the cache; the least recently played songs are removed first |
+| `network` | `enabled` | `1` | `0` turns the relay off: the game uses the server written in its `ParseOctane.dll` |
+| `network` | `server1`, `server2`... | `https://riffracer.stroyco.eu` | Game servers, in order of preference (`http://` or `https://`). `server1=` (empty) means no server |
+| `network` | `offline` | `1` | Offline server when no server answers |
+| `network` | `offline_only` | `0` | `1` always plays offline |
+| `network` | `port` | `5146` | Port of the relay on `127.0.0.1` (the next 9 are tried when it is taken) |
+| `audio` | `mono_to_stereo` | `0` | `1` hands mono FLAC and WAV songs to the game as stereo copies (needs ffmpeg, installed by the settings page) |
 
 A source is used when it is complete (`[jellyfin]` with `url` and `user`, `[server]` with `url` and `token`). Without any source the drive only contains `Settings`.
 
@@ -144,10 +170,18 @@ A source is used when it is complete (`[jellyfin]` with `url` and `user`, `[serv
 | `settings page unavailable: ports ... are taken` | Other programs use these ports: set another `port` in `[web]` |
 | `Settings` opens no page | The log line `settings page opened in the web browser: ...` gives the address to open by hand (no default web browser set in Windows?) |
 | `fetching "..." again (outdated copy)` | A song downloaded without tags by an earlier version is downloaded again with its tags |
+| `ParseOctane.dll opened (...): another file, left alone` | The game opened a `ParseOctane.dll` that is not the one next to `Game.exe`: report the path given in the line |
+| `ParseOctane.dll already loaded: its server address (...) replaced in memory` | Normal on setups that load `ParseOctane.dll` before the mod: the address is changed in the loaded file instead of a copy |
+| `ParseOctane.dll already loaded, its server address not found in memory` | Unknown version of `ParseOctane.dll`: the game keeps its own server |
+| `relay off: ...` | The game uses the server of its own `ParseOctane.dll`; the rest of the line gives the reason |
+| `server ...: unreachable`, `no answer within 3 s` | That server did not answer at launch: the next one of the list was tried |
+| `ParseOctane.dll redirected to the relay (...), offline server` | No server answered: the game plays offline, scores stay on this PC |
+| `... is mono but ffmpeg is not installed` | Turn **Mono songs** off and on again in the settings page to install ffmpeg |
+| `audio file opened by the game ...`, `the game asks for the short name of ...` | Diagnostics: how the game opens songs (at most 40 and 20 lines) |
 
 ## Uninstallation
 
-Delete `xinput1_3.dll`, `riffracer-reborn.ini`, `riffracer-reborn.log` and the `riffracer-reborn-cache`, `riffracer-reborn-youtube` and `riffracer-reborn-tools` folders from the game folder.
+Delete `xinput1_3.dll`, `riffracer-reborn.ini`, `riffracer-reborn.log` and the `riffracer-reborn-cache`, `riffracer-reborn-youtube` and `riffracer-reborn-tools` folders from the game folder, and `%LOCALAPPDATA%\RiffRacerReborn\` (copies of `ParseOctane.dll`, offline tracks and scores).
 
 ## Building
 
@@ -169,7 +203,17 @@ cmake --build mods/music/build
 | `src/youtube_source.cpp`, `src/youtube_data.cpp` | YouTube source: listings and downloads through yt-dlp, results and index files |
 | `src/youtube_tools.cpp`, `src/process.cpp` | Installation (checked downloads) and update of yt-dlp and ffmpeg, hidden processes |
 | `src/web.cpp`, `src/web_page.cpp` | Settings page: local HTTP server and its HTML page |
-| `src/json.cpp`, `src/names.cpp` | JSON reader, file names valid on Windows |
+| `src/relay.cpp`, `src/http_server.cpp` | Relay of the game's server requests, copy of `ParseOctane.dll`, server choice at launch |
+| `src/parse_octane.cpp`, `src/network_config.cpp` | Address slot of `ParseOctane.dll`, server choice and file URLs (portable) |
+| `src/parse_query.cpp`, `src/parse_store.cpp` | Offline server: Parse queries and storage, ported from the server (portable) |
+| `src/track_hash.cpp`, `src/audio_info.cpp`, `src/resample.cpp` | `AudioSha256` of tracks, sample rate and channels of FLAC/WAV files, stereo copies with ffmpeg |
+| `src/json.cpp`, `src/names.cpp` | JSON reader and writer, file names valid on Windows |
 | `src/http.cpp` | HTTP client (WinHTTP) |
 | `test/` | Unit tests (native), Windows test program and fake servers, run by the CI (`.github/workflows/mod-music.yml`) |
 | `third_party/minhook/` | [MinHook](https://github.com/TsudaKageyu/minhook) 1.3.4 (BSD 2-Clause) |
+
+## Credits
+
+- [ReRiff](https://github.com/Aftonstjarna/ReRiff) by Aftonstjarna (MIT): the ideas of a server list probed at launch with a local fallback and of identifying untagged songs by their file hash. No ReRiff code is used.
+- [RiffRacer-Offline](https://github.com/moylien/RiffRacer-Offline) by moylien showed that creating tracks without any server is possible. No code is used.
+- [riffapi-local](https://github.com/rebane2001/riffapi-local) by rebane2001: the server answers the game expects (Configuration, Version, News).

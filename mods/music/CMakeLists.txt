@@ -22,6 +22,13 @@ add_library(xinput1_3 SHARED
   src/http.cpp
   src/json.cpp
   src/names.cpp
+  src/parse_octane.cpp
+  src/parse_query.cpp
+  src/network_config.cpp
+  src/parse_store.cpp
+  src/track_hash.cpp
+  src/audio_info.cpp
+  src/resample.cpp
   src/jellyfin.cpp
   src/server_source.cpp
   src/youtube_data.cpp
@@ -29,6 +36,8 @@ add_library(xinput1_3 SHARED
   src/youtube_source.cpp
   src/process.cpp
   src/vfs.cpp
+  src/http_server.cpp
+  src/relay.cpp
   src/web.cpp
   src/web_page.cpp
   src/hooks.cpp
