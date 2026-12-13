@@ -16,7 +16,7 @@
 //                              address added to the playlists; fetched in the background
 //   GET  /api/youtube/results?key=s/q/<query>|p/<url>
 //   POST /api/tools/install, /api/tools/update
-//   POST /api/audio            {resample}: saved; installs ffmpeg alone when it is missing
+//   POST /api/audio            {monoToStereo}: saved; installs ffmpeg alone when it is missing
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -186,7 +186,7 @@ std::string toolsJson() {
 std::string audioJson() {
   const DWORD a = GetFileAttributesW(youtube::tools::ffmpeg().c_str());
   const bool ffmpeg = a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
-  return std::string("{\"resample\":") + (resampleEnabled() ? "true" : "false") +
+  return std::string("{\"monoToStereo\":") + (monoToStereoEnabled() ? "true" : "false") +
          ",\"ffmpeg\":" + (ffmpeg ? "true" : "false") + "}";
 }
 
@@ -421,12 +421,12 @@ void handle(SOCKET s, const Request& r) {
     return json(s, 200, "{\"tools\":" + toolsJson() + "}");
   }
   if (r.path == "/api/audio") {
-    const bool resample = body["resample"].isBool() && body["resample"].boolean;
+    const bool on = body["monoToStereo"].isBool() && body["monoToStereo"].boolean;
     UpdateLocked update;  // riffracer-reborn.ini is written by one route at a time
-    if (!saveResample(resample)) return fail(s, 500, "cannot write riffracer-reborn.ini");
-    log(L"resampling of songs above 44.1 kHz %ls from the settings page", resample ? L"on" : L"off");
+    if (!saveMonoToStereo(on)) return fail(s, 500, "cannot write riffracer-reborn.ini");
+    log(L"stereo copies of mono songs %ls from the settings page", on ? L"on" : L"off");
     const DWORD a = GetFileAttributesW(youtube::tools::ffmpeg().c_str());
-    if (resample && (a == INVALID_FILE_ATTRIBUTES || (a & FILE_ATTRIBUTE_DIRECTORY)) &&
+    if (on && (a == INVALID_FILE_ATTRIBUTES || (a & FILE_ATTRIBUTE_DIRECTORY)) &&
         !startTools(reinterpret_cast<void*>(2))) {
       return fail(s, 409, "ffmpeg not installed: the tools are busy, turn the switch off and on again in a moment");
     }

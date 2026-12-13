@@ -510,24 +510,32 @@ static void trackHashTests() {
 }
 
 // FLAC file start: "fLaC", STREAMINFO header, then the sample rate in bits 80..99 of STREAMINFO.
-static std::string flacHeader(unsigned rate) {
+static std::string flacHeader(unsigned rate, unsigned channels = 2) {
   std::string h = "fLaC";
   h += std::string("\x00\x00\x00\x22", 4);  // STREAMINFO, 34 bytes
   std::string info(34, '\0');
   info[10] = static_cast<char>(rate >> 12);
   info[11] = static_cast<char>(rate >> 4);
-  info[12] = static_cast<char>((rate & 15) << 4 | 0x02);  // + channel bits
+  info[12] = static_cast<char>((rate & 15) << 4 | (channels - 1) << 1);  // + channel bits
   return h + info;
 }
 
-static std::string wavHeader(unsigned rate) {
+static std::string wavHeader(unsigned rate, unsigned channels = 2) {
   auto le32 = [](unsigned v) { return std::string{char(v), char(v >> 8), char(v >> 16), char(v >> 24)}; };
-  std::string fmt = std::string("\x01\x00\x02\x00", 4) + le32(rate) + le32(rate * 4) + std::string("\x04\x00\x10\x00", 4);
+  std::string fmt = std::string("\x01\x00", 2) + std::string{char(channels), '\0'} + le32(rate) + le32(rate * 4) + std::string("\x04\x00\x10\x00", 4);
   return "RIFF" + le32(100) + "WAVE" + "LIST" + le32(4) + "INFO" + "fmt " + le32(16) + fmt + "data" + le32(0);
 }
 
 static void audioInfoTests() {
-  using mod::audio::sampleRate;
+  auto sampleRate = [](const auto& source) { return mod::audio::format(source).rate; };
+  using mod::audio::format;
+  CHECK(format(flacHeader(44100, 1)).channels == 1 && format(flacHeader(96000, 1)).rate == 96000,
+        "format: mono FLAC");
+  CHECK(format(flacHeader(96000)).channels == 2, "format: stereo FLAC");
+  CHECK(format(flacHeader(48000, 6)).channels == 6, "format: 5.1 FLAC");
+  CHECK(format(wavHeader(22050, 1)).channels == 1 && format(wavHeader(22050, 1)).rate == 22050, "format: mono WAV");
+  CHECK(format(wavHeader(44100)).channels == 2, "format: stereo WAV");
+  CHECK(format("\xff\xfb\x90\x64 mp3 frame").channels == 0, "format: MP3 unknown");
   CHECK(sampleRate(flacHeader(96000)) == 96000, "sample rate: 96 kHz FLAC");
   std::string id3 = std::string("ID3\x04\x00\x00\x00\x00\x08\x00", 10) + std::string(1024, 'x');  // 1024-byte tag
   CHECK(sampleRate(id3 + flacHeader(96000)) == 96000, "sample rate: FLAC after an ID3 tag");

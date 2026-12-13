@@ -180,5 +180,5 @@ The Riff Racer Reborn logo, monogram, app icon and link preview image (files in 
 
 - [rebane2001/riffapi-local](https://github.com/rebane2001/riffapi-local) (public domain): base responses of the protocol.
 - [riffapi.hobune.stream](https://riffapi.hobune.stream/): community server that kept the game online.
-- [ReRiff](https://github.com/Aftonstjarna/ReRiff) by Aftonstjarna (MIT): ideas of the music mod's server list with local fallback, hash identity of untagged songs and 44.1 kHz resampling (no code used).
+- [ReRiff](https://github.com/Aftonstjarna/ReRiff) by Aftonstjarna (MIT): ideas of the music mod's server list with local fallback and hash identity of untagged songs (no code used).
 - [RiffRacer-Offline](https://github.com/moylien/RiffRacer-Offline) by moylien: showed that offline track creation is possible (no code used).

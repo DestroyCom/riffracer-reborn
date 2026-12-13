@@ -175,11 +175,11 @@ ol.results .meta{font-size:12px;line-height:16px;color:var(--muted-foreground);w
 <p class="msg" id="net-status" role="status"></p>
 </section>
 
-<section class="card" aria-labelledby="hi-title">
-<h2 id="hi-title" data-t="hiTitle"></h2>
-<p class="desc" data-t="hiHint"></p>
-<label class="switch-row"><input class="switch" type="checkbox" role="switch" id="hi-resample"> <span data-t="hiResample"></span></label>
-<p class="msg" id="hi-status" role="status"></p>
+<section class="card" aria-labelledby="mono-title">
+<h2 id="mono-title" data-t="monoTitle"></h2>
+<p class="desc" data-t="monoHint"></p>
+<label class="switch-row"><input class="switch" type="checkbox" role="switch" id="mono-stereo"> <span data-t="monoStereo"></span></label>
+<p class="msg" id="mono-status" role="status"></p>
 </section>
 </main>
 <footer class="footer">
@@ -217,9 +217,9 @@ const STRINGS = {
     artists: "artists", folders: "folders", ok: "OK", server: "Server", fetched: "Downloaded", colon: ": ",
     offline: "The game does not answer: this page only works while Riff Racer is running.",
     madeBy: "Made by", sourceCode: "Source code on GitHub",
-    hiTitle: "Hi-res songs",
-    hiHint: "The game misreads songs above 44.1 kHz (some FLAC and WAV files). The mod can hand it a 44.1 kHz copy, made on this PC with ffmpeg (downloaded once, about 100 MB).",
-    hiResample: "Resample songs above 44.1 kHz", hiReady: "ffmpeg is installed.", hiMissing: "ffmpeg is not installed: it is downloaded when you turn this on.",
+    monoTitle: "Mono songs",
+    monoHint: "The game cannot play mono songs (\u201cFailed to convert file to PCM samples\u201d). For mono FLAC and WAV files, the mod can hand it a stereo copy, made on this PC with ffmpeg (downloaded once, about 100 MB).",
+    monoStereo: "Play mono songs as stereo", monoReady: "ffmpeg is installed.", monoMissing: "ffmpeg is not installed: it is downloaded when you turn this on.",
     netTitle: "Game servers",
     netHint: "At launch, the game uses the first server of this list that answers. Changes apply at the next launch of the game.",
     netNone: "No server: the game plays offline.", netUrl: "Server address", up: "Up", down: "Down",
@@ -256,9 +256,9 @@ const STRINGS = {
     artists: "artistes", folders: "dossiers", ok: "OK", server: "Serveur", fetched: "T\u00e9l\u00e9charg\u00e9", colon: " : ",
     offline: "Le jeu ne r\u00e9pond pas : cette page fonctionne uniquement pendant que Riff Racer est lanc\u00e9.",
     madeBy: "R\u00e9alis\u00e9 par", sourceCode: "Code source sur GitHub",
-    hiTitle: "Chansons haute r\u00e9solution",
-    hiHint: "Le jeu lit mal les chansons au-dessus de 44,1 kHz (certains fichiers FLAC et WAV). Le mod peut lui donner une copie \u00e0 44,1 kHz, faite sur ce PC avec ffmpeg (t\u00e9l\u00e9charg\u00e9 une fois, environ 100 Mo).",
-    hiResample: "R\u00e9\u00e9chantillonner les chansons au-dessus de 44,1 kHz", hiReady: "ffmpeg est install\u00e9.", hiMissing: "ffmpeg n'est pas install\u00e9 : il est t\u00e9l\u00e9charg\u00e9 quand vous activez cette option.",
+    monoTitle: "Chansons mono",
+    monoHint: "Le jeu ne sait pas lire les chansons mono (\u00ab Failed to convert file to PCM samples \u00bb). Pour les fichiers FLAC et WAV mono, le mod peut lui donner une copie st\u00e9r\u00e9o, faite sur ce PC avec ffmpeg (t\u00e9l\u00e9charg\u00e9 une fois, environ 100 Mo).",
+    monoStereo: "Lire les chansons mono en st\u00e9r\u00e9o", monoReady: "ffmpeg est install\u00e9.", monoMissing: "ffmpeg n'est pas install\u00e9 : il est t\u00e9l\u00e9charg\u00e9 quand vous activez cette option.",
     netTitle: "Serveurs de jeu",
     netHint: "Au lancement, le jeu utilise le premier serveur de cette liste qui r\u00e9pond. Les changements s'appliquent au prochain lancement du jeu.",
     netNone: "Aucun serveur : le jeu fonctionne hors ligne.", netUrl: "Adresse du serveur", up: "Monter", down: "Descendre",
@@ -291,7 +291,7 @@ function applyLang() {
   $("query").placeholder = T.queryPlaceholder;
   $("lang").setAttribute("aria-label", lang === "fr" ? "Langue" : "Language");
   document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
-  for (const id of ["search-status", "tools-status", "yt-status", "sources-status", "net-status", "hi-status"]) show($(id), "", "");
+  for (const id of ["search-status", "tools-status", "yt-status", "sources-status", "net-status", "mono-status"]) show($(id), "", "");
   if (state) render(false);
   if (net) renderNet();
   if (shown) showResults(shown.key, shown.r);
@@ -375,10 +375,10 @@ function render(fields) {
   if (tools.busy) show($("tools-status"), T.toolsBusy, "info");
   else show($("tools-status"), tools.message, tools.message ? "error" : "");
   const audio = state.audio;
-  $("hi-resample").checked = audio.resample;
-  if (tools.busy && audio.resample && !audio.ffmpeg) show($("hi-status"), T.toolsBusy, "info");
-  else if (tools.message && audio.resample && !audio.ffmpeg) show($("hi-status"), tools.message, "error");
-  else show($("hi-status"), audio.ffmpeg ? T.hiReady : T.hiMissing, "");
+  $("mono-stereo").checked = audio.monoToStereo;
+  if (tools.busy && audio.monoToStereo && !audio.ffmpeg) show($("mono-status"), T.toolsBusy, "info");
+  else if (tools.message && audio.monoToStereo && !audio.ffmpeg) show($("mono-status"), tools.message, "error");
+  else show($("mono-status"), audio.ffmpeg ? T.monoReady : T.monoMissing, "");
 }
 
 async function load(fields) {
@@ -503,11 +503,11 @@ $("tools-btn").addEventListener("click", async () => {
   } catch (e) { show($("tools-status"), e.message, "error"); }
 });
 
-$("hi-resample").addEventListener("change", async e => {
+$("mono-stereo").addEventListener("change", async e => {
   try {
-    await api("POST", "/api/audio", { resample: e.target.checked });
+    await api("POST", "/api/audio", { monoToStereo: e.target.checked });
     await load(false);
-  } catch (err) { show($("hi-status"), err.message, "error"); }
+  } catch (err) { show($("mono-status"), err.message, "error"); }
 });
 
 function sourcesBody() {

@@ -1,5 +1,6 @@
-// Songs above 44.1 kHz, resampled for the game (it mis-analyses them, see ReRiff's issue #2).
-// Opt-in: [audio] resample=1, set on the settings page, which also installs ffmpeg.
+// Mono songs, handed to the game as stereo copies: the game cannot read mono files ("Failed
+// to convert file to PCM samples", any sample rate; checked in game, Dec 2026).
+// Opt-in: [audio] mono_to_stereo=1, set on the settings page, which also installs ffmpeg.
 #pragma once
 
 #include <optional>
@@ -7,13 +8,13 @@
 
 namespace mod::audio {
 
-// For a FLAC or WAV file above 44.1 kHz, when resampling is on and ffmpeg is installed: a
-// 44.1 kHz copy in the cache (riffracer-reborn-cache\resampled-<key>.<ext>, made once per file
-// version with "ffmpeg -i <in> -ar 44100 <out>"). Nothing for any other file, or when the
+// For a mono FLAC or WAV file, when the option is on and ffmpeg is installed: a stereo copy
+// in the cache (riffracer-reborn-cache\stereo-<key>.<ext>, made once per file version with
+// "ffmpeg -i <in> -ac 2 <out>", same sample rate). Nothing for any other file, or when the
 // conversion fails (logged): the game then opens the original. Blocks while converting.
-std::optional<std::wstring> resampled(const std::wstring& path);
+std::optional<std::wstring> stereoCopy(const std::wstring& path);
 
-// True for names ending in .flac or .wav (the formats that carry high sample rates).
-bool mayNeedResampling(const wchar_t* name);
+// True for names ending in .flac or .wav (the formats whose channel count the mod reads).
+bool mayBeMono(const wchar_t* name);
 
 }  // namespace mod::audio

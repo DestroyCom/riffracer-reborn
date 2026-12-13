@@ -56,6 +56,6 @@ offline_only=0
 enabled=1
 
 [audio]
-; 1: songs above 44.1 kHz (some FLAC and WAV) are handed to the game resampled to 44.1 kHz with ffmpeg
-; (installed by the settings page, Hi-res songs). The game misreads them otherwise.
-resample=0
+; 1: mono FLAC and WAV songs are handed to the game as stereo copies made with ffmpeg (installed
+; by the settings page, Mono songs). The game cannot read mono songs ("Failed to convert file to PCM samples").
+mono_to_stereo=0

@@ -558,15 +558,15 @@ static void offlineChecks(const std::wstring& dir) {
         "offline: tracks saved on this PC");
 }
 
-// A 96 kHz FLAC file (STREAMINFO only, then fake frames), for the resampling checks.
-static std::wstring writeHiResFlac(const std::wstring& dir) {
+// A 96 kHz FLAC file (STREAMINFO only, then fake frames), for the mono checks.
+static std::wstring writeFlac(const std::wstring& dir, const wchar_t* name, unsigned channels) {
   std::string flac = std::string("fLaC\x00\x00\x00\x22", 8);
   std::string info(34, '\0');
   info[10] = static_cast<char>(96000 >> 12);
   info[11] = static_cast<char>((96000 >> 4) & 0xff);
-  info[12] = static_cast<char>((96000 & 15) << 4 | 0x02);
+  info[12] = static_cast<char>((96000 & 15) << 4 | (channels - 1) << 1);
   flac += info + "FRAMES";
-  const std::wstring path = dir + L"HiRes.flac";
+  const std::wstring path = dir + name;
   if (FILE* f = _wfopen(path.c_str(), L"wb")) {
     fwrite(flac.data(), 1, flac.size(), f);
     fclose(f);
@@ -691,8 +691,8 @@ int main(int argc, char** argv) {
     CHECK(http("GET", "/api/youtube/results?key=s%2Fq%2FCanalla").status == 409, "YouTube disabled: no results asked");
     CHECK(http("POST", "/api/youtube/search", R"({"query":"Canalla"})").status == 409,
           "YouTube disabled: no search sent");
-    // [audio] resample is off by default: a 96 kHz song is opened as is.
-    CHECK(firstBytesOf(writeHiResFlac(dir)).rfind("fLaC", 0) == 0, "resampling off: 96 kHz FLAC opened as is");
+    // [audio] mono_to_stereo is off by default: a mono song is opened as is.
+    CHECK(firstBytesOf(writeFlac(dir, L"Mono.flac", 1)).rfind("fLaC", 0) == 0, "mono to stereo off: mono FLAC opened as is");
     printf("%d failure(s)\n", g_failures);
     if (g_ci && g_failures) printf("::error title=%d failed check(s)::%s\n", g_failures, g_failed.c_str() + 3);
     return g_failures == 0 ? 0 : 1;
@@ -885,18 +885,41 @@ int main(int argc, char** argv) {
 
   youtubeDrive(dir);
 
-  // [audio] resample=1, ffmpeg installed with the YouTube tools: a 96 kHz song is opened as
-  // its 44.1 kHz copy (the fake ffmpeg writes "RESAMPLED:" + the input).
+  // [audio] mono_to_stereo=1, ffmpeg installed with the YouTube tools: a mono song is opened
+  // as its stereo copy (the fake ffmpeg writes "STEREO:" + the input); a stereo one as is.
   {
-    const std::wstring flac = writeHiResFlac(dir);
+    const std::wstring flac = writeFlac(dir, L"Mono song with a long name.flac", 1);
     const std::string opened = firstBytesOf(flac);
-    CHECK(opened.rfind("RESAMPLED:fLaC", 0) == 0, "resampling: 96 kHz FLAC opened as its 44.1 kHz copy (\"%s\")",
-          opened.substr(0, 14).c_str());
-    CHECK(readFile(dir + L"riffracer-reborn-tools\\fake-ytdlp.log").find("[-ar] [44100]") != std::string::npos,
-          "resampling: ffmpeg asked for 44100 Hz");
-    CHECK(firstBytesOf(flac).rfind("RESAMPLED:fLaC", 0) == 0, "resampling: copy opened again from the cache");
+    CHECK(opened.rfind("STEREO:fLaC", 0) == 0, "mono to stereo: mono FLAC opened as its stereo copy (\"%s\")",
+          opened.substr(0, 11).c_str());
+    CHECK(readFile(dir + L"riffracer-reborn-tools\\fake-ytdlp.log").find("[-ac] [2]") != std::string::npos,
+          "mono to stereo: ffmpeg asked for 2 channels");
+    CHECK(firstBytesOf(flac).rfind("STEREO:fLaC", 0) == 0, "mono to stereo: copy opened again from the cache");
+    CHECK(firstBytesOf(writeFlac(dir, L"HiRes.flac", 2)).rfind("fLaC", 0) == 0,
+          "mono to stereo: 96 kHz stereo FLAC opened as is");
+    // The game opens the songs of a local folder by their 8.3 names (SONG~1.FLA), in ANSI.
+    wchar_t shortName[MAX_PATH];
+    const DWORD n = GetShortPathNameW(flac.c_str(), shortName, MAX_PATH);
+    if (n > 0 && n < MAX_PATH && wcschr(shortName, L'~')) {
+      std::string ansi(MAX_PATH * 2, '\0');
+      ansi.resize(WideCharToMultiByte(CP_ACP, 0, shortName, -1, &ansi[0], MAX_PATH * 2, nullptr, nullptr));
+      std::string viaShort;
+      HANDLE h = CreateFileA(ansi.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+      if (h != INVALID_HANDLE_VALUE) {
+        char buffer[16];
+        DWORD got = 0;
+        ReadFile(h, buffer, sizeof buffer, &got, nullptr);
+        viaShort.assign(buffer, got);
+        CloseHandle(h);
+      }
+      CHECK(viaShort.rfind("STEREO:fLaC", 0) == 0, "mono to stereo: opened by its 8.3 name %ls, stereo copy (\"%s\")",
+            shortName, viaShort.substr(0, 11).c_str());
+    } else {
+      printf("note: no 8.3 names on this volume, short-name opening not checked\n");
+    }
     HttpReply audio = http("GET", "/api/state");
-    CHECK(has(audio.body, "\"audio\":{\"resample\":true,\"ffmpeg\":true}"), "resampling: shown on the settings page");
+    CHECK(has(audio.body, "\"audio\":{\"monoToStereo\":true,\"ffmpeg\":true}"),
+          "mono to stereo: shown on the settings page");
   }
 
   // Regular files keep working.

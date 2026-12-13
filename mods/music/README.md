@@ -35,9 +35,9 @@ The game reads its server address from `ParseOctane.dll`. When the game opens th
 - **ReRiff.** When [ReRiff](https://github.com/Aftonstjarna/ReRiff) is installed (`ReRiff.ClientConfig.dll` next to the game), it chooses the server itself: the relay stays off and the music drive works as usual.
 - The relay also stays off without `ParseOctane.dll` next to the game, with an unknown `ParseOctane.dll`, or with `enabled=0` in `[network]`. The log says which.
 
-## Hi-res songs
+## Mono songs
 
-The game misreads songs above 44.1 kHz (some FLAC and WAV files). With the **Hi-res songs** switch of the settings page (`resample=1` in `[audio]`, off by default), the mod hands the game a 44.1 kHz copy, made once on this PC with ffmpeg and kept in the cache. Turning it on installs ffmpeg alone (the same checked download as for YouTube) if it is missing. Songs of the `R:` drive are transcoded by Jellyfin at 44.1 kHz at most.
+The game cannot play mono songs: it shows "Failed to convert file to PCM samples", whatever their sample rate (songs above 44.1 kHz in stereo play fine). With the **Mono songs** switch of the settings page (`mono_to_stereo=1` in `[audio]`, off by default), the mod hands the game a stereo copy of mono FLAC and WAV files, made once on this PC with ffmpeg and kept in the cache. This works for local folders too: the game opens their songs by their short 8.3 names (`SONG~1.FLA`), which the mod expands. Turning it on installs ffmpeg alone (the same checked download as for YouTube) if it is missing. Songs of the `R:` drive transcoded by Jellyfin are asked in stereo.
 
 ## Jellyfin account
 
@@ -115,7 +115,7 @@ The mod serves a settings page to this PC only, at `http://127.0.0.1:5145/` (the
 - YouTube: the opt-in switch, the version of the tools (**Install**, **Update**), the saved searches (**Show**, **Remove**) and playlists (**Add**). Enabling YouTube installs the tools in the background if they are missing;
 - Jellyfin address, user, password or API key, address and music token of a Riff Racer Reborn server (optional). **Test** checks the connection, **Save** writes `riffracer-reborn.ini`;
 - Game servers: the server in use and what each server answered at launch, the list (**Add**, **Up**, **Down**, **Remove**), offline play;
-- Hi-res songs: the resampling switch.
+- Mono songs: the switch for stereo copies of mono songs.
 
 Every change applies to the game without restarting it, and the game never waits for the page. The page is in French when the browser is in French, in English otherwise; it loads the Satoshi font from the Fontshare CDN (the system font when offline). Only programs of this PC can reach it: the server listens on `127.0.0.1` only and refuses requests made by other web sites.
 
@@ -145,7 +145,7 @@ Every change applies to the game without restarting it, and the game never waits
 | `network` | `offline` | `1` | Offline server when no server answers |
 | `network` | `offline_only` | `0` | `1` always plays offline |
 | `network` | `port` | `5146` | Port of the relay on `127.0.0.1` (the next 9 are tried when it is taken) |
-| `audio` | `resample` | `0` | `1` hands songs above 44.1 kHz to the game resampled (needs ffmpeg, installed by the settings page) |
+| `audio` | `mono_to_stereo` | `0` | `1` hands mono FLAC and WAV songs to the game as stereo copies (needs ffmpeg, installed by the settings page) |
 
 A source is used when it is complete (`[jellyfin]` with `url` and `user`, `[server]` with `url` and `token`). Without any source the drive only contains `Settings`.
 
@@ -176,7 +176,8 @@ A source is used when it is complete (`[jellyfin]` with `url` and `user`, `[serv
 | `relay off: ...` | The game uses the server of its own `ParseOctane.dll`; the rest of the line gives the reason |
 | `server ...: unreachable`, `no answer within 3 s` | That server did not answer at launch: the next one of the list was tried |
 | `ParseOctane.dll redirected to the relay (...), offline server` | No server answered: the game plays offline, scores stay on this PC |
-| `... is at 96000 Hz but ffmpeg is not installed` | Turn **Hi-res songs** off and on again in the settings page to install ffmpeg |
+| `... is mono but ffmpeg is not installed` | Turn **Mono songs** off and on again in the settings page to install ffmpeg |
+| `audio file opened by the game ...`, `the game asks for the short name of ...` | Diagnostics: how the game opens songs (at most 40 and 20 lines) |
 
 ## Uninstallation
 
@@ -205,7 +206,7 @@ cmake --build mods/music/build
 | `src/relay.cpp`, `src/http_server.cpp` | Relay of the game's server requests, copy of `ParseOctane.dll`, server choice at launch |
 | `src/parse_octane.cpp`, `src/network_config.cpp` | Address slot of `ParseOctane.dll`, server choice and file URLs (portable) |
 | `src/parse_query.cpp`, `src/parse_store.cpp` | Offline server: Parse queries and storage, ported from the server (portable) |
-| `src/track_hash.cpp`, `src/audio_info.cpp`, `src/resample.cpp` | `AudioSha256` of tracks, sample rate of FLAC/WAV files, resampling with ffmpeg |
+| `src/track_hash.cpp`, `src/audio_info.cpp`, `src/resample.cpp` | `AudioSha256` of tracks, sample rate and channels of FLAC/WAV files, stereo copies with ffmpeg |
 | `src/json.cpp`, `src/names.cpp` | JSON reader and writer, file names valid on Windows |
 | `src/http.cpp` | HTTP client (WinHTTP) |
 | `test/` | Unit tests (native), Windows test program and fake servers, run by the CI (`.github/workflows/mod-music.yml`) |
@@ -213,6 +214,6 @@ cmake --build mods/music/build
 
 ## Credits
 
-- [ReRiff](https://github.com/Aftonstjarna/ReRiff) by Aftonstjarna (MIT): the ideas of a server list probed at launch with a local fallback, of identifying untagged songs by their file hash, and of resampling songs above 44.1 kHz. No ReRiff code is used.
+- [ReRiff](https://github.com/Aftonstjarna/ReRiff) by Aftonstjarna (MIT): the ideas of a server list probed at launch with a local fallback and of identifying untagged songs by their file hash. No ReRiff code is used.
 - [RiffRacer-Offline](https://github.com/moylien/RiffRacer-Offline) by moylien showed that creating tracks without any server is possible. No code is used.
 - [riffapi-local](https://github.com/rebane2001/riffapi-local) by rebane2001: the server answers the game expects (Configuration, Version, News).

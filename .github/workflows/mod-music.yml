@@ -116,7 +116,7 @@ jobs:
           server1=http://127.0.0.1:1
           server2=http://127.0.0.1:5199
           [audio]
-          resample=1
+          mono_to_stereo=1
           EOF
           mkdir -p tools/good tools/stage/ffmpeg-test/bin
           cp work/fake-ytdlp.exe tools/good/yt-dlp.exe

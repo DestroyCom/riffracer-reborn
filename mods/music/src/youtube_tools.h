@@ -24,7 +24,7 @@ std::wstring version();
 // FFmpeg builds), or from [youtube] tools_url when set. `progress` receives short status
 // lines. One installation at a time; on failure nothing is left in the tools folder.
 bool install(const std::function<void(const std::wstring&)>& progress, std::string& error);
-// Same, ffmpeg alone (resampling of songs above 44.1 kHz, without YouTube).
+// Same, ffmpeg alone (stereo copies of mono songs, without YouTube).
 bool installFfmpeg(const std::function<void(const std::wstring&)>& progress, std::string& error);
 
 }  // namespace mod::youtube::tools

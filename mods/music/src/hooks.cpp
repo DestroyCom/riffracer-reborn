@@ -213,23 +213,46 @@ bool isAudioFile(const wchar_t* name) {
   return false;
 }
 
-void noteAudioFile(const wchar_t* name, DWORD access, DWORD disposition) {
-  if (!name || ReentryGuard::active() || !isAudioFile(name)) return;
+// The name a file is opened by, with an 8.3 alias in its last part expanded: the game opens
+// the songs of a local folder by their short names (it calls GetShortPathNameW first), so
+// that song.flac arrives as SONG~1.FLA. Called under a ReentryGuard.
+std::wstring longName(const wchar_t* name) {
+  const wchar_t* leaf = name;
+  for (const wchar_t* p = name; *p; ++p) {
+    if (*p == L'\\' || *p == L'/') leaf = p + 1;
+  }
+  if (!wcschr(leaf, L'~')) return name;
+  wchar_t full[MAX_PATH * 2];
+  const DWORD n = GetLongPathNameW(name, full, MAX_PATH * 2);
+  return n > 0 && n < MAX_PATH * 2 ? std::wstring(full, n) : std::wstring(name);
+}
+
+// A song opened for reading: its long name (see longName), else nothing.
+std::optional<std::wstring> songOpened(const wchar_t* name, DWORD access, DWORD disposition) {
   const DWORD writeAccess = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
-  if ((access & writeAccess) || disposition != OPEN_EXISTING) return;
+  if (!name || ReentryGuard::active() || (access & writeAccess) || disposition != OPEN_EXISTING) return std::nullopt;
   ReentryGuard guard;
-  wchar_t full[MAX_PATH];
-  const DWORD n = GetFullPathNameW(name, MAX_PATH, full, nullptr);
-  if (n == 0 || n >= MAX_PATH) return;
+  std::wstring song = longName(name);
+  if (!isAudioFile(song.c_str())) return std::nullopt;
+  return song;
+}
+
+void noteAudioFile(const wchar_t* name, DWORD access, DWORD disposition) {
+  auto song = songOpened(name, access, disposition);
+  if (!song) return;
+  ReentryGuard guard;
+  wchar_t full[MAX_PATH * 2];
+  const DWORD n = GetFullPathNameW(song->c_str(), MAX_PATH * 2, full, nullptr);
+  if (n == 0 || n >= MAX_PATH * 2) return;
   relay::audioFileOpened(std::wstring(full, n));
 }
 
-// A song above 44.1 kHz opened for reading: its resampled copy (see resample.h), if any.
-std::optional<std::wstring> resampledCopy(const wchar_t* name, DWORD access, DWORD disposition) {
-  if (!name || ReentryGuard::active() || !audio::mayNeedResampling(name) || !resampleEnabled()) return std::nullopt;
-  const DWORD writeAccess = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
-  if ((access & writeAccess) || disposition != OPEN_EXISTING) return std::nullopt;
-  return audio::resampled(name);
+// A mono song opened for reading: its stereo copy (see resample.h), if any.
+std::optional<std::wstring> stereoCopyOf(const wchar_t* name, DWORD access, DWORD disposition) {
+  if (!monoToStereoEnabled()) return std::nullopt;
+  auto song = songOpened(name, access, disposition);
+  if (!song || !audio::mayBeMono(song->c_str())) return std::nullopt;
+  return audio::stereoCopy(*song);
 }
 
 HANDLE openVirtual(const std::wstring& serverPath, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa,
@@ -254,7 +277,7 @@ HANDLE openVirtual(const std::wstring& serverPath, DWORD access, DWORD share, LP
     return INVALID_HANDLE_VALUE;
   }
   noteAudioFile(local->c_str(), access, OPEN_EXISTING);
-  if (auto copy = audio::resampled(*local)) local = copy;
+  if (auto copy = audio::stereoCopy(*local)) local = copy;
   return lowest(oCreateFileW)(local->c_str(), access, share | FILE_SHARE_READ, sa, OPEN_EXISTING, flags, nullptr);
 }
 
@@ -396,22 +419,47 @@ std::optional<std::wstring> ntParseOctaneRedirect(POBJECT_ATTRIBUTES attributes,
 // whether the songs of a local folder reach the hooks above.
 CRITICAL_SECTION g_diagLock;
 
-void logAudioOpening(const UNICODE_STRING* name, ACCESS_MASK access, ULONG disposition, const char* via) {
-  if (!name || !name->Buffer || ReentryGuard::active()) return;
-  const size_t length = name->Length / sizeof(wchar_t);
-  bool audio = false;
+bool isAudioName(const std::wstring& path) {
   for (const wchar_t* ext : {L".mp3", L".ogg", L".flac", L".wav", L".m4a", L".wma", L".aac"}) {
     const size_t n = wcslen(ext);
-    if (length > n && _wcsnicmp(name->Buffer + length - n, ext, n) == 0) audio = true;
+    if (path.size() > n && _wcsnicmp(path.c_str() + path.size() - n, ext, n) == 0) return true;
   }
-  if (!audio) return;
+  return false;
+}
+
+void logAudioOpening(const UNICODE_STRING* name, ACCESS_MASK access, ULONG disposition, const char* via) {
+  if (!name || !name->Buffer || ReentryGuard::active()) return;
   ReentryGuard guard;
+  const std::wstring path(name->Buffer, name->Length / sizeof(wchar_t));
+  std::wstring song = path;
+  if (!isAudioName(song)) {
+    // An 8.3 alias (SONG~1.FLA): its long name. Relative names (RootDirectory) are skipped.
+    if (path.rfind(L"\\??\\", 0) != 0 || path.find(L'~', path.find_last_of(L'\\')) == std::wstring::npos) return;
+    song = longName(stripLongPrefix(path).c_str());
+    if (!isAudioName(song)) return;
+  }
   static std::set<std::wstring> seen;
-  const std::wstring path(name->Buffer, length);
   Lock lock(g_diagLock);
   if (seen.size() >= 40 || !seen.insert(path).second) return;
-  log(L"audio file opened by the game (%hs): %ls, access 0x%lx, disposition %lu", via, path.c_str(), access,
-      disposition);
+  if (song == path) {
+    log(L"audio file opened by the game (%hs): %ls, access 0x%lx, disposition %lu", via, path.c_str(), access,
+        disposition);
+  } else {
+    log(L"audio file opened by the game (%hs): %ls (%ls), access 0x%lx, disposition %lu", via, path.c_str(),
+        song.c_str(), access, disposition);
+  }
+}
+
+// Diagnostics: the songs whose short name the game asks for (at most 20 lines).
+void logShortName(const wchar_t* name) {
+  if (!name || ReentryGuard::active() || !isAudioName(name)) return;
+  ReentryGuard guard;
+  static int logged = 0;
+  Lock lock(g_diagLock);
+  if (logged < 20) {
+    ++logged;
+    log(L"the game asks for the short name of %ls", name);
+  }
 }
 
 decltype(&CreateProcessW) oCreateProcessW[2];
@@ -475,7 +523,7 @@ HANDLE WINAPI hCreateFileW(LPCWSTR name, DWORD access, DWORD share, LPSECURITY_A
   auto path = virtualPath(name);
   if (!path) {
     noteAudioFile(name, access, disposition);
-    if (auto copy = resampledCopy(name, access, disposition)) {
+    if (auto copy = stereoCopyOf(name, access, disposition)) {
       return oCreateFileW[M](copy->c_str(), access, share, sa, disposition, flags, templ);
     }
     return oCreateFileW[M](name, access, share, sa, disposition, flags, templ);
@@ -493,7 +541,7 @@ HANDLE WINAPI hCreateFileA(LPCSTR name, DWORD access, DWORD share, LPSECURITY_AT
   auto path = virtualPath(wide.c_str());
   if (!path) {
     noteAudioFile(wide.c_str(), access, disposition);
-    if (auto copy = resampledCopy(wide.c_str(), access, disposition)) {
+    if (auto copy = stereoCopyOf(wide.c_str(), access, disposition)) {
       return lowest(oCreateFileW)(copy->c_str(), access, share, sa, disposition, flags, templ);
     }
     return oCreateFileA[M](name, access, share, sa, disposition, flags, templ);
@@ -560,7 +608,10 @@ DWORD WINAPI hGetLongPathNameW(LPCWSTR name, LPWSTR out, DWORD outLength) {
 
 template <int M>
 DWORD WINAPI hGetShortPathNameW(LPCWSTR name, LPWSTR out, DWORD outLength) {
-  if (!virtualPath(name)) return oGetShortPathNameW[M](name, out, outLength);
+  if (!virtualPath(name)) {
+    logShortName(name);
+    return oGetShortPathNameW[M](name, out, outLength);
+  }
   return virtualLongPath(name, out, outLength);
 }
 

@@ -60,10 +60,10 @@ bool saveSourceSettings(const SourceSettings& settings);
 network::NetworkSettings savedNetworkSettings();
 bool saveNetworkSettings(const network::NetworkSettings& settings);
 
-// [audio] resample: songs above 44.1 kHz handed to the game resampled (see resample.h).
+// [audio] mono_to_stereo: mono songs handed to the game as stereo copies (see resample.h).
 // Can change while the game runs (settings page).
-bool resampleEnabled();
-bool saveResample(bool enabled);
+bool monoToStereoEnabled();
+bool saveMonoToStereo(bool enabled);
 
 void log(const wchar_t* format, ...);
 
