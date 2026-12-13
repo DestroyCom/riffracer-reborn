@@ -5,6 +5,7 @@
 #include "hooks.h"
 
 #include <MinHook.h>
+#include <winternl.h>
 
 #include <cwchar>
 #include <cwctype>
@@ -37,6 +38,13 @@ decltype(&GetFileAttributesA) oGetFileAttributesA[2];
 decltype(&GetFileAttributesExW) oGetFileAttributesExW[2];
 decltype(&GetLongPathNameW) oGetLongPathNameW[2];
 decltype(&GetShortPathNameW) oGetShortPathNameW[2];
+
+// ntdll: below every Win32 file function (the .NET runtime, the loader, CreateFile2...).
+using NtCreateFileFn = NTSTATUS(NTAPI*)(PHANDLE, ACCESS_MASK, POBJECT_ATTRIBUTES, PIO_STATUS_BLOCK, PLARGE_INTEGER,
+                                        ULONG, ULONG, ULONG, ULONG, PVOID, ULONG);
+using NtOpenFileFn = NTSTATUS(NTAPI*)(PHANDLE, ACCESS_MASK, POBJECT_ATTRIBUTES, PIO_STATUS_BLOCK, ULONG, ULONG);
+NtCreateFileFn oNtCreateFile;
+NtOpenFileFn oNtOpenFile;
 
 // --- Helpers ----------------------------------------------------------------
 
@@ -252,24 +260,148 @@ HANDLE openVirtual(const std::wstring& serverPath, DWORD access, DWORD share, LP
 
 // ParseOctane.dll of the game, opened for reading: the copy that points to the relay
 // (see relay.h). Any other file, or the same file opened for writing, is left alone.
-std::wstring g_parseOctane;  // full path, lowercase
+// The file is matched by its full path and by its final path (junctions, 8.3 names, the
+// Steam library reached through a link), and the opening is caught in ntdll too, so that
+// whatever opens it (CreateFile, the .NET runtime, the loader) gets the copy.
+std::wstring g_parseOctane;       // full path, lowercase
+std::wstring g_parseOctaneFinal;  // final path (GetFinalPathNameByHandle), lowercase, without the long-path prefix
+
+constexpr wchar_t kParseOctaneName[] = L"parseoctane.dll";
+
+bool endsWithParseOctane(const wchar_t* name, size_t length) {
+  const size_t n = wcslen(kParseOctaneName);
+  return length >= n && _wcsnicmp(name + length - n, kParseOctaneName, n) == 0;
+}
+
+bool hasTilde(const std::wstring& s) { return s.find(L'~') != std::wstring::npos; }
+
+std::wstring stripLongPrefix(std::wstring path) {
+  if (path.rfind(L"\\\\?\\unc\\", 0) == 0) return L"\\\\" + path.substr(8);
+  if (path.rfind(L"\\\\?\\", 0) == 0 || path.rfind(L"\\??\\", 0) == 0) path.erase(0, 4);
+  return path;
+}
+
+// Final path of an open file, lowercase, without \\?\ (empty on error).
+std::wstring finalPath(HANDLE h) {
+  wchar_t buffer[MAX_PATH * 2];
+  const DWORD n = GetFinalPathNameByHandleW(h, buffer, MAX_PATH * 2, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+  if (n == 0 || n >= MAX_PATH * 2) return L"";
+  return stripLongPrefix(lower(std::wstring(buffer, n)));
+}
+
+// Called under a ReentryGuard: is `path` (absolute, any case) the game's ParseOctane.dll?
+bool isGameParseOctane(std::wstring path) {
+  path = stripLongPrefix(lower(path));
+  if (path == g_parseOctane || (!g_parseOctaneFinal.empty() && path == g_parseOctaneFinal)) return true;
+  if (hasTilde(path)) {
+    wchar_t full[MAX_PATH];
+    const DWORD n = GetLongPathNameW(path.c_str(), full, MAX_PATH);
+    if (n > 0 && n < MAX_PATH) {
+      const std::wstring longPath = lower(std::wstring(full, n));
+      if (longPath == g_parseOctane || longPath == g_parseOctaneFinal) return true;
+    }
+  }
+  return false;
+}
+
+// What happened to the openings of a file named ParseOctane.dll, logged once per path and
+// outcome (at most 20 lines): the log then says whether the game got the copy.
+CRITICAL_SECTION g_parseOctaneLogLock;
+
+void logParseOctane(const std::wstring& path, const wchar_t* outcome, DWORD access) {
+  static std::set<std::wstring> seen;
+  Lock guard(g_parseOctaneLogLock);
+  if (seen.size() >= 20 || !seen.insert(path + L"|" + outcome).second) return;
+  log(L"ParseOctane.dll opened (%ls, access 0x%lx): %ls", path.c_str(), access, outcome);
+}
 
 std::optional<std::wstring> parseOctaneRedirect(const wchar_t* name, DWORD access, DWORD disposition) {
   if (!name || ReentryGuard::active() || g_parseOctane.empty()) return std::nullopt;
-  const size_t length = wcslen(name);
-  static const wchar_t kName[] = L"parseoctane.dll";
-  const size_t nameLength = wcslen(kName);
-  if (length < nameLength || _wcsicmp(name + length - nameLength, kName) != 0) return std::nullopt;
-  const DWORD writeAccess = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
-  if ((access & writeAccess) || disposition != OPEN_EXISTING) return std::nullopt;
+  if (!endsWithParseOctane(name, wcslen(name))) return std::nullopt;
+  ReentryGuard guard;
   wchar_t full[MAX_PATH];
   const DWORD n = GetFullPathNameW(name, MAX_PATH, full, nullptr);
   if (n == 0 || n >= MAX_PATH) return std::nullopt;
-  std::wstring path = lower(std::wstring(full, n));
-  if (path.rfind(L"\\\\?\\", 0) == 0) path.erase(0, 4);
-  if (path != g_parseOctane) return std::nullopt;
+  const std::wstring path(full, n);
+  if (!isGameParseOctane(path)) {
+    logParseOctane(path, L"another file, left alone", access);
+    return std::nullopt;
+  }
+  const DWORD writeAccess = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
+  if ((access & writeAccess) || disposition != OPEN_EXISTING) {
+    logParseOctane(path, L"opened for writing, left alone", access);
+    return std::nullopt;
+  }
+  auto copy = relay::parseOctaneCopy();
+  logParseOctane(path, copy ? L"the relay's copy is used" : L"no copy (relay off), left alone", access);
+  return copy;
+}
+
+// ntdll level: the name is an NT path (\??\C:\...), possibly relative to a directory handle.
+// Returns the NT path of the copy when the opening must be redirected.
+std::optional<std::wstring> ntParseOctaneRedirect(POBJECT_ATTRIBUTES attributes, ACCESS_MASK access,
+                                                   ULONG disposition) {
+  if (!attributes || !attributes->ObjectName || !attributes->ObjectName->Buffer || g_parseOctane.empty() ||
+      ReentryGuard::active()) {
+    return std::nullopt;
+  }
+  const UNICODE_STRING& name = *attributes->ObjectName;
+  const size_t length = name.Length / sizeof(wchar_t);
+  if (!endsWithParseOctane(name.Buffer, length)) return std::nullopt;
   ReentryGuard guard;
-  return relay::parseOctaneCopy();
+  std::wstring path(name.Buffer, length);
+  if (attributes->RootDirectory) {
+    const std::wstring root = finalPath(attributes->RootDirectory);
+    if (root.empty()) return std::nullopt;
+    path = root + (root.back() == L'\\' ? L"" : L"\\") + path;
+  } else if (path.rfind(L"\\??\\", 0) != 0) {
+    logParseOctane(path, L"not a drive path, left alone", access);
+    return std::nullopt;
+  }
+  path = stripLongPrefix(path);
+  if (!isGameParseOctane(path)) {
+    logParseOctane(path, L"another file, left alone", access);
+    return std::nullopt;
+  }
+  const ACCESS_MASK writeAccess = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
+  if ((access & writeAccess) || disposition != FILE_OPEN) {
+    logParseOctane(path, L"opened for writing, left alone", access);
+    return std::nullopt;
+  }
+  auto copy = relay::parseOctaneCopy();
+  logParseOctane(path, copy ? L"the relay's copy is used" : L"no copy (relay off), left alone", access);
+  if (!copy) return std::nullopt;
+  return L"\\??\\" + *copy;
+}
+
+NTSTATUS NTAPI hNtCreateFile(PHANDLE handle, ACCESS_MASK access, POBJECT_ATTRIBUTES attributes, PIO_STATUS_BLOCK io,
+                             PLARGE_INTEGER size, ULONG fileAttributes, ULONG share, ULONG disposition, ULONG options,
+                             PVOID ea, ULONG eaLength) {
+  if (auto copy = ntParseOctaneRedirect(attributes, access, disposition)) {
+    UNICODE_STRING name;
+    name.Buffer = copy->data();
+    name.Length = name.MaximumLength = static_cast<USHORT>(copy->size() * sizeof(wchar_t));
+    OBJECT_ATTRIBUTES redirected = *attributes;
+    redirected.RootDirectory = nullptr;
+    redirected.ObjectName = &name;
+    return oNtCreateFile(handle, access, &redirected, io, size, fileAttributes, share, disposition, options, ea,
+                         eaLength);
+  }
+  return oNtCreateFile(handle, access, attributes, io, size, fileAttributes, share, disposition, options, ea, eaLength);
+}
+
+NTSTATUS NTAPI hNtOpenFile(PHANDLE handle, ACCESS_MASK access, POBJECT_ATTRIBUTES attributes, PIO_STATUS_BLOCK io,
+                           ULONG share, ULONG options) {
+  if (auto copy = ntParseOctaneRedirect(attributes, access, FILE_OPEN)) {
+    UNICODE_STRING name;
+    name.Buffer = copy->data();
+    name.Length = name.MaximumLength = static_cast<USHORT>(copy->size() * sizeof(wchar_t));
+    OBJECT_ATTRIBUTES redirected = *attributes;
+    redirected.RootDirectory = nullptr;
+    redirected.ObjectName = &name;
+    return oNtOpenFile(handle, access, &redirected, io, share, options);
+  }
+  return oNtOpenFile(handle, access, attributes, io, share, options);
 }
 
 template <int M>
@@ -409,11 +541,22 @@ bool hook(const char* name, T kernel32Detour, T kernelbaseDetour, T (&originals)
 
 bool install() {
   InitializeCriticalSection(&g_findLock);
+  InitializeCriticalSection(&g_parseOctaneLogLock);
   wchar_t exe[MAX_PATH];
   const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
   if (n > 0 && n < MAX_PATH) {
     std::wstring dir(exe, n);
     g_parseOctane = lower(dir.substr(0, dir.find_last_of(L"\\/") + 1) + L"ParseOctane.dll");
+    HANDLE h = CreateFileW(g_parseOctane.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                           OPEN_EXISTING, 0, nullptr);
+    if (h != INVALID_HANDLE_VALUE) {
+      g_parseOctaneFinal = finalPath(h);
+      CloseHandle(h);
+    }
+  }
+  // Too late to redirect anything already loaded: said in the log.
+  for (const wchar_t* module : {L"clr.dll", L"mscorwks.dll", L"ParseOctane.dll"}) {
+    if (GetModuleHandleW(module)) log(L"%ls was already loaded when the mod started", module);
   }
   if (MH_Initialize() != MH_OK) {
     log(L"MinHook initialisation failed");
@@ -432,6 +575,8 @@ bool install() {
   ok &= HOOK(GetFileAttributesExW);
   ok &= HOOK(GetLongPathNameW);
   ok &= HOOK(GetShortPathNameW);
+  ok &= hookIn(L"ntdll", "NtCreateFile", &hNtCreateFile, &oNtCreateFile);
+  ok &= hookIn(L"ntdll", "NtOpenFile", &hNtOpenFile, &oNtOpenFile);
   if (!ok) return false;
 
   if (MH_EnableHook(MH_ALL_HOOKS) != MH_OK) {

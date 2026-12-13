@@ -395,6 +395,46 @@ static std::string readThrough(const std::wstring& path) {
   return out;
 }
 
+// Same, opened with ntdll's NtOpenFile (as the .NET runtime or the loader may do).
+static std::string readThroughNt(const std::wstring& path) {
+  struct Unicode {
+    USHORT Length, MaximumLength;
+    PWSTR Buffer;
+  };
+  struct Attributes {
+    ULONG Length;
+    HANDLE RootDirectory;
+    Unicode* ObjectName;
+    ULONG Attributes;
+    PVOID SecurityDescriptor, SecurityQualityOfService;
+  };
+  struct IoStatus {
+    union {
+      LONG Status;
+      PVOID Pointer;
+    };
+    ULONG_PTR Information;
+  };
+  using NtOpenFileFn = LONG(WINAPI*)(PHANDLE, ACCESS_MASK, Attributes*, IoStatus*, ULONG, ULONG);
+  auto open = reinterpret_cast<NtOpenFileFn>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtOpenFile"));
+  if (!open) return "";
+  std::wstring nt = L"\\??\\" + path;
+  Unicode name{static_cast<USHORT>(nt.size() * 2), static_cast<USHORT>(nt.size() * 2), &nt[0]};
+  Attributes attributes{sizeof(Attributes), nullptr, &name, 0x40 /* OBJ_CASE_INSENSITIVE */, nullptr, nullptr};
+  IoStatus io{};
+  HANDLE h = nullptr;
+  if (open(&h, GENERIC_READ | SYNCHRONIZE, &attributes, &io, FILE_SHARE_READ,
+           0x20 /* FILE_SYNCHRONOUS_IO_NONALERT */ | 0x40 /* FILE_NON_DIRECTORY_FILE */) < 0) {
+    return "";
+  }
+  std::string out(4096, '\0');
+  DWORD read = 0;
+  ReadFile(h, &out[0], static_cast<DWORD>(out.size()), &read, nullptr);
+  CloseHandle(h);
+  out.resize(read);
+  return out;
+}
+
 static std::string slotOf(const std::string& dll) {
   size_t at = dll.find(std::string("system\0\0", 8));
   if (at == std::string::npos) return "";
@@ -414,6 +454,17 @@ static void relayChecks(const std::wstring& dir) {
         "ParseOctane.dll (other case) points to the relay");
   CHECK(slotOf(readThrough(L"\\\\?\\" + dir + L"ParseOctane.dll")) == "http://127.0.0.1:5146",
         "ParseOctane.dll (\\\\?\\ path) points to the relay");
+  const std::string viaNt = slotOf(readThroughNt(dir + L"ParseOctane.dll"));
+  CHECK(viaNt == "http://127.0.0.1:5146", "ParseOctane.dll (NtOpenFile) points to the relay (\"%s\")", viaNt.c_str());
+  wchar_t shortName[MAX_PATH];
+  const DWORD shortLength = GetShortPathNameW((dir + L"ParseOctane.dll").c_str(), shortName, MAX_PATH);
+  if (shortLength > 0 && shortLength < MAX_PATH && wcsstr(shortName, L"~")) {
+    CHECK(slotOf(readThrough(shortName)) == "http://127.0.0.1:5146", "ParseOctane.dll (8.3 name) points to the relay");
+  } else {
+    printf("ok   - ParseOctane.dll (8.3 name): no short names on this volume, skipped\n");
+  }
+  CHECK(has(readFile(dir + L"riffracer-reborn.log"), "the relay's copy is used"),
+        "the log says when the game gets the relay's copy of ParseOctane.dll");
   CreateDirectoryW((dir + L"sub").c_str(), nullptr);
   FILE* f = _wfopen((dir + L"sub\\ParseOctane.dll").c_str(), L"wb");
   if (f) {

@@ -170,6 +170,8 @@ A source is used when it is complete (`[jellyfin]` with `url` and `user`, `[serv
 | `settings page unavailable: ports ... are taken` | Other programs use these ports: set another `port` in `[web]` |
 | `Settings` opens no page | The log line `settings page opened in the web browser: ...` gives the address to open by hand (no default web browser set in Windows?) |
 | `fetching "..." again (outdated copy)` | A song downloaded without tags by an earlier version is downloaded again with its tags |
+| `ParseOctane.dll opened (...): another file, left alone` | The game opened a `ParseOctane.dll` that is not the one next to `Game.exe`: report the path given in the line |
+| `clr.dll was already loaded when the mod started` | The game loaded .NET before the mod: the relay cannot hand it its copy of `ParseOctane.dll` |
 | `relay off: ...` | The game uses the server of its own `ParseOctane.dll`; the rest of the line gives the reason |
 | `server ...: unreachable`, `no answer within 3 s` | That server did not answer at launch: the next one of the list was tried |
 | `ParseOctane.dll redirected to the relay (...), offline server` | No server answered: the game plays offline, scores stay on this PC |
