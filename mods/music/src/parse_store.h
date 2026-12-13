@@ -37,6 +37,9 @@ struct FileAccess {
   std::function<bool(const std::string& path, const std::string& data)> write;
   // Renames a file, replacing the target (used to keep an unreadable class file aside).
   std::function<bool(const std::string& from, const std::string& to)> rename;
+  // Optional: does the file exist. A class file that exists but cannot be read (too large,
+  // locked) fails the request instead of being taken as empty and overwritten.
+  std::function<bool(const std::string& path)> exists;
 };
 
 class Store {

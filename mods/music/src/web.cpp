@@ -422,6 +422,7 @@ void handle(SOCKET s, const Request& r) {
   }
   if (r.path == "/api/audio") {
     const bool resample = body["resample"].isBool() && body["resample"].boolean;
+    UpdateLocked update;  // riffracer-reborn.ini is written by one route at a time
     if (!saveResample(resample)) return fail(s, 500, "cannot write riffracer-reborn.ini");
     log(L"resampling of songs above 44.1 kHz %ls from the settings page", resample ? L"on" : L"off");
     const DWORD a = GetFileAttributesW(youtube::tools::ffmpeg().c_str());

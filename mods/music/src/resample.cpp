@@ -102,7 +102,9 @@ std::optional<std::wstring> resampled(const std::wstring& path) {
     return std::nullopt;
   }
   log(L"%ls resampled from %u Hz to 44100 Hz (%lu ms)", fileName(path).c_str(), rate, GetTickCount() - started);
-  vfs::trimCacheKeeping(out);  // the copies count in the cache size
+  // The copies count in the cache size. The song itself is kept too: its hash identifies
+  // the track (AudioSha256) and is read from it.
+  vfs::trimCacheKeeping(out, path);
   return out;
 }
 

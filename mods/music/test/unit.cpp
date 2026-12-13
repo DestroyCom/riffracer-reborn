@@ -3,6 +3,7 @@
 //   g++ -std=c++17 -Isrc test/unit.cpp src/json.cpp src/names.cpp src/youtube_data.cpp -o unit && ./unit
 
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <sstream>
 #include <sys/stat.h>
@@ -361,6 +362,90 @@ static void offlineStoreTests() {
   w.body = R"({"username":"u","password":"p"})";
   CHECK(readOnly.handle(w, day1).status == 500 && readOnly.handle(w, day1).status == 500,
         "offline: failed signup reported, no half-created account");
+
+  // Only this store's files follow the relay's port.
+  {
+    const std::string ownDir = tempDir();
+    mod::parse::FileAccess withExists = nativeFiles();
+    withExists.exists = [](const std::string& path) { return std::ifstream(path).good(); };
+    mod::parse::Store store(ownDir, "http://127.0.0.1:5146", withExists,
+                            [](const std::string& p, const std::string& salt) { return salt + "#" + p; });
+    HttpRequest c;
+    c.method = "POST";
+    c.path = "/classes/GhostRun";
+    c.body = R"({"G":{"__type":"File","name":"x","url":"http://127.0.0.1:5200/files/data/other"}})";
+    auto created = store.handle(c, day1);
+    HttpRequest g;
+    g.method = "GET";
+    g.path = "/classes/GhostRun/" + parsed(created.body)["objectId"].str();
+    CHECK(parsed(store.handle(g, day1).body)["G"]["url"].str() == "http://127.0.0.1:5200/files/data/other",
+          "offline: a file URL of another local service is kept");
+  }
+
+  // A class file that exists but cannot be read is not taken as empty, nor overwritten.
+  {
+    const std::string lockedDir = tempDir();
+    {
+      std::ofstream f(lockedDir + "Score.json");
+      f << R"([{"objectId":"keep","Score":9}])";
+    }
+    mod::parse::FileAccess locked = nativeFiles();
+    locked.read = [](const std::string& path) -> std::optional<std::string> {
+      if (path.find("Score.json") != std::string::npos) return std::nullopt;
+      return nativeFiles().read(path);
+    };
+    locked.exists = [](const std::string& path) { return std::ifstream(path).good(); };
+    mod::parse::Store store(lockedDir, "http://127.0.0.1:5146", locked,
+                            [](const std::string& p, const std::string& salt) { return salt + "#" + p; });
+    HttpRequest c;
+    c.method = "POST";
+    c.path = "/classes/Score";
+    c.body = R"({"Score":1})";
+    const int status = static_cast<int>(store.handle(c, day1).status);
+    std::ifstream back(lockedDir + "Score.json");
+    std::stringstream text;
+    text << back.rdbuf();
+    CHECK(status == 500 && text.str().find("keep") != std::string::npos,
+          "offline: unreadable class file refused, not overwritten");
+  }
+
+  // A counter reset that cannot be saved fails the request and is tried again.
+  for (const char* failing_file : {"Track.json", "_meta.json"}) {
+    const std::string resetDir = tempDir();
+    offlineStore(resetDir).handle(
+        [] {
+          HttpRequest c;
+          c.method = "POST";
+          c.path = "/classes/Track";
+          c.body = R"({"Title":"T","PlaysDaily":5})";
+          return c;
+        }(),
+        day1);
+    bool fail = true;
+    mod::parse::FileAccess flaky = nativeFiles();
+    auto realWrite = flaky.write;
+    flaky.write = [&fail, realWrite, failing_file](const std::string& path, const std::string& data) {
+      if (fail && path.size() >= strlen(failing_file) &&
+          path.compare(path.size() - strlen(failing_file), std::string::npos, failing_file) == 0) {
+        return false;
+      }
+      return realWrite(path, data);
+    };
+    mod::parse::Store store(resetDir, "http://127.0.0.1:5146", flaky,
+                            [](const std::string& p, const std::string& salt) { return salt + "#" + p; });
+    HttpRequest g;
+    g.method = "GET";
+    g.path = "/classes/Track";
+    const int64_t day2 = day1 + 24LL * 3600 * 1000;
+    const bool refused = store.handle(g, day2).status == 500;
+    fail = false;
+    auto after = store.handle(g, day2);
+    auto reloaded = offlineStore(resetDir).handle(g, day2);
+    CHECK(refused && parsed(after.body)["results"].at(0)["PlaysDaily"].num() == 0 &&
+              parsed(reloaded.body)["results"].at(0)["PlaysDaily"].num() == 0,
+          (std::string("offline: failed counter reset (") + failing_file + ") refused, then done on the next request")
+              .c_str());
+  }
 }
 
 static void trackHashTests() {

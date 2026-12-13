@@ -32,7 +32,7 @@ bool list(const std::wstring& serverPath, std::vector<Entry>& entries);
 std::optional<Entry> stat(const std::wstring& serverPath);
 
 // Removes the oldest files of the cache until it fits in its size; `keep` is never removed.
-void trimCacheKeeping(const std::wstring& keep);
+void trimCacheKeeping(const std::wstring& keep, const std::wstring& alsoKeep = L"");
 
 // Downloads a virtual file into the local cache if needed and returns the local path.
 std::optional<std::wstring> localCopy(const std::wstring& serverPath);

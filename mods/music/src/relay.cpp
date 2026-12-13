@@ -22,6 +22,9 @@ namespace mod::relay {
 namespace {
 
 constexpr size_t kMaxBody = 64 * 1024 * 1024;  // tracks and ghosts uploaded by the game
+// Offline class files (all the tracks, scores... of a class in one file): read and written
+// with the same limit, so that whatever is saved can be loaded again.
+constexpr size_t kMaxClassFile = 512 * 1024 * 1024;
 constexpr unsigned kUpstreamTimeoutMs = 30 * 1000;
 
 HANDLE g_ready = nullptr;      // set once the server is chosen and the copy ready, or the relay is off
@@ -116,12 +119,12 @@ bool exists(const std::wstring& path) {
   return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-bool readFile(const std::wstring& path, std::string& out) {
+bool readFile(const std::wstring& path, std::string& out, size_t limit = kMaxBody) {
   HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0,
                          nullptr);
   if (f == INVALID_HANDLE_VALUE) return false;
   LARGE_INTEGER size;
-  bool ok = GetFileSizeEx(f, &size) && size.QuadPart <= static_cast<LONGLONG>(kMaxBody);
+  bool ok = GetFileSizeEx(f, &size) && size.QuadPart <= static_cast<LONGLONG>(limit);
   if (ok) {
     out.resize(static_cast<size_t>(size.QuadPart));
     DWORD read = 0;
@@ -276,10 +279,13 @@ parse::Store* makeOfflineStore(unsigned port) {
   parse::FileAccess files;
   files.read = [](const std::string& path) -> std::optional<std::string> {
     std::string data;
-    if (!readFile(fromUtf8(path), data)) return std::nullopt;
+    if (!readFile(fromUtf8(path), data, kMaxClassFile)) return std::nullopt;
     return data;
   };
-  files.write = [](const std::string& path, const std::string& data) { return writeFile(fromUtf8(path), data); };
+  files.write = [](const std::string& path, const std::string& data) {
+    return data.size() <= kMaxClassFile && writeFile(fromUtf8(path), data);
+  };
+  files.exists = [](const std::string& path) { return exists(fromUtf8(path)); };
   files.rename = [](const std::string& from, const std::string& to) {
     return MoveFileExW(fromUtf8(from).c_str(), fromUtf8(to).c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
   };

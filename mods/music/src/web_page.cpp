@@ -540,6 +540,7 @@ $("sources-test").addEventListener("click", async () => {
 // --- Game servers -------------------------------------------------------------------
 let net = null;
 function renderNet() {
+  net.servers = net.servers.filter((url, i) => net.servers.indexOf(url) === i);  // one row per address
   const relay = net.relay;
   const now = relay.mode === "server" ? T.netServer + relay.active : relay.mode === "offline" ? T.netOfflineNow
     : relay.mode === "starting" ? T.netStarting : T.netOff;
@@ -584,14 +585,20 @@ $("net-form").addEventListener("submit", async ev => {
   ev.preventDefault();
   const url = $("net-url").value.trim().replace(/\/+$/, "");
   if (!/^https?:\/\//i.test(url)) { show($("net-status"), T.netBad, "error"); return; }
-  if (await saveNet(n => ({ servers: n.servers.concat([url]) }))) $("net-url").value = "";
+  if (await saveNet(n => ({ servers: n.servers.includes(url) ? n.servers : n.servers.concat([url]) }))) $("net-url").value = "";
 });
 $("net-offline").addEventListener("change", e => { const v = e.target.checked; saveNet(() => ({ offline: v })); });
 $("net-offline-only").addEventListener("change", e => { const v = e.target.checked; saveNet(() => ({ offlineOnly: v })); });
-async function loadNet() {
-  net = await api("GET", "/api/network");
-  renderNet();
-  if (net.relay.mode === "starting") setTimeout(() => loadNet().catch(() => { }), 1000);
+// Read through the same queue as the edits: a late answer never undoes a saved edit.
+function loadNet() {
+  const run = async () => {
+    net = await api("GET", "/api/network");
+    renderNet();
+    if (net.relay.mode === "starting") setTimeout(() => loadNet().catch(() => { }), 1000);
+  };
+  const done = netQueue.then(run, run);
+  netQueue = done.catch(() => { });
+  return done;
 }
 
 applyLang();

@@ -2,6 +2,8 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
+#include <optional>
 
 #include "network_config.h"
 #include "parse_query.h"
@@ -114,18 +116,22 @@ bool validStoredName(const std::string& name) {
 }
 
 // File URLs of this store point to the relay's port at upload time; the port can change
-// between launches (next free one), so they are rebuilt from the current address.
-void rebaseFiles(Value& v, const std::string& base) {
+// between launches (next free one), so they are rebuilt from the current address. Only the
+// files this store holds (`owned`): a URL of another local service is left as it is.
+void rebaseFiles(Value& v, const std::string& base, const std::function<bool(const std::string&)>& owned) {
   if (v.isObject()) {
     if (v["__type"].str() == "File") {
       if (Value* url = v.find("url"); url && url->isString() && url->string.rfind("http://127.0.0.1:", 0) == 0) {
-        const size_t at = url->string.find("/files/data/");
-        if (at != std::string::npos) url->string = base + url->string.substr(at);
+        static const std::string kPrefix = "/files/data/";
+        const size_t at = url->string.find(kPrefix);
+        if (at != std::string::npos && owned(url->string.substr(at + kPrefix.size()))) {
+          url->string = base + url->string.substr(at);
+        }
       }
     }
-    for (auto& member : v.object) rebaseFiles(member.second, base);
+    for (auto& member : v.object) rebaseFiles(member.second, base, owned);
   } else if (v.isArray()) {
-    for (auto& item : v.array) rebaseFiles(item, base);
+    for (auto& item : v.array) rebaseFiles(item, base, owned);
   }
 }
 
@@ -249,9 +255,11 @@ Store::Store(std::string dir, std::string baseUrl, FileAccess files,
 std::vector<Value>& Store::objects(const std::string& cls) {
   auto found = classes_.find(cls);
   if (found != classes_.end()) return found->second;
-  std::vector<Value>& list = classes_[cls];
   const std::string path = dir_ + cls + ".json";
-  if (auto text = files_.read(path)) {
+  auto text = files_.read(path);
+  if (!text && files_.exists && files_.exists(path)) throw ParseError{500, 1, "Cannot read the offline data."};
+  std::vector<Value>& list = classes_[cls];
+  if (text) {
     Value v;
     std::string error;
     if (json::parse(*text, v, error) && v.isArray()) {
@@ -303,6 +311,7 @@ void Store::resetCounters(int64_t nowMs) {
     if (json::parse(*text, v, error) && v.isObject()) meta = v;
   }
   bool metaChanged = false, tracksChanged = false;
+  std::optional<std::vector<Value>> backup;  // counters before the reset, copied on the first change
   for (int i = 0; i < 2; ++i) {
     const Value* last = meta.find(periods[i].first);
     if (last && last->isString() && last->string == periods[i].second) continue;
@@ -313,14 +322,20 @@ void Store::resetCounters(int64_t nowMs) {
     for (auto& track : objects(kTrackClass)) {
       Value* field = track.find(fields[i]);
       if (field && field->isNumber() && field->number == 0) continue;
+      if (!backup) backup = objects(kTrackClass);
       track.set(fields[i], Value::ofNumber(0));
       track.set("updatedAt", Value::ofString(isoDate(nowMs)));
       tracksChanged = true;
     }
   }
-  // The period is marked done only once the tracks are saved: otherwise it is tried again.
-  if (tracksChanged && !save(kTrackClass)) return;
-  if (metaChanged) files_.write(dir_ + kMetaFile, json::write(meta));
+  // The period is marked done only once the tracks are saved: otherwise it is tried again
+  // (commit restores the counters and fails the request). When the mark itself cannot be
+  // written, the request fails too, so that no play is counted before the reset is recorded;
+  // the next request finds the counters at zero and only writes the mark.
+  if (tracksChanged) commit(kTrackClass, std::move(*backup));
+  if (metaChanged && !files_.write(dir_ + kMetaFile, json::write(meta))) {
+    throw ParseError{500, 1, "Cannot save the offline data."};
+  }
 }
 
 Value Store::findObjects(const std::string& cls, const Value& params) {
@@ -495,7 +510,9 @@ HttpResponse Store::handle(const HttpRequest& request, int64_t nowMs) {
   HttpResponse response;
   auto json = [&](unsigned status, const Value& v) {
     Value out = v;
-    rebaseFiles(out, baseUrl_);
+    rebaseFiles(out, baseUrl_, [this](const std::string& name) {
+      return validStoredName(name) && (!files_.exists || files_.exists(dir_ + "files/" + name));
+    });
     response.status = status;
     response.body = json::write(out);
   };

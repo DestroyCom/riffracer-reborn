@@ -169,7 +169,7 @@ std::optional<Node> resolve(const std::wstring& path) {
 
 // Removes the oldest cached files until the cache fits in the configured size.
 // `keep` (the file about to be opened) is never removed.
-void trimCache(const std::wstring& keep = L"") {
+void trimCache(const std::wstring& keep = L"", const std::wstring& alsoKeep = L"") {
   ReentryGuard guard;
   struct File {
     std::wstring path;
@@ -195,7 +195,7 @@ void trimCache(const std::wstring& keep = L"") {
             [](const File& a, const File& b) { return CompareFileTime(&a.written, &b.written) < 0; });
   for (const File& f : files) {
     if (total <= config().cacheMaxBytes) break;
-    if (lower(f.path) == lower(keep)) continue;
+    if (lower(f.path) == lower(keep) || (!alsoKeep.empty() && lower(f.path) == lower(alsoKeep))) continue;
     if (DeleteFileW(f.path.c_str())) total -= f.size;
   }
   log(L"cache trimmed to %llu MB", total / (1024 * 1024));
@@ -354,6 +354,6 @@ std::optional<std::wstring> localCopy(const std::wstring& serverPath) {
   return local;
 }
 
-void trimCacheKeeping(const std::wstring& keep) { trimCache(keep); }
+void trimCacheKeeping(const std::wstring& keep, const std::wstring& alsoKeep) { trimCache(keep, alsoKeep); }
 
 }  // namespace mod::vfs

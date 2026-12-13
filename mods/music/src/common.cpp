@@ -138,7 +138,11 @@ const Config& config() { return g_config; }
 network::NetworkSettings savedNetworkSettings() { return readNetwork(g_config.iniPath); }
 
 bool saveNetworkSettings(const network::NetworkSettings& settings) {
-  const wchar_t* ini = g_config.iniPath.c_str();
+  // Edited on a copy, which then replaces the file: the list on disk is the old one or the
+  // new one, never a mix of both.
+  const std::wstring tmpPath = g_config.iniPath + L".tmp";
+  const wchar_t* ini = tmpPath.c_str();
+  if (!CopyFileW(g_config.iniPath.c_str(), ini, FALSE) && GetLastError() != ERROR_FILE_NOT_FOUND) return false;
   bool ok = true;
   // Numbered keys are rewritten from 1, then every old one past the end removed (a list
   // written by hand may have gaps: up to server99 is checked).
@@ -155,9 +159,15 @@ bool saveNetworkSettings(const network::NetworkSettings& settings) {
   if (settings.servers.empty()) ok &= WritePrivateProfileStringW(L"network", L"server1", L"", ini) != 0;
   ok &= WritePrivateProfileStringW(L"network", L"offline", settings.offline ? L"1" : L"0", ini) != 0;
   ok &= WritePrivateProfileStringW(L"network", L"offline_only", settings.offlineOnly ? L"1" : L"0", ini) != 0;
-  if (ok) log(L"server list saved from the settings page (%u servers), applied at the next launch",
-              static_cast<unsigned>(settings.servers.size()));
-  return ok;
+  WritePrivateProfileStringW(nullptr, nullptr, nullptr, ini);  // flush the profile cache
+  ok = ok && MoveFileExW(ini, g_config.iniPath.c_str(), MOVEFILE_REPLACE_EXISTING);
+  if (!ok) {
+    DeleteFileW(ini);
+    return false;
+  }
+  log(L"server list saved from the settings page (%u servers), applied at the next launch",
+      static_cast<unsigned>(settings.servers.size()));
+  return true;
 }
 
 void loadConfig(HMODULE self) {
