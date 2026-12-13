@@ -171,7 +171,8 @@ A source is used when it is complete (`[jellyfin]` with `url` and `user`, `[serv
 | `Settings` opens no page | The log line `settings page opened in the web browser: ...` gives the address to open by hand (no default web browser set in Windows?) |
 | `fetching "..." again (outdated copy)` | A song downloaded without tags by an earlier version is downloaded again with its tags |
 | `ParseOctane.dll opened (...): another file, left alone` | The game opened a `ParseOctane.dll` that is not the one next to `Game.exe`: report the path given in the line |
-| `clr.dll was already loaded when the mod started` | The game loaded .NET before the mod: the relay cannot hand it its copy of `ParseOctane.dll` |
+| `ParseOctane.dll already loaded: its server address (...) replaced in memory` | Normal on setups that load `ParseOctane.dll` before the mod: the address is changed in the loaded file instead of a copy |
+| `ParseOctane.dll already loaded, its server address not found in memory` | Unknown version of `ParseOctane.dll`: the game keeps its own server |
 | `relay off: ...` | The game uses the server of its own `ParseOctane.dll`; the rest of the line gives the reason |
 | `server ...: unreachable`, `no answer within 3 s` | That server did not answer at launch: the next one of the list was tried |
 | `ParseOctane.dll redirected to the relay (...), offline server` | No server answered: the game plays offline, scores stay on this PC |

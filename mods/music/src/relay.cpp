@@ -5,7 +5,9 @@
 #include <windows.h>
 #include <bcrypt.h>
 
+#include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 #include "common.h"
@@ -34,6 +36,11 @@ unsigned g_port = 0;
 int g_choice = -2;             // index in config().network.servers, -1 offline, -2 relay off
 std::wstring g_upstream;       // server the requests go to (g_choice >= 0)
 std::vector<std::string> g_probeText;  // per server: what the probe at launch found
+// The game's ParseOctane.dll already loaded when the mod starts: its address slot, patched in
+// memory (see patchLoadedModule). Set in start(), before the relay thread exists.
+char* g_slot = nullptr;
+std::string g_originalUrl;     // address that was in that slot
+constexpr int kPassThrough = -3;  // g_choice: no server and no offline server, the slot's address
 
 // --- Choice of the server ------------------------------------------------------------
 
@@ -213,6 +220,72 @@ std::wstring prepareCopy(const std::wstring& original, unsigned port) {
   return copy;
 }
 
+// --- ParseOctane.dll already loaded ----------------------------------------------------
+// Some setups load ParseOctane.dll before the mod: opening the file again is then too late.
+// The address is replaced in the loaded image instead, before the game's code reads it.
+
+bool writeSlot(const std::string& url) {
+  std::string slot = url;
+  slot.resize(parseoctane::kMaxUrlLength + 1, '\0');
+  DWORD old = 0;
+  if (!VirtualProtect(g_slot, slot.size(), PAGE_READWRITE, &old)) return false;
+  memcpy(g_slot, slot.data(), slot.size());
+  VirtualProtect(g_slot, slot.size(), old, &old);
+  return true;
+}
+
+// Readable bytes of a loaded module (zeros where a page cannot be read).
+std::string moduleBytes(HMODULE module) {
+  auto* base = reinterpret_cast<unsigned char*>(module);
+  auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+  if (dos->e_magic != IMAGE_DOS_SIGNATURE) return "";
+  auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+  if (nt->Signature != IMAGE_NT_SIGNATURE) return "";
+  const size_t size = nt->OptionalHeader.SizeOfImage;
+  std::string bytes(size, '\0');
+  for (size_t at = 0; at < size;) {
+    MEMORY_BASIC_INFORMATION info;
+    if (!VirtualQuery(base + at, &info, sizeof info)) break;
+    const size_t end = std::min(size, static_cast<size_t>(static_cast<unsigned char*>(info.BaseAddress) - base) +
+                                          static_cast<size_t>(info.RegionSize));
+    const DWORD readable = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ |
+                           PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+    if (info.State == MEM_COMMIT && (info.Protect & readable) && !(info.Protect & PAGE_GUARD)) {
+      memcpy(&bytes[at], base + at, end - at);
+    }
+    at = end;
+  }
+  return bytes;
+}
+
+// Called by start() (DllMain), before the game's code runs.
+void patchLoadedModule() {
+  const network::NetworkSettings& n = config().network;
+  HMODULE module = GetModuleHandleW(L"ParseOctane.dll");
+  if (!module || !n.enabled || exists(gameDir() + L"ReRiff.ClientConfig.dll")) return;
+  wchar_t path[MAX_PATH];
+  const DWORD length = GetModuleFileNameW(module, path, MAX_PATH);
+  if (length == 0 || length >= MAX_PATH || lower(std::wstring(path, length)) != lower(gameDir() + L"ParseOctane.dll")) {
+    return;
+  }
+  std::string image = moduleBytes(module);
+  const auto offset = parseoctane::findSlot(image);
+  if (!offset) {
+    log(L"ParseOctane.dll already loaded, its server address not found in memory (unknown version)");
+    return;
+  }
+  g_originalUrl = parseoctane::readUrl(image);
+  g_slot = reinterpret_cast<char*>(module) + *offset;
+  const std::string url = "http://127.0.0.1:" + std::to_string(n.port);
+  if (!writeSlot(url)) {
+    g_slot = nullptr;
+    log(L"ParseOctane.dll already loaded, its memory cannot be changed (error %lu)", GetLastError());
+    return;
+  }
+  log(L"ParseOctane.dll already loaded: its server address (%hs) replaced in memory by %hs", g_originalUrl.c_str(),
+      url.c_str());
+}
+
 // --- Forwarding ----------------------------------------------------------------------
 
 void reply(SOCKET s, unsigned status, const std::string& type, const std::string& body) {
@@ -376,7 +449,7 @@ DWORD WINAPI clientThread(void* param) {
       return sha;
     });
     if (hashed) log(L"relay: AudioSha256 of the song added to %hs %hs", r.method.c_str(), r.path.c_str());
-    if (g_choice >= 0) {
+    if (g_choice >= 0 || g_choice == kPassThrough) {
       forward(s, r);
     } else if (g_choice == -1 && g_offline) {
       offline(s, r);
@@ -415,6 +488,13 @@ DWORD WINAPI relayThread(void*) {
       log(L"relay off: ports %u to %u are taken", n.port, n.port + 9);
     }
     g_port = chosen;
+    if (g_slot && listener == INVALID_SOCKET) {
+      writeSlot(g_originalUrl);  // nobody listens: the game keeps its own address
+      g_slot = nullptr;
+    } else if (g_slot && chosen != n.port) {
+      writeSlot("http://127.0.0.1:" + std::to_string(chosen));
+      log(L"port %u taken: ParseOctane.dll in memory points to port %u", n.port, chosen);
+    }
   }
   // Requests of the game wait for the choice (see clientThread): accept them already.
   if (listener != INVALID_SOCKET) {
@@ -424,7 +504,13 @@ DWORD WINAPI relayThread(void*) {
     g_choice = chooseServer();
     if (g_choice >= 0) g_upstream = n.servers[static_cast<size_t>(g_choice)];
     if (g_choice != -2) g_copy = prepareCopy(original, g_port);
-    if (g_copy.empty()) {
+    if (g_slot && g_choice == -2 && g_originalUrl.rfind("http://127.0.0.1:", 0) != 0) {
+      // The address in memory already points here: the requests go where they went before.
+      g_choice = kPassThrough;
+      g_upstream = fromUtf8(g_originalUrl);
+      log(L"no server answers and the offline server is off: requests go to the address of ParseOctane.dll (%hs)",
+          g_originalUrl.c_str());
+    } else if (g_copy.empty() && (!g_slot || g_choice == -2)) {
       g_choice = -2;
       if (g_port) log(L"relay off: no server answers and the offline server is off ([network] offline=0)");
     } else if (g_choice >= 0) {
@@ -448,6 +534,7 @@ void audioFileOpened(const std::wstring& path) {
 
 void start() {
   g_ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+  patchLoadedModule();
   HANDLE thread = CreateThread(nullptr, 0, relayThread, nullptr, 0, nullptr);
   if (thread) {
     CloseHandle(thread);
@@ -463,7 +550,7 @@ std::optional<std::wstring> parseOctaneCopy() {
 
 unsigned port() {
   if (!g_ready || WaitForSingleObject(g_ready, 0) != WAIT_OBJECT_0) return 0;
-  return g_copy.empty() ? 0 : g_port;
+  return g_copy.empty() && !g_slot ? 0 : g_port;
 }
 
 std::string stateJson() {
@@ -475,7 +562,10 @@ std::string stateJson() {
               ",\"result\":" + json::quote(g_probeText[i]) + "}";
   }
   probes += "]";
-  const char* mode = !ready ? "starting" : g_copy.empty() ? "off" : g_choice >= 0 ? "server" : "offline";
+  const char* mode = !ready                                ? "starting"
+                     : g_choice >= 0                         ? "server"
+                     : g_choice == -1 && (g_offline || g_slot) ? "offline"
+                                                             : "off";
   return std::string("{\"mode\":\"") + mode + "\",\"active\":" + json::quote(ready ? toUtf8(g_upstream) : "") +
          ",\"probes\":" + probes + "}";
 }

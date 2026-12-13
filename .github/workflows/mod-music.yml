@@ -168,6 +168,11 @@ jobs:
           printf '[network]\r\nport=5146\r\nserver1=http://127.0.0.1:5199\r\n' > work/riffracer-reborn.ini
           (cd work && ./Probe.exe) || { status=1; echo "::error title=CLR probe::the .NET runtime did not load the relay's copy of ParseOctane.dll"; }
           annotate "Mod log (CLR probe)" work/riffracer-reborn.log
+          # Same, with ParseOctane.dll already loaded when the mod starts: patched in memory.
+          rm -rf "$LOCALAPPDATA/RiffRacerReborn"/ParseOctane-*
+          (cd work && ./Probe.exe --loaded) || { status=1; echo "::error title=CLR probe (loaded first)::ParseOctane.dll loaded before the mod still has its own address"; }
+          grep -q "replaced in memory" work/riffracer-reborn.log || { status=1; echo "::error title=CLR probe (loaded first)::the mod did not patch the loaded ParseOctane.dll"; }
+          annotate "Mod log (CLR probe, loaded first)" work/riffracer-reborn.log
           exit $status
 
   release:
