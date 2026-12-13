@@ -222,7 +222,7 @@ const STRINGS = {
     monoStereo: "Play mono songs as stereo", monoReady: "ffmpeg is installed.", monoMissing: "ffmpeg is not installed: it is downloaded when you turn this on.",
     netTitle: "Game servers",
     netHint: "At launch, the game uses the first server of this list that answers. Changes apply at the next launch of the game.",
-    netNone: "No server: the game plays offline.", netUrl: "Server address", up: "Up", down: "Down",
+    netNone: "No server in the list.", netUrl: "Server address", up: "Up", down: "Down",
     netOffline: "Play offline when no server answers (tracks, scores and ghosts stay on this PC)",
     netOfflineOnly: "Always play offline",
     netNow: "Now: ", netServer: "connected to ", netOfflineNow: "offline (data on this PC)",
@@ -261,7 +261,7 @@ const STRINGS = {
     monoStereo: "Lire les chansons mono en st\u00e9r\u00e9o", monoReady: "ffmpeg est install\u00e9.", monoMissing: "ffmpeg n'est pas install\u00e9 : il est t\u00e9l\u00e9charg\u00e9 quand vous activez cette option.",
     netTitle: "Serveurs de jeu",
     netHint: "Au lancement, le jeu utilise le premier serveur de cette liste qui r\u00e9pond. Les changements s'appliquent au prochain lancement du jeu.",
-    netNone: "Aucun serveur : le jeu fonctionne hors ligne.", netUrl: "Adresse du serveur", up: "Monter", down: "Descendre",
+    netNone: "Aucun serveur dans la liste.", netUrl: "Adresse du serveur", up: "Monter", down: "Descendre",
     netOffline: "Jouer hors ligne si aucun serveur ne r\u00e9pond (pistes, scores et fant\u00f4mes restent sur ce PC)",
     netOfflineOnly: "Toujours jouer hors ligne",
     netNow: "Actuellement : ", netServer: "connect\u00e9 \u00e0 ", netOfflineNow: "hors ligne (donn\u00e9es sur ce PC)",
@@ -507,7 +507,11 @@ $("mono-stereo").addEventListener("change", async e => {
   try {
     await api("POST", "/api/audio", { monoToStereo: e.target.checked });
     await load(false);
-  } catch (err) { show($("mono-status"), err.message, "error"); }
+  } catch (err) {
+    // The switch shows what is saved (a failed request may come after the save).
+    try { await load(false); } catch (_) {}
+    show($("mono-status"), err.message, "error");
+  }
 });
 
 function sourcesBody() {

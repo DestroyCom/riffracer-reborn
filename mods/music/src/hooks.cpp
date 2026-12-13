@@ -213,6 +213,10 @@ bool isAudioFile(const wchar_t* name) {
   return false;
 }
 
+// Rights that change the file or its metadata: such an opening keeps the original file.
+constexpr DWORD kWriteRights = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_WRITE_ATTRIBUTES |
+                               FILE_WRITE_EA | DELETE | WRITE_DAC | WRITE_OWNER;
+
 // The name a file is opened by, with an 8.3 alias in its last part expanded: the game opens
 // the songs of a local folder by their short names (it calls GetShortPathNameW first), so
 // that song.flac arrives as SONG~1.FLA. Called under a ReentryGuard.
@@ -229,8 +233,7 @@ std::wstring longName(const wchar_t* name) {
 
 // A song opened for reading: its long name (see longName), else nothing.
 std::optional<std::wstring> songOpened(const wchar_t* name, DWORD access, DWORD disposition) {
-  const DWORD writeAccess = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
-  if (!name || ReentryGuard::active() || (access & writeAccess) || disposition != OPEN_EXISTING) return std::nullopt;
+  if (!name || ReentryGuard::active() || (access & kWriteRights) || disposition != OPEN_EXISTING) return std::nullopt;
   ReentryGuard guard;
   std::wstring song = longName(name);
   if (!isAudioFile(song.c_str())) return std::nullopt;
@@ -302,10 +305,6 @@ bool endsWithParseOctane(const wchar_t* name, size_t length) {
   }
   return false;
 }
-
-// Rights that change the file or its metadata: such an opening keeps the original file.
-constexpr DWORD kWriteRights = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_WRITE_ATTRIBUTES |
-                               FILE_WRITE_EA | DELETE | WRITE_DAC | WRITE_OWNER;
 
 bool hasTilde(const std::wstring& s) { return s.find(L'~') != std::wstring::npos; }
 
@@ -524,7 +523,8 @@ HANDLE WINAPI hCreateFileW(LPCWSTR name, DWORD access, DWORD share, LPSECURITY_A
   if (!path) {
     noteAudioFile(name, access, disposition);
     if (auto copy = stereoCopyOf(name, access, disposition)) {
-      return oCreateFileW[M](copy->c_str(), access, share, sa, disposition, flags, templ);
+      // The lowest original: through kernelbase's hook, the copy would be noted as the song.
+      return lowest(oCreateFileW)(copy->c_str(), access, share, sa, disposition, flags, templ);
     }
     return oCreateFileW[M](name, access, share, sa, disposition, flags, templ);
   }
