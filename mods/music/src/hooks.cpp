@@ -268,10 +268,21 @@ std::wstring g_parseOctaneFinal;  // final path (GetFinalPathNameByHandle), lowe
 
 constexpr wchar_t kParseOctaneName[] = L"parseoctane.dll";
 
+// Could this name be ParseOctane.dll: its long name, or an 8.3 alias (PARSEO~1.DLL) that
+// isGameParseOctane expands before comparing.
 bool endsWithParseOctane(const wchar_t* name, size_t length) {
   const size_t n = wcslen(kParseOctaneName);
-  return length >= n && _wcsnicmp(name + length - n, kParseOctaneName, n) == 0;
+  if (length >= n && _wcsnicmp(name + length - n, kParseOctaneName, n) == 0) return true;
+  if (length < 4 || _wcsnicmp(name + length - 4, L".dll", 4) != 0) return false;
+  for (size_t i = length - 4; i > 0 && name[i - 1] != L'\\' && name[i - 1] != L'/'; --i) {
+    if (name[i - 1] == L'~') return true;
+  }
+  return false;
 }
+
+// Rights that change the file or its metadata: such an opening keeps the original file.
+constexpr DWORD kWriteRights = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_WRITE_ATTRIBUTES |
+                               FILE_WRITE_EA | DELETE | WRITE_DAC | WRITE_OWNER;
 
 bool hasTilde(const std::wstring& s) { return s.find(L'~') != std::wstring::npos; }
 
@@ -301,7 +312,15 @@ bool isGameParseOctane(std::wstring path) {
       if (longPath == g_parseOctane || longPath == g_parseOctaneFinal) return true;
     }
   }
-  return false;
+  // Another spelling of the same file (a second junction or link to the game folder):
+  // compare final paths.
+  if (g_parseOctaneFinal.empty()) return false;
+  HANDLE h = CreateFileW(path.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                         OPEN_EXISTING, 0, nullptr);
+  if (h == INVALID_HANDLE_VALUE) return false;
+  const bool same = finalPath(h) == g_parseOctaneFinal;
+  CloseHandle(h);
+  return same;
 }
 
 // What happened to the openings of a file named ParseOctane.dll, logged once per path and
@@ -327,8 +346,7 @@ std::optional<std::wstring> parseOctaneRedirect(const wchar_t* name, DWORD acces
     logParseOctane(path, L"another file, left alone", access);
     return std::nullopt;
   }
-  const DWORD writeAccess = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
-  if ((access & writeAccess) || disposition != OPEN_EXISTING) {
+  if ((access & kWriteRights) || disposition != OPEN_EXISTING) {
     logParseOctane(path, L"opened for writing, left alone", access);
     return std::nullopt;
   }
@@ -363,8 +381,7 @@ std::optional<std::wstring> ntParseOctaneRedirect(POBJECT_ATTRIBUTES attributes,
     logParseOctane(path, L"another file, left alone", access);
     return std::nullopt;
   }
-  const ACCESS_MASK writeAccess = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
-  if ((access & writeAccess) || disposition != FILE_OPEN) {
+  if ((access & kWriteRights) || disposition != FILE_OPEN) {
     logParseOctane(path, L"opened for writing, left alone", access);
     return std::nullopt;
   }

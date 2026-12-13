@@ -463,6 +463,19 @@ static void relayChecks(const std::wstring& dir) {
   } else {
     printf("ok   - ParseOctane.dll (8.3 name): no short names on this volume, skipped\n");
   }
+  {
+    HANDLE h = CreateFileW((dir + L"ParseOctane.dll").c_str(), FILE_READ_DATA | FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ,
+                           nullptr, OPEN_EXISTING, 0, nullptr);
+    std::string data(4096, '\0');
+    DWORD read = 0;
+    if (h != INVALID_HANDLE_VALUE) {
+      ReadFile(h, &data[0], static_cast<DWORD>(data.size()), &read, nullptr);
+      CloseHandle(h);
+    }
+    data.resize(read);
+    CHECK(slotOf(data) == "https://parseapi.back4app.com",
+          "ParseOctane.dll opened to change its attributes is the original (\"%s\")", slotOf(data).c_str());
+  }
   CHECK(has(readFile(dir + L"riffracer-reborn.log"), "the relay's copy is used"),
         "the log says when the game gets the relay's copy of ParseOctane.dll");
   CreateDirectoryW((dir + L"sub").c_str(), nullptr);
