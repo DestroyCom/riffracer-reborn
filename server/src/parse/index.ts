@@ -157,12 +157,22 @@ export const parseModule: ServerModule = {
       });
     };
 
+    // ReRiff clients log in with credentials derived from the Steam account and never sign up:
+    // the first login of an unknown username creates the account, as on ReRiff's servers.
     const login = (username: unknown, password: unknown) => {
-      const user = store.all(USER_CLASS).find((u) => u.username === username);
-      if (!user || typeof password !== "string" || !checkPassword(password, user._hashed_password)) {
+      if (typeof username !== "string" || !username || typeof password !== "string" || !password) {
         throw new ParseError(404, 101, "Invalid username/password.");
       }
-      return withSession(user);
+      return store.transaction(() => {
+        const user = store.all(USER_CLASS).find((u) => u.username === username);
+        if (!user) {
+          return withSession(store.insert(USER_CLASS, { username, _hashed_password: hashPassword(password) }));
+        }
+        if (!checkPassword(password, user._hashed_password)) {
+          throw new ParseError(404, 101, "Invalid username/password.");
+        }
+        return withSession(user);
+      });
     };
 
     app.post(

@@ -138,6 +138,27 @@ test("invalid where returns a Parse error", async () => {
   assert.equal(res.json().code, 102);
 });
 
+test("users: the first login of an unknown username creates the account (ReRiff clients)", async () => {
+  const first = await app.inject({ url: "/login?username=RERIFFUSER&password=SECRET" });
+  assert.equal(first.statusCode, 200);
+  assert.match(first.json().sessionToken, /^r:/);
+  assert.equal(first.json()._hashed_password, undefined, "password hash never sent");
+  assert.equal(first.json().password, undefined, "password never sent");
+
+  const again = await app.inject({ method: "POST", url: "/login", headers: json, payload: JSON.stringify({ username: "RERIFFUSER", password: "SECRET" }) });
+  assert.equal(again.statusCode, 200);
+  assert.equal(again.json().objectId, first.json().objectId);
+
+  const wrong = await app.inject({ url: "/login?username=RERIFFUSER&password=OTHER" });
+  assert.equal(wrong.statusCode, 404);
+  assert.equal(wrong.json().code, 101);
+
+  const empty = await app.inject({ url: "/login?username=&password=x" });
+  assert.equal(empty.statusCode, 404);
+  const noPassword = await app.inject({ url: "/login?username=NOPASS" });
+  assert.equal(noPassword.statusCode, 404);
+});
+
 test("users: signup, login, session, duplicate, wrong password", async () => {
   const signup = await app.inject({
     method: "POST",
