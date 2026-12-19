@@ -227,7 +227,7 @@ export const parseModule: ServerModule = {
     const MAX_INCLUDE_PATHS = 10;
     const MAX_INCLUDE_DEPTH = 5;
     const MAX_INCLUDE_LOOKUPS = 1000;
-    type Budget = { lookups: number };
+    type Budget = { lookups: number; seen: Map<string, ParseObject | undefined> };
     const includePaths = (include: unknown): string[][] => {
       if (typeof include !== "string" || !include) return [];
       const paths = include.split(",").map((p) => p.trim()).filter(Boolean).map((p) => p.split("."));
@@ -243,7 +243,10 @@ export const parseModule: ServerModule = {
       if (++budget.lookups > MAX_INCLUDE_LOOKUPS) {
         throw new QueryError(`include resolves too many objects (at most ${MAX_INCLUDE_LOOKUPS})`);
       }
-      const referenced = store.get(className(pointer.className), pointer.objectId);
+      // Each object is read once per request, however many pointers name it.
+      const key = `${pointer.className}/${pointer.objectId}`;
+      if (!budget.seen.has(key)) budget.seen.set(key, store.get(className(pointer.className), pointer.objectId));
+      const referenced = budget.seen.get(key);
       return referenced ? { __type: "Object", className: pointer.className, ...visible(referenced) } : value;
     };
     const expand = (value: unknown, path: string[], depth: number, budget: Budget): unknown => {
@@ -260,7 +263,7 @@ export const parseModule: ServerModule = {
       if (depth + 1 < path.length) target = expand(target, path, depth + 1, budget);
       return target === current ? record : { ...record, [field]: target };
     };
-    const includePointers = (object: ParseObject, paths: string[][], budget: Budget = { lookups: 0 }): ParseObject => {
+    const includePointers = (object: ParseObject, paths: string[][], budget: Budget = { lookups: 0, seen: new Map() }): ParseObject => {
       let out: unknown = object;
       for (const path of paths) out = expand(out, path, 0, budget);
       return out as ParseObject;
@@ -269,7 +272,7 @@ export const parseModule: ServerModule = {
     const findObjects = (cls: string, q: Record<string, unknown>) => {
       if (FIXED_CLASSES.has(cls)) return fixed[cls];
       const paths = includePaths(q.include);
-      const budget: Budget = { lookups: 0 };
+      const budget: Budget = { lookups: 0, seen: new Map() };
       const result = find(store.all(cls), {
         where: parseJsonParam(q.where, "where"),
         order: typeof q.order === "string" ? q.order : undefined,
