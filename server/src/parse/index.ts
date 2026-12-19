@@ -17,7 +17,8 @@ import { gameStore, newObjectId, type ParseObject } from "../store.js";
  * Configuration, Version and News are answered by the server itself.
  *
  * Supported: /classes (find, get, create, update, delete), /batch, /users, /login,
- * /logout, /files, /events. Object ACLs are not enforced.
+ * /logout, /files, /events, with where/order/limit/skip/count/keys/include.
+ * Object ACLs are not enforced.
  */
 
 /** Classes answered by the server configuration instead of the store. */
@@ -206,6 +207,33 @@ export const parseModule: ServerModule = {
 
     const className = (name: string) => (name === "_User" || name === "users" ? USER_CLASS : name);
 
+    /**
+     * Parse "include": pointers named by the comma-separated paths ("Track", "Profile.User")
+     * are replaced by the objects they point to, as riffapi-local-extended does.
+     * A pointer to a missing object is left as is.
+     */
+    const includePointers = (object: ParseObject, include: unknown): ParseObject => {
+      if (typeof include !== "string" || !include) return object;
+      const expand = (value: unknown, path: string[]): unknown => {
+        if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+        const record = value as Record<string, unknown>;
+        const [field, ...rest] = path;
+        let target = record[field];
+        if (target && typeof target === "object" && !Array.isArray(target)) {
+          const pointer = target as Record<string, unknown>;
+          if (pointer.__type === "Pointer" && typeof pointer.className === "string" && typeof pointer.objectId === "string") {
+            const referenced = store.get(className(pointer.className), pointer.objectId);
+            if (referenced) target = { __type: "Object", className: pointer.className, ...visible(referenced) };
+          }
+        }
+        if (rest.length) target = expand(target, rest);
+        return target === record[field] ? record : { ...record, [field]: target };
+      };
+      let out: unknown = object;
+      for (const path of include.split(",").map((p) => p.trim()).filter(Boolean)) out = expand(out, path.split("."));
+      return out as ParseObject;
+    };
+
     const findObjects = (cls: string, q: Record<string, unknown>) => {
       if (FIXED_CLASSES.has(cls)) return fixed[cls];
       const result = find(store.all(cls), {
@@ -216,7 +244,7 @@ export const parseModule: ServerModule = {
         keys: typeof q.keys === "string" ? q.keys : undefined,
         count: q.count === 1 || q.count === "1" || q.count === true || q.count === "true",
       });
-      return { ...result, results: result.results.map(visible) };
+      return { ...result, results: result.results.map((o) => includePointers(visible(o), q.include)) };
     };
 
     const createObject = (cls: string, body: Record<string, unknown>, req: FastifyRequest) => {
@@ -276,7 +304,7 @@ export const parseModule: ServerModule = {
       handle(async (req: ClassReq) => {
         const object = store.get(cls(req), req.params.id);
         if (!object) throw notFound();
-        return visible(object);
+        return includePointers(visible(object), req.query.include);
       });
     app.get("/classes/:className/:id", getRoute((req) => className(req.params.className)));
     app.get("/users/:id", getRoute(() => USER_CLASS));

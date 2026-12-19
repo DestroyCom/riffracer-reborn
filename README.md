@@ -155,7 +155,7 @@ The original DLL, the hobune and riffapi-local versions, and already patched fil
 
 ### With ReRiff
 
-[ReRiff](https://github.com/Aftonstjarna/ReRiff) players do not patch the DLL: they enter the server address as the primary server in the ReRiff settings, or in the `server.ini` file of the game folder (`[server]` section, `external_url = http://riff.example.com`). ReRiff probes `/classes/Version` and identifies each server by a fixed UUID: this server creates it once in `DATA_DIR/server-id` and sends it as `Version.ServerID` and in the `X-ReRiff-Server-ID` header. Keep this file in backups: a new identity makes ReRiff treat the server as a new one. ReRiff's online progression (`/reriff/progression`) and song catalog (`/reriff/songs/register`) are not implemented; ReRiff then keeps progression local.
+[ReRiff](https://github.com/Aftonstjarna/ReRiff) players do not patch the DLL: they enter the server address as the primary server in the ReRiff settings, or in the `server.ini` file of the game folder (`[server]` section, `external_url = http://riff.example.com`). ReRiff probes `/classes/Version` and identifies each server by a fixed UUID: this server creates it once in `DATA_DIR/server-id` and sends it as `Version.ServerID` and in the `X-ReRiff-Server-ID` header. Keep this file in backups: a new identity makes ReRiff treat the server as a new one. Parse `include` is supported, as in riffapi-local-extended (ReRiff's server). ReRiff's online progression (`/reriff/progression`) and song catalog (`/reriff/songs/register`) are not implemented; ReRiff then keeps progression local.
 
 ## Development
 

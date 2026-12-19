@@ -211,3 +211,42 @@ test("data survives a restart", async () => {
 test("events are accepted", async () => {
   assert.deepEqual((await app.inject({ method: "POST", url: "/events/AppOpened" })).json(), {});
 });
+
+test("include replaces pointers by the objects they point to", async () => {
+  const track = await create("Track", { SongName: "Included song" });
+  const pointer = { __type: "Pointer", className: "Track", objectId: track.objectId };
+  const score = await create("Score", { SongID: "include-song", Score: 5, Track: pointer, Missing: { ...pointer, objectId: "nope" } });
+  await create("Score", { SongID: "include-song", Score: 4, Track: "not a pointer" });
+
+  const { results } = await query("Score", { where: { SongID: "include-song" }, order: "-Score", include: "Track,Missing" });
+  assert.equal(results[0].objectId, score.objectId);
+  const included = results[0].Track as Record<string, unknown>;
+  assert.equal(included.__type, "Object");
+  assert.equal(included.className, "Track");
+  assert.equal(included.objectId, track.objectId);
+  assert.equal(included.SongName, "Included song");
+  assert.equal((results[0].Missing as Record<string, unknown>).__type, "Pointer");
+  assert.equal(results[1].Track, "not a pointer");
+
+  // Without include, pointers are returned as stored.
+  const plain = await query("Score", { where: { SongID: "include-song" }, order: "-Score" });
+  assert.equal((plain.results[0].Track as Record<string, unknown>).__type, "Pointer");
+
+  const one = await app.inject({ url: `/classes/Score/${score.objectId}?include=Track` });
+  assert.equal(one.json().Track.SongName, "Included song");
+});
+
+test("include follows dotted paths and never exposes private user fields", async () => {
+  const signup = await app.inject({
+    method: "POST", url: "/users", headers: json, payload: JSON.stringify({ username: "incl", password: "secret" }),
+  });
+  const user = { __type: "Pointer", className: "_User", objectId: signup.json().objectId };
+  const profile = await create("Profile_Steam", { SystemID: "incl-1", User: user });
+  await create("Score", { SongID: "include-dotted", Score: 1, Profile: { __type: "Pointer", className: "Profile_Steam", objectId: profile.objectId } });
+
+  const { results } = await query("Score", { where: { SongID: "include-dotted" }, include: "Profile.User" });
+  const included = (results[0].Profile as Record<string, Record<string, unknown>>).User;
+  assert.equal(included.username, "incl");
+  assert.equal(included.className, "_User");
+  assert.ok(!Object.keys(included).some((k) => k.startsWith("_") && k !== "__type"));
+});
