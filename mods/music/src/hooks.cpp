@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "common.h"
+#include "names.h"
 #include "relay.h"
 #include "resample.h"
 #include "vfs.h"
@@ -247,7 +248,14 @@ void noteAudioFile(const wchar_t* name, DWORD access, DWORD disposition) {
   wchar_t full[MAX_PATH * 2];
   const DWORD n = GetFullPathNameW(song->c_str(), MAX_PATH * 2, full, nullptr);
   if (n == 0 || n >= MAX_PATH * 2) return;
-  relay::audioFileOpened(std::wstring(full, n));
+  // Every folder of the path in its long form (C:\PROGRA~2\... is the game folder too).
+  wchar_t expanded[MAX_PATH * 2];
+  const DWORD e = GetLongPathNameW(full, expanded, MAX_PATH * 2);
+  const std::wstring path = e > 0 && e < MAX_PATH * 2 ? std::wstring(expanded, e) : std::wstring(full, n);
+  // The game's own sounds (menu music reopened back in the menu) are not the player's song.
+  const Config& c = config();
+  if (!names::isPlayerSong(path, c.modDir, {c.cacheDir, c.youtubeDir})) return;
+  relay::audioFileOpened(path);
 }
 
 // A mono song opened for reading: its stereo copy (see resample.h), if any.

@@ -613,6 +613,24 @@ int main() {
   mod::names::makeUnique(list, {true, true, false, false});
   CHECK(list[1] == L"song (2).mp3" && list[3] == L"folder (2)", "duplicates numbered");
 
+  {
+    using mod::names::isPlayerSong;
+    const std::wstring game = L"C:\\Program Files (x86)\\Steam\\steamapps\\common\\Riff Racer\\";
+    const std::vector<std::wstring> songs = {game + L"riffracer-reborn-cache\\", game + L"riffracer-reborn-youtube\\"};
+    CHECK(!isPlayerSong(game + L"audio\\music\\frontend\\titletheme.ogg", game, songs), "menu music is no song");
+    CHECK(!isPlayerSong(L"c:/program files (x86)/steam/steamapps/common/riff racer/AUDIO/x.ogg", game, songs),
+          "game sound by another spelling is no song");
+    CHECK(!isPlayerSong(L"\\\\?\\" + game + L"audio\\x.ogg", game, songs), "game sound with \\\\?\\ prefix is no song");
+    CHECK(isPlayerSong(L"\\\\?\\" + game + L"riffracer-reborn-cache\\a.flac", game, songs),
+          "cache song with \\\\?\\ prefix is a song");
+    CHECK(isPlayerSong(L"C:\\Users\\me\\Music\\song.flac", game, songs), "song outside the game folder");
+    CHECK(isPlayerSong(game + L"riffracer-reborn-cache\\jellyfin-1.flac", game, songs), "song of the cache");
+    CHECK(isPlayerSong(game + L"riffracer-reborn-youtube\\abc.mp3", game, songs), "song from YouTube");
+    CHECK(isPlayerSong(L"C:\\Program Files (x86)\\Steam\\steamapps\\common\\Riff Racer 2\\song.mp3", game, songs),
+          "folder whose name starts like the game's is not the game's");
+    CHECK(isPlayerSong(L"D:\\song.mp3", L"", songs), "unknown game folder excludes nothing");
+  }
+
   // --- YouTube data -----------------------------------------------------------------
   namespace yt = mod::youtube;
   yt::Listing listing;
