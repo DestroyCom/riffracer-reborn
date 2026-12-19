@@ -508,12 +508,23 @@ static void relayChecks(const std::wstring& dir) {
     CHECK(file.status == 200 && file.body == "GHOST-DATA-123", "relay: file fetched through the relay (%d)",
           file.status);
   }
-  // Tracks carry the SHA-256 of the last audio file the game opened.
-  if (FILE* song = _wfopen((dir + L"Untagged.flac").c_str(), L"wb")) {
+  // Tracks carry the SHA-256 of the last song the game opened: a player's file, outside the
+  // game folder; the game's own sounds (menu music reopened back in the menu) do not count.
+  wchar_t temp[MAX_PATH];
+  GetTempPathW(MAX_PATH, temp);
+  const std::wstring music = std::wstring(temp) + L"rr-player-music\\";
+  CreateDirectoryW(music.c_str(), nullptr);
+  if (FILE* song = _wfopen((music + L"Untagged.flac").c_str(), L"wb")) {
     fputs("RIFF-FAKE-FLAC-AUDIO", song);
     fclose(song);
   }
-  CloseHandle(CreateFileW((dir + L"Untagged.flac").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0,
+  if (FILE* menu = _wfopen((dir + L"titletheme.ogg").c_str(), L"wb")) {
+    fputs("OggS-GAME-MENU-MUSIC", menu);
+    fclose(menu);
+  }
+  CloseHandle(CreateFileW((music + L"Untagged.flac").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                          0, nullptr));
+  CloseHandle(CreateFileW((dir + L"titletheme.ogg").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0,
                           nullptr));
   const std::string songSha = "654266d4648fd153e59f90d50512eb7a99d5d25d65881d16868363c8cd8e34e0";
   HttpReply track = httpTo(relayPort, "POST", "/classes/Track",
