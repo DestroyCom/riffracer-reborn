@@ -106,12 +106,27 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | `TRACK_CONVERSION_COST` | `300` | Coin cost of a track conversion |
 | `DATA_DIR` | `/app/server/data` in the image, `data` otherwise | Database (`parse.sqlite`) and uploaded files (ghosts). Mount a volume on it |
 | `PUBLIC_URL` | *(empty)* | Address suggested by the `/connect` page, and base of the absolute URLs of link previews (`og:image`, `og:url`). When empty, derived from the address used to open the page (`X-Forwarded-Proto` / `X-Forwarded-Host` behind a reverse proxy) |
+| `ARCHIVE_IMPORT` | `false` | `true` imports on demand, from the read-only archive of the original servers kept by rebane2001 ([riffapi.hobune.stream](https://riffapi.hobune.stream)), the tracks that players look for and that this server does not know yet, with the 20 best scores of each. See [Archive import](#archive-import) |
+| `ARCHIVE_URL` | `https://riffapi.hobune.stream` | Parse API of the archive |
+| `ARCHIVE_TIMEOUT_MS` | `4000` | Time the game waits for the archive. A slower import ends in the background and serves the next query |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`... |
 | `LOG_BODIES` | `false` | `true` logs the body of game requests (binary uploads are logged as their size) |
 | `MUSIC_TOKEN` | *(unset)* | Secret required to use the music shared by the server. Required when a music source is configured |
 | `JELLYFIN_URL`, `JELLYFIN_API_KEY`, `JELLYFIN_USER` | *(unset)* | Optional: Jellyfin library shared with the players, see [mods/music](mods/music#shared-music-server-hosts). Players connect their own Jellyfin in the mod configuration, without the server |
 
 Requests that the server does not handle yet are logged as `unhandled route`. These logs document what the game expects.
+
+### Archive import
+
+The original servers closed, but rebane2001 keeps a read-only copy of their tracks and scores. This archive cannot list its content: it only answers exact queries. With `ARCHIVE_IMPORT=true`, when a player converts a song that the server does not know (same artist and title), or opens a track by its id, the server asks the archive first:
+
+- the versions of the song that match the player's file are imported before the game gets its answer, so the player races on the old track and its leaderboard; the other versions follow in the background;
+- each track keeps its archive id, so its scores stay attached to it, and a player who beats their old score replaces it, as on the original servers;
+- the archive returns at most 20 results per query: only the 20 best scores of each track are imported. Ghosts are not in the archive;
+- old daily and weekly play counters are reset; total plays and the original uploader are kept;
+- a song is asked once, found or not (the archive no longer changes). If the archive is unreachable, the game gets the local answer and the song is asked again next time.
+
+The import is off by default: the host decides whether the server contacts a third-party service.
 
 ### Reverse proxy: plain HTTP required
 

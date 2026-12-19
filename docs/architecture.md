@@ -28,7 +28,7 @@ The server is split into **modules** (`server/src/<module>/index.ts`). Each modu
 
 | Module | Role |
 |---|---|
-| `parse` | Parse-compatible API used by the game: objects stored in SQLite (`DATA_DIR/parse.sqlite`, see `store.ts`), files (tracks, ghosts) in `DATA_DIR/files`; Configuration, Version and News answered by the server; daily and weekly play counters reset at the end of each UTC day and week |
+| `parse` | Parse-compatible API used by the game: objects stored in SQLite (`DATA_DIR/parse.sqlite`, see `store.ts`), files (tracks, ghosts) in `DATA_DIR/files`; Configuration, Version and News answered by the server; daily and weekly play counters reset at the end of each UTC day and week; optional on-demand import of tracks and scores from the archive of the original servers (`archive.ts`, `ARCHIVE_IMPORT`) |
 | `leaderboards` | Read-only JSON API for the website (`/api/leaderboards`, `/api/players/:id`), computed from the stored scores, tracks, game profiles and ghosts. Game constants (cars, paints, driver levels) are in `game-data.ts` |
 | `web` | Website: project page (`/`), `ParseOctane.dll` patcher (`/connect`), mods (`/mods`), tracks (`/tracks`), leaderboards (`/leaderboards`), player profiles (`/players/<id>`) |
 | `music` | Optional library shared with the players of the music mod (`/music/list`, `/music/file`); players connect their own Jellyfin directly from the mod |
