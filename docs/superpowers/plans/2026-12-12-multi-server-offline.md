@@ -138,6 +138,8 @@
 
 ### Task 8: 44.1 kHz resampling
 
+> **Superseded (2026-12-13).** The in-game test showed the game reads stereo songs above 44.1 kHz but no mono song. The task shipped as stereo copies of mono FLAC/WAV files (`[audio] mono_to_stereo`, `mod::audio::format`, `mod::audio::stereoCopy`, `ffmpeg -ac 2`), see the spec's "Mono songs". The steps below are kept as written.
+
 **Files:** Create `src/audio_info.h/.cpp`; modify `src/hooks.cpp`, `src/youtube_tools.*` (install ffmpeg alone), `src/common.*` (`[audio] resample=0|1`), `src/jellyfin.cpp` (`MaxAudioSampleRate=44100` on transcoded downloads), page, tests.
 
 **Interfaces:** Produces `unsigned mod::audio::sampleRate(const std::string& firstBytes)` (FLAC STREAMINFO after an optional ID3v2 tag, WAV `fmt ` chunk; 0 when unknown); `std::optional<std::wstring> mod::audio::resampled(const std::wstring& path)` (Windows: cached 44.1 kHz FLAC in `riffracer-reborn-cache\resampled\`, made with `ffmpeg -i <in> -ar 44100 <out>`).

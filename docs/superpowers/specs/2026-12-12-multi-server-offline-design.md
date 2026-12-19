@@ -8,7 +8,7 @@ Today a player chooses a server by patching `ParseOctane.dll` (`/connect`), once
 
 1. **Durability.** If Riff Racer Reborn stops, or its server is down, players must keep playing, including creating new tracks. The project must not become a single point of failure, as Parse and later rebane's server were.
 2. **Several servers without repatching.** Reborn by default, plus any other compatible server (rebane's archive, a ReRiff or LAN server, a friend's instance), chosen from the mod.
-3. **The small extras seen in ReRiff** that fit the mod: song identity by file hash, high sample rate files. Scrobbling was dropped by the owner (2026-12-12): ReRiff already does it, and the owner does not want to compete head-on with ReRiff.
+3. **The small extras seen in ReRiff** that fit the mod: song identity by file hash, songs the game cannot read (first thought to be high sample rate files; the in-game test showed mono files instead, see "Mono songs"). Scrobbling was dropped by the owner (2026-12-12): ReRiff already does it, and the owner does not want to compete head-on with ReRiff.
 
 ## Goals
 
@@ -17,7 +17,7 @@ Today a player chooses a server by patching `ParseOctane.dll` (`/connect`), once
 - When none answers (or when the player chooses it), an **offline server inside the mod**: the game sees an online, free-conversion server; tracks, scores, ghosts and profile are stored on the player's PC.
 - Modern HTTPS to the servers (the relay uses WinHTTP): with the mod, a server no longer needs plain HTTP or the 31-character address limit.
 - Each track created through the mod carries the SHA-256 of its audio file.
-- Audio files above 44.1 kHz are handed to the game resampled to 44.1 kHz.
+- Mono audio files, which the game cannot read, are handed to it as stereo copies.
 
 ## Non-goals
 
@@ -102,20 +102,20 @@ offline_only=0
 ### Extras from ReRiff
 
 - **Audio hash.** The hooks already see the audio files the game opens (local or `R:`). When the game creates a `Track`, the relay adds `AudioSha256`: the SHA-256 of the last audio file it opened (computed in the background, cached by path, size and date). Servers store it as any other field. For untagged files (empty artist), the relay adds `AudioSha256` to the game's `Track` lookup, so two different untagged songs no longer share a leaderboard (ReRiff's rule).
-- **High sample rate.** When the game opens a FLAC or WAV above 44.1 kHz, the hook hands it a 44.1 kHz copy made with ffmpeg in the cache (ffmpeg downloaded and checked as for YouTube, without yt-dlp, after the player agrees on the settings page). Without ffmpeg, the file is handed as is and the log says why. Songs of the `R:` drive are asked already at 44.1 kHz from Jellyfin when the format allows.
+- **Mono songs** (revised 2026-12-13 after the in-game test: the game plays stereo FLAC at 96 kHz/24-bit, but no mono song at any rate, "Failed to convert file to PCM samples"). When the game opens a mono FLAC or WAV, the hook hands it a stereo copy made with ffmpeg (`-ac 2`, same sample rate) in the cache, one copy per file (volume serial and file index, so every name of the file shares it). ffmpeg is downloaded and checked as for YouTube, without yt-dlp, after the player agrees on the settings page (`[audio] mono_to_stereo`, off by default). Without ffmpeg, the file is handed as is and the log says why. The game opens the songs of a local folder by their 8.3 short names (`SONG~1.FLA`): the hooks expand them before matching. Songs of the `R:` drive transcoded by Jellyfin are asked in stereo.
 
 ### Documentation and site
 
 - `mods/music/README.md` (renamed "Riff Racer Reborn mod" in its title), `riffracer-reborn.ini.example`, `docs/architecture.md`: relay, server list, offline, extras.
 - `/connect` and `/mods` pages: with the mod, no patching needed; offline play explained.
-- Credits (README and site footer): ReRiff (MIT) for the server list with probing and local fallback, hash identity and 44.1 kHz resampling ideas; RiffRacer-Offline for showing that offline track creation is possible. Any ReRiff code reused keeps its MIT notice in `mods/music/third_party/`.
+- Credits (README and site footer): ReRiff (MIT) for the server list with probing and local fallback, and hash identity ideas; RiffRacer-Offline for showing that offline track creation is possible. Any ReRiff code reused keeps its MIT notice in `mods/music/third_party/`.
 
 ### Order of work
 
 1. **Proof first:** redirection of `ParseOctane.dll` + relay forwarding to one server. Wine harness test with a fake `ParseOctane.dll`, then a test build run by the owner on Windows with the real game. If the CLR does not go through `CreateFileW`, switch to plan B before anything else.
 2. Server list, probing, settings page.
 3. Offline server.
-4. Audio hash, resampling.
+4. Audio hash, stereo copies of mono songs.
 
 ## Left to the builder
 
@@ -126,4 +126,4 @@ offline_only=0
 ## To verify on the owner's PC
 
 - The CLR opens `ParseOctane.dll` through `CreateFileW` (step 1).
-- That the game mis-analyses FLAC/WAV above 44.1 kHz (ReRiff's issue #2) before shipping the resampling.
+- ~~That the game mis-analyses FLAC/WAV above 44.1 kHz (ReRiff's issue #2) before shipping the resampling.~~ Checked in game on 2026-12-13: it does not; mono songs fail instead (see "Mono songs").

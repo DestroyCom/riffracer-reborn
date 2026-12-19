@@ -548,6 +548,17 @@ static void audioInfoTests() {
   CHECK(sampleRate("") == 0, "sample rate: empty");
   CHECK(sampleRate(std::string("RIFF\x0c\x00\x00\x00WAVEJUNK\xf8\xff\xff\xff", 20)) == 0,
         "sample rate: oversized WAV chunk rejected");
+  {
+    // The next chunk is looked for past the 4 GiB chunk (64-bit offset), not back at byte 12.
+    const std::string junk("RIFF\x0c\x00\x00\x00WAVEJUNK\xf8\xff\xff\xff", 20);
+    std::vector<uint64_t> offsets;
+    const auto found = format([&](uint64_t offset, size_t size) {
+      offsets.push_back(offset);
+      return offset >= junk.size() ? std::string() : junk.substr(static_cast<size_t>(offset), size);
+    });
+    CHECK(found.rate == 0 && offsets.size() == 4 && offsets[2] == 12 && offsets[3] == 12 + 8 + 0xfffffff8ull,
+          "format: next WAV chunk looked for after the oversized one");
+  }
   // Metadata larger than any fixed prefix: the reader seeks past it.
   std::string bigList = wavHeader(96000);
   bigList.insert(12, std::string("LIST\x00\x18\x01\x00", 8) + std::string(70 * 1024, 'm'));
