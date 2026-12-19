@@ -1,4 +1,4 @@
-// On-demand import from the archive of the original servers (ARCHIVE_IMPORT=true).
+// On-demand import from the archive of the original servers (on unless ARCHIVE_IMPORT=false).
 // A fake archive reproduces the limits of riffapi.hobune.stream: 20 results at most,
 // skip and limit above 20 ignored, scores by descending score.
 import { test, after } from "node:test";
@@ -89,9 +89,9 @@ const gameQuery = (artist: string, stripped: string, span: number) => ({
   Span: { $gte: span - 1, $lte: span + 1 },
 });
 
-test("disabled by default: the archive is never asked", async () => {
+test("ARCHIVE_IMPORT=false: the archive is never asked", async () => {
   const lucky = archiveTrack("Daft Punk", "getlucky", 270.28);
-  const app = await buildApp(testConfig({ ARCHIVE_URL: archiveUrl }));
+  const app = await buildApp(testConfig({ ARCHIVE_IMPORT: "false", ARCHIVE_URL: archiveUrl }));
   after(() => app.close());
   const before = requests.length;
   const res = await app.inject({

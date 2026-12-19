@@ -25,6 +25,7 @@ export interface ParseConfig {
 /**
  * On-demand import from a read-only archive of the original servers (rebane2001's
  * riffapi.hobune.stream): tracks unknown to this server and their scores.
+ * On unless ARCHIVE_IMPORT=false.
  */
 export interface ArchiveConfig {
   enabled: boolean;
@@ -98,7 +99,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       trackConversionCost: Number(env.TRACK_CONVERSION_COST ?? 300),
       dataDir: env.DATA_DIR ?? "data",
       archive: {
-        enabled: env.ARCHIVE_IMPORT === "true",
+        enabled: env.ARCHIVE_IMPORT !== "false",
         url: (env.ARCHIVE_URL || "https://riffapi.hobune.stream").replace(/\/+$/, ""),
         timeoutMs: Number(env.ARCHIVE_TIMEOUT_MS ?? 4000),
       },

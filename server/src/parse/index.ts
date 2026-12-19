@@ -19,7 +19,7 @@ import { gameStore, newObjectId, type ParseObject } from "../store.js";
  * Supported: /classes (find, get, create, update, delete), /batch, /users, /login,
  * /logout, /files, /events. Object ACLs are not enforced.
  *
- * With ARCHIVE_IMPORT=true, a Track query or get that finds nothing imports the song and
+ * Unless ARCHIVE_IMPORT=false, a Track query or get that finds nothing imports the song and
  * its scores from the archive of the original servers first (archive.ts).
  */
 

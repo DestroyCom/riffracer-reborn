@@ -4,7 +4,7 @@ import type { ParseObject, Store } from "../store.js";
 
 /**
  * On-demand import from a read-only archive of the original servers
- * (rebane2001's riffapi.hobune.stream, ARCHIVE_IMPORT=true).
+ * (rebane2001's riffapi.hobune.stream; on unless ARCHIVE_IMPORT=false).
  *
  * The archive cannot list its content: it only answers exact queries. So tracks are
  * imported one song at a time, when the game looks for a song that this server does
