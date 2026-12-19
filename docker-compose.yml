@@ -20,6 +20,10 @@ services:
       # Empty: derived from the address used to open the page.
       PUBLIC_URL: ""
       TRACK_CONVERSION_COST: "300"
+      # Import on demand the tracks and best scores of the original servers, from rebane2001's
+      # read-only archive (riffapi.hobune.stream), when players look for a song this server lacks.
+      # "false" disables it.
+      ARCHIVE_IMPORT: "true"
       LOG_LEVEL: "info"
       LOG_BODIES: "false"
       # Optional: Jellyfin library shared with the players of the music mod (each player can also

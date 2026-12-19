@@ -19,6 +19,20 @@ export interface ParseConfig {
   trackConversionCost: number;
   /** Directory of the database (parse.sqlite) and of the uploaded files (ghosts). */
   dataDir: string;
+  archive: ArchiveConfig;
+}
+
+/**
+ * On-demand import from a read-only archive of the original servers (rebane2001's
+ * riffapi.hobune.stream): tracks unknown to this server and their scores.
+ * On unless ARCHIVE_IMPORT=false.
+ */
+export interface ArchiveConfig {
+  enabled: boolean;
+  /** Base URL of the archive's Parse API. */
+  url: string;
+  /** Time the game waits for the archive before it gets the local answer. */
+  timeoutMs: number;
 }
 
 export interface WebConfig {
@@ -94,6 +108,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       newsMessage: localized(env, "NEWS_MESSAGE", DEFAULT_NEWS.message),
       trackConversionCost: Number(env.TRACK_CONVERSION_COST ?? 300),
       dataDir: env.DATA_DIR ?? "data",
+      archive: {
+        enabled: env.ARCHIVE_IMPORT !== "false",
+        url: (env.ARCHIVE_URL || "https://riffapi.hobune.stream").replace(/\/+$/, ""),
+        timeoutMs: Number(env.ARCHIVE_TIMEOUT_MS ?? 4000),
+      },
     },
     web: {
       publicUrl: env.PUBLIC_URL || undefined,
