@@ -31,11 +31,11 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 | Game server: track conversion enabled | Available |
 | Website: project page and `ParseOctane.dll` patcher | Available |
 | Docker image (amd64, arm64) | Available |
-| Jellyfin library in game, configured by each player ([music mod](mods/music)) | Experimental |
-| YouTube in game | Experimental (opt-in, Windows) |
-| Leaderboards (stored scores, daily and weekly charts, `/leaderboards` page) | Experimental |
-| Shared tracks (reused by every player, `/tracks` page) | Experimental |
-| Player profiles (`/players/<id>` page: level, car, records, created tracks) | Experimental |
+| Jellyfin library in game, configured by each player ([music mod](mods/music)) | Available |
+| YouTube in game | Available (opt-in, Windows) |
+| Leaderboards (stored scores, daily and weekly charts, `/leaderboards` page) | Available |
+| Shared tracks (reused by every player, `/tracks` page) | Available |
+| Player profiles (`/players/<id>` page: level, car, records, created tracks) | Available |
 
 ## Mods without this server
 
