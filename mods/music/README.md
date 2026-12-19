@@ -31,7 +31,7 @@ The game reads its server address from `ParseOctane.dll`. When the game opens th
 
 - **Server list.** At launch, the relay asks every server of the list (`GET /classes/Version`, 3 seconds at most) and uses the first one, in list order, that answers as a Parse server, for the whole session. The default list is the Riff Racer Reborn server; add others (a friend's server, a LAN server, [rebane2001's archive](https://riffapi.hobune.stream), which is read-only) and reorder them in the **Game servers** card of the settings page. Changes apply at the next launch.
 - **Offline play.** When no server answers (or with **Always play offline**), the relay answers the game itself: tracks are created for free, and scores, ranks and ghosts are kept in `%LOCALAPPDATA%\RiffRacerReborn\offline\`, on this PC only. They are not sent to any server later. Turn it off (`offline=0`) to let the game use its own server when none of the list answers.
-- **Song identity.** Each track the game creates carries `AudioSha256`, the SHA-256 of the song file. For songs without tags (no artist), the game's track lookup also asks for it, so two different untagged songs with the same file name no longer share a leaderboard.
+- **Song identity.** Each track the game creates carries `AudioSha256`, the SHA-256 of the song file. For songs without tags (no artist), the mod drops from the game's track lookup the tracks of other files, so two different untagged songs with the same file name no longer share a leaderboard. Tracks without a hash (created before, or without the mod) still match, so their leaderboards stay reachable. The lookup is sent unchanged, so this works with any server.
 - **ReRiff.** When [ReRiff](https://github.com/Aftonstjarna/ReRiff) is installed (`ReRiff.ClientConfig.dll` next to the game), it chooses the server itself: the relay stays off and the music drive works as usual.
 - The relay also stays off without `ParseOctane.dll` next to the game, with an unknown `ParseOctane.dll`, or with `enabled=0` in `[network]`. The log says which.
 
@@ -143,7 +143,7 @@ Every change applies to the game without restarting it, and the game never waits
 | `network` | `enabled` | `1` | `0` turns the relay off: the game uses the server written in its `ParseOctane.dll` |
 | `network` | `server1`, `server2`... | `https://riffracer.stroyco.eu` | Game servers, in order of preference (`http://` or `https://`). `server1=` (empty) means no server |
 | `network` | `offline` | `1` | Offline server when no server answers |
-| `network` | `offline_only` | `0` | `1` always plays offline |
+| `network` | `offline_only` | `0` | `1` always plays offline (if the relay cannot start, the game gets no server rather than its own) |
 | `network` | `port` | `5146` | Port of the relay on `127.0.0.1` (the next 9 are tried when it is taken) |
 | `audio` | `mono_to_stereo` | `0` | `1` hands mono FLAC and WAV songs to the game as stereo copies (needs ffmpeg, installed by the settings page) |
 
@@ -177,6 +177,7 @@ A source is used when it is complete (`[jellyfin]` with `url` and `user`, `[serv
 | `server ...: unreachable`, `no answer within 3 s` | That server did not answer at launch: the next one of the list was tried |
 | `ParseOctane.dll redirected to the relay (...), offline server` | No server answered: the game plays offline, scores stay on this PC |
 | `... is mono but ffmpeg is not installed` | Turn **Mono songs** off and on again in the settings page to install ffmpeg |
+| `relay: request refused (sent by a web page)` | A web page tried to reach the relay on `127.0.0.1`: refused, nothing to do |
 | `audio file opened by the game ...`, `the game asks for the short name of ...` | Diagnostics: how the game opens songs (at most 40 and 20 lines) |
 
 ## Uninstallation

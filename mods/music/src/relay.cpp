@@ -316,7 +316,8 @@ void fileRoute(SOCKET s, const httpd::Request& r) {
       static_cast<unsigned>(body.size()));
 }
 
-void forward(SOCKET s, const httpd::Request& r) {
+// `lookupSha`: the response is the lookup of an untagged song (see track_hash.h).
+void forward(SOCKET s, const httpd::Request& r, const std::string& lookupSha) {
   if (r.path == "/_file") return fileRoute(s, r);
   const DWORD started = GetTickCount();
   http::Request up;
@@ -331,7 +332,10 @@ void forward(SOCKET s, const httpd::Request& r) {
   std::string body;
   http::Exchange e = http::exchange(up, body, kUpstreamTimeoutMs);
   if (e.sent) {
-    if (e.contentType.find("json") != std::string::npos) body = network::rewriteFileUrls(body, g_port);
+    if (e.contentType.find("json") != std::string::npos) {
+      if (e.status == 200 && !lookupSha.empty()) body = trackhash::filterLookup(body, lookupSha);
+      body = network::rewriteFileUrls(body, g_port);
+    }
     reply(s, e.status, e.contentType, body);
   } else {
     reply(s, 502, "application/json; charset=utf-8",
@@ -375,7 +379,7 @@ int64_t nowMs() {
   return ticks / 10000 - 11644473600000LL;
 }
 
-void offline(SOCKET s, const httpd::Request& r) {
+void offline(SOCKET s, const httpd::Request& r, const std::string& lookupSha) {
   parse::HttpRequest request{r.method, r.path, r.query, r.body, ""};
   auto token = r.headers.find("x-parse-session-token");
   if (token != r.headers.end()) request.sessionToken = token->second;
@@ -384,6 +388,7 @@ void offline(SOCKET s, const httpd::Request& r) {
     Lock lock(g_offlineLock);
     response = g_offline->handle(request, nowMs());
   }
+  if (response.status == 200 && !lookupSha.empty()) response.body = trackhash::filterLookup(response.body, lookupSha);
   reply(s, response.status, response.contentType, response.body);
   log(L"relay (offline): %hs %hs -> %u", r.method.c_str(), r.path.c_str(), response.status);
 }
@@ -428,6 +433,20 @@ std::string recentAudioHash() {
   return sha;
 }
 
+// Web pages can send requests to 127.0.0.1 too. The game's requests carry no Origin header and
+// name this PC in Host; a page's carry an Origin, and a DNS-rebinding page's Host is its own
+// domain. Such requests could otherwise change the offline scores or fetch URLs (/_file).
+bool fromTheGame(const httpd::Request& r) {
+  if (r.headers.count("origin")) return false;
+  auto host = r.headers.find("host");
+  if (host == r.headers.end()) return true;  // HTTP/1.0 clients
+  std::string h;
+  for (char c : host->second) h += static_cast<char>(c >= 'A' && c <= 'Z' ? c + 32 : c);
+  const size_t colon = h.rfind(':');
+  if (colon != std::string::npos && h.find(']', colon) == std::string::npos) h.erase(colon);
+  return h == "127.0.0.1" || h == "localhost" || h == "[::1]";
+}
+
 DWORD WINAPI clientThread(void* param) {
   ReentryGuard guard;
   SOCKET s = static_cast<SOCKET>(reinterpret_cast<UINT_PTR>(param));
@@ -435,6 +454,13 @@ DWORD WINAPI clientThread(void* param) {
   setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof timeout);
   httpd::Request r;
   if (httpd::readRequest(s, r, kMaxBody) && !r.path.empty() && r.path[0] == '/') {
+    if (!fromTheGame(r)) {
+      reply(s, 403, "application/json; charset=utf-8", "{\"code\":119,\"error\":\"Forbidden.\"}");
+      log(L"relay: request refused (sent by a web page)");
+      shutdown(s, SD_SEND);
+      closesocket(s);
+      return 0;
+    }
     if (WaitForSingleObject(g_ready, kProbeTimeoutMs + 1000) != WAIT_OBJECT_0) {
       // Still choosing the server: the routing state is not published yet.
       reply(s, 503, "application/json; charset=utf-8", "{\"code\":100,\"error\":\"Relay starting, try again.\"}");
@@ -443,16 +469,19 @@ DWORD WINAPI clientThread(void* param) {
       return 0;
     }
     bool hashed = false;
-    trackhash::applyToRequest(r.method, r.path, r.query, r.body, [&]() {
+    const std::string lookupSha = trackhash::applyToRequest(r.method, r.path, r.query, r.body, [&]() {
       const std::string sha = recentAudioHash();
       hashed = !sha.empty();
       return sha;
     });
-    if (hashed) log(L"relay: AudioSha256 of the song added to %hs %hs", r.method.c_str(), r.path.c_str());
+    if (hashed) {
+      log(L"relay: AudioSha256 of the song %hs %hs %hs", lookupSha.empty() ? "added to" : "used to filter",
+          r.method.c_str(), r.path.c_str());
+    }
     if (g_choice >= 0 || g_choice == kPassThrough) {
-      forward(s, r);
+      forward(s, r, lookupSha);
     } else if (g_choice == -1 && g_offline) {
-      offline(s, r);
+      offline(s, r, lookupSha);
     } else {
       reply(s, 503, "application/json; charset=utf-8", "{\"code\":100,\"error\":\"No server available.\"}");
     }
@@ -460,6 +489,19 @@ DWORD WINAPI clientThread(void* param) {
   shutdown(s, SD_SEND);
   closesocket(s);
   return 0;
+}
+
+// The relay cannot run: the game keeps its own address, except with "always play offline",
+// where it gets an address nobody answers, so that it cannot reach a server the player chose
+// not to use (the game then plays without any server).
+void giveSlotBack() {
+  if (config().network.offlineOnly) {
+    writeSlot("http://127.0.0.1:9");
+    log(L"relay unavailable and offline play only: ParseOctane.dll in memory points to no server");
+  } else {
+    writeSlot(g_originalUrl);
+  }
+  g_slot = nullptr;
 }
 
 DWORD WINAPI acceptThread(void* listener) {
@@ -493,10 +535,7 @@ DWORD WINAPI relayThread(void*) {
       log(L"port %u taken: ParseOctane.dll in memory points to port %u", n.port, chosen);
     }
   }
-  if (g_slot && listener == INVALID_SOCKET) {
-    writeSlot(g_originalUrl);  // nobody listens: the game keeps its own address
-    g_slot = nullptr;
-  }
+  if (g_slot && listener == INVALID_SOCKET) giveSlotBack();  // nobody listens
   // Requests of the game wait for the choice (see clientThread): accept them already.
   if (listener != INVALID_SOCKET) {
     HANDLE t = CreateThread(nullptr, 0, acceptThread, reinterpret_cast<void*>(static_cast<UINT_PTR>(listener)), 0,
@@ -540,10 +579,7 @@ void start() {
   if (thread) {
     CloseHandle(thread);
   } else {
-    if (g_slot) {
-      writeSlot(g_originalUrl);  // no relay: the game keeps its own address
-      g_slot = nullptr;
-    }
+    if (g_slot) giveSlotBack();  // no relay
     SetEvent(g_ready);
   }
 }

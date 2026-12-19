@@ -508,8 +508,14 @@ $("mono-stereo").addEventListener("change", async e => {
     await api("POST", "/api/audio", { monoToStereo: e.target.checked });
     await load(false);
   } catch (err) {
-    // The switch shows what is saved (a failed request may come after the save).
-    try { await load(false); } catch (_) {}
+    // The switch shows what is saved (a failed request may come after the save). Only the
+    // audio and tools parts are taken: a change saved meanwhile elsewhere stays as it is.
+    try {
+      const fresh = await api("GET", "/api/state");
+      state.audio = fresh.audio;
+      state.tools = fresh.tools;
+      render(false);
+    } catch (_) {}
     show($("mono-status"), err.message, "error");
   }
 });

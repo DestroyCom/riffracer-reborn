@@ -1,5 +1,7 @@
 #include "track_hash.h"
 
+#include <vector>
+
 #include "json.h"
 #include "network_config.h"
 
@@ -28,65 +30,62 @@ std::string addAudioHash(const std::string& createBody, const std::string& sha) 
   return json::write(body);
 }
 
-std::string lookupWithHash(const std::string& whereJson, const std::string& sha) {
-  Value where;
+std::string filterLookup(const std::string& responseBody, const std::string& sha) {
+  Value body;
   std::string error;
-  if (sha.empty() || !json::parse(whereJson, where, error) || !needsHash(where)) return whereJson;
-  where.set(kField, Value::ofString(sha));
-  return json::write(where);
+  if (sha.empty() || !json::parse(responseBody, body, error) || !body.isObject()) return responseBody;
+  Value* results = body.find("results");
+  if (!results || !results->isArray()) return responseBody;
+  std::vector<Value> same, unhashed;
+  for (const Value& track : results->array) {
+    const Value* hash = track.isObject() ? track.find(kField) : nullptr;
+    if (!hash || hash->isNull() || (hash->isString() && hash->string.empty())) {
+      unhashed.push_back(track);
+    } else if (hash->isString() && hash->string == sha) {
+      same.push_back(track);
+    }
+  }
+  if (same.size() + unhashed.size() == results->array.size() && (same.empty() || unhashed.empty())) {
+    return responseBody;  // nothing dropped, nothing to reorder
+  }
+  same.insert(same.end(), unhashed.begin(), unhashed.end());
+  results->array = std::move(same);
+  return json::write(body);
 }
 
-void applyToRequest(const std::string& method, const std::string& path, std::string& query, std::string& body,
-                    const std::function<std::string()>& sha) {
-  if (path != "/classes/Track") return;
-  bool asked = false;
-  std::string value;
-  auto hash = [&]() -> const std::string& {
-    if (!asked) value = sha();
-    asked = true;
-    return value;
-  };
+std::string applyToRequest(const std::string& method, const std::string& path, const std::string& query,
+                           std::string& body, const std::function<std::string()>& sha) {
+  if (path != "/classes/Track") return "";
   std::string error;
+  Value where;
   if (method == "GET") {
-    std::string out;
     size_t start = 0;
-    bool changed = false;
     while (start <= query.size()) {
       size_t end = query.find('&', start);
       if (end == std::string::npos) end = query.size();
-      std::string pair = query.substr(start, end - start);
-      if (pair.rfind("where=", 0) == 0) {
-        Value where;
-        const std::string decoded = network::percentDecode(pair.substr(6), true);
-        if (json::parse(decoded, where, error) && needsHash(where) && !hash().empty()) {
-          pair = "where=" + network::percentEncode(lookupWithHash(decoded, hash()));
-          changed = true;
-        }
+      const std::string pair = query.substr(start, end - start);
+      if (pair.rfind("where=", 0) == 0 && json::parse(network::percentDecode(pair.substr(6), true), where, error) &&
+          needsHash(where)) {
+        return sha();
       }
-      out += (start ? "&" : "") + pair;
       start = end + 1;
     }
-    if (changed) query = out;
-    return;
+    return "";
   }
-  if (method != "POST") return;
+  if (method != "POST") return "";
   Value v;
-  if (!json::parse(body, v, error) || !v.isObject()) return;
+  if (!json::parse(body, v, error) || !v.isObject()) return "";
   if (v["_method"].str() == "GET") {
-    Value* where = v.find("where");
-    if (!where) return;
-    if (where->isString()) {
-      Value parsed;
-      if (!json::parse(where->string, parsed, error) || !needsHash(parsed) || hash().empty()) return;
-      *where = Value::ofString(lookupWithHash(where->string, hash()));
-    } else {
-      if (!needsHash(*where) || hash().empty()) return;
-      where->set(kField, Value::ofString(hash()));
-    }
-    body = json::write(v);
-    return;
+    const Value* w = v.find("where");
+    if (!w) return "";
+    if (w->isString()) return json::parse(w->string, where, error) && needsHash(where) ? sha() : "";
+    return needsHash(*w) ? sha() : "";
   }
-  if (!v.find(kField) && !hash().empty()) body = addAudioHash(body, hash());
+  if (!v.find(kField)) {
+    const std::string value = sha();
+    if (!value.empty()) body = addAudioHash(body, value);
+  }
+  return "";
 }
 
 }  // namespace mod::trackhash

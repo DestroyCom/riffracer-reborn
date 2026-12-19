@@ -611,6 +611,9 @@ int main(int argc, char** argv) {
       if (version.status != 200) Sleep(100);
     }
     CHECK(version.status == 200, "loaded first: the relay answers (%d)", version.status);
+    // A DNS-rebinding web page reaches the relay under its own domain name: refused.
+    const int rebound = httpTo(5146, "GET", "/classes/Version", "", false, "rebind.example:5146").status;
+    CHECK(rebound == 403, "relay: request for another host name refused (%d)", rebound);
     CHECK(has(readFile(dir + L"riffracer-reborn.log"), "replaced in memory"), "loaded first: said in the log");
     printf("%d failure(s)\n", g_failures);
     if (g_ci && g_failures) printf("::error title=%d failed check(s)::%s\n", g_failures, g_failed.c_str() + 3);

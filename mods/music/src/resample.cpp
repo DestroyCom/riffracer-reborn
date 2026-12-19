@@ -91,7 +91,12 @@ std::optional<std::wstring> stereoCopy(const std::wstring& path) {
   mix(&info.nFileIndexLow, sizeof info.nFileIndexLow);
   mix(&info.nFileSizeHigh, sizeof info.nFileSizeHigh);
   mix(&info.nFileSizeLow, sizeof info.nFileSizeLow);
-  const bool inCache = lower(plainPath(path)).rfind(lower(config().cacheDir), 0) == 0;
+  // Resolved first: "<cache>\..\song.wav" is not in the cache.
+  wchar_t resolved[MAX_PATH * 2];
+  const std::wstring plain = plainPath(path);
+  const DWORD n = GetFullPathNameW(plain.c_str(), MAX_PATH * 2, resolved, nullptr);
+  const std::wstring full = n > 0 && n < MAX_PATH * 2 ? std::wstring(resolved, n) : plain;
+  const bool inCache = lower(full).rfind(lower(config().cacheDir), 0) == 0;
   mix(inCache ? &info.ftCreationTime : &info.ftLastWriteTime, sizeof info.ftLastWriteTime);
   wchar_t hex[17];
   swprintf(hex, 17, L"%016llx", static_cast<unsigned long long>(key));
