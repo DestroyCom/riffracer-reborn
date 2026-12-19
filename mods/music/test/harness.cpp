@@ -895,6 +895,26 @@ int main(int argc, char** argv) {
     CHECK(readFile(dir + L"riffracer-reborn-tools\\fake-ytdlp.log").find("[-ac] [2]") != std::string::npos,
           "mono to stereo: ffmpeg asked for 2 channels");
     CHECK(firstBytesOf(flac).rfind("STEREO:fLaC", 0) == 0, "mono to stereo: copy opened again from the cache");
+    // The same song opened by other names (\\?\ prefix, slashes) reuses that one copy.
+    {
+      std::wstring slashes = flac;
+      for (wchar_t& c : slashes) {
+        if (c == L'\\') c = L'/';
+      }
+      CHECK(firstBytesOf(L"\\\\?\\" + flac).rfind("STEREO:fLaC", 0) == 0,
+            "mono to stereo: opened with the \\\\?\\ prefix, stereo copy");
+      CHECK(firstBytesOf(slashes).rfind("STEREO:fLaC", 0) == 0, "mono to stereo: opened with slashes, stereo copy");
+      int copies = 0;
+      WIN32_FIND_DATAW data;
+      HANDLE find = FindFirstFileW((dir + L"riffracer-reborn-cache\\stereo-*").c_str(), &data);
+      if (find != INVALID_HANDLE_VALUE) {
+        do {
+          ++copies;
+        } while (FindNextFileW(find, &data));
+        FindClose(find);
+      }
+      CHECK(copies == 1, "mono to stereo: one copy whatever the name the song is opened by (%d)", copies);
+    }
     CHECK(firstBytesOf(writeFlac(dir, L"HiRes.flac", 2)).rfind("fLaC", 0) == 0,
           "mono to stereo: 96 kHz stereo FLAC opened as is");
     // The game opens the songs of a local folder by their 8.3 names (SONG~1.FLA), in ANSI.

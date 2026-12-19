@@ -29,6 +29,17 @@ std::wstring extensionOf(const std::wstring& path) {
 
 std::wstring fileName(const std::wstring& path) { return path.substr(path.find_last_of(L"\\/") + 1); }
 
+// The path without its \\?\ or \??\ prefix and with backslashes only, as the cache folder is
+// written: the game opens the same song by several such names.
+std::wstring plainPath(std::wstring path) {
+  for (wchar_t& c : path) {
+    if (c == L'/') c = L'\\';
+  }
+  if (path.rfind(L"\\\\?\\UNC\\", 0) == 0 || path.rfind(L"\\??\\UNC\\", 0) == 0) return L"\\\\" + path.substr(8);
+  if (path.rfind(L"\\\\?\\", 0) == 0 || path.rfind(L"\\??\\", 0) == 0) return path.substr(4);
+  return path;
+}
+
 }  // namespace
 
 bool mayBeMono(const wchar_t* name) {
@@ -67,17 +78,20 @@ std::optional<std::wstring> stereoCopy(const std::wstring& path) {
         fileName(path).c_str());
     return std::nullopt;
   }
-  // One copy per file version: path, size and write time; for songs of the cache, whose write
-  // time is refreshed at each opening (most recently played), the creation time instead.
+  // One copy per file version: the file itself (volume and file index, the same whatever name
+  // it is opened by: \\?\ prefix, slashes, 8.3 names, links), its size and its write time; for
+  // songs of the cache, whose write time is refreshed at each opening (most recently played),
+  // the creation time instead.
   uint64_t key = 1469598103934665603ull;
   auto mix = [&](const void* data, size_t size) {
     for (size_t i = 0; i < size; ++i) key = (key ^ static_cast<const unsigned char*>(data)[i]) * 1099511628211ull;
   };
-  const std::wstring lowered = lower(path);
-  mix(lowered.data(), lowered.size() * sizeof(wchar_t));
+  mix(&info.dwVolumeSerialNumber, sizeof info.dwVolumeSerialNumber);
+  mix(&info.nFileIndexHigh, sizeof info.nFileIndexHigh);
+  mix(&info.nFileIndexLow, sizeof info.nFileIndexLow);
   mix(&info.nFileSizeHigh, sizeof info.nFileSizeHigh);
   mix(&info.nFileSizeLow, sizeof info.nFileSizeLow);
-  const bool inCache = lowered.rfind(lower(config().cacheDir), 0) == 0;
+  const bool inCache = lower(plainPath(path)).rfind(lower(config().cacheDir), 0) == 0;
   mix(inCache ? &info.ftCreationTime : &info.ftLastWriteTime, sizeof info.ftLastWriteTime);
   wchar_t hex[17];
   swprintf(hex, 17, L"%016llx", static_cast<unsigned long long>(key));

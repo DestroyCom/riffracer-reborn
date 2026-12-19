@@ -9,8 +9,9 @@
 namespace mod::audio {
 
 // For a mono FLAC or WAV file, when the option is on and ffmpeg is installed: a stereo copy
-// in the cache (riffracer-reborn-cache\stereo-<key>.<ext>, made once per file version with
-// "ffmpeg -i <in> -ac 2 <out>", same sample rate). Nothing for any other file, or when the
+// in the cache (riffracer-reborn-cache\stereo-<key>.<ext>, made once per file version, whatever
+// name the file is opened by, with "ffmpeg -i <in> -ac 2 <out>", same sample rate). Nothing for
+// any other file, or when the
 // conversion fails (logged): the game then opens the original. Blocks while converting.
 std::optional<std::wstring> stereoCopy(const std::wstring& path);
 
