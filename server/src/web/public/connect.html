@@ -395,9 +395,13 @@ function dropzoneMessage(zone) {
   }
 }
 
+const reriffIni = document.getElementById("reriff-ini");
+
 function render() {
   const url = currentUrl();
   const urlCode = urlErrorCode(url);
+  // ReRiff has no 31-character limit: a long but valid address is shown as typed.
+  reriffIni.textContent = `[server]\nexternal_url = ${!urlCode || urlCode === "url-too-long" ? url : defaultUrl}\n`;
 
   // Address field
   urlInput.setAttribute("aria-invalid", String(Boolean(urlCode)));
@@ -569,7 +573,6 @@ downloadBtn.addEventListener("click", () => {
 });
 
 urlInput.value = defaultUrl;
-document.getElementById("reriff-ini").textContent = `[server]\nexternal_url = ${defaultUrl}\n`;
 
 const i18n = setupI18n(STRINGS, {
   onChange(_lang, translate) {

@@ -271,3 +271,18 @@ test("include follows dotted paths and never exposes private user fields", async
   assert.equal(included.className, "_User");
   assert.ok(!Object.keys(included).some((k) => k.startsWith("_") && k !== "__type"));
 });
+
+test("include expands arrays of pointers and rejects oversized paths", async () => {
+  const a = await create("Track", { SongName: "Array A" });
+  const b = await create("Track", { SongName: "Array B" });
+  const ptr = (objectId: string) => ({ __type: "Pointer", className: "Track", objectId });
+  await create("Playlist", { Name: "include-array", Tracks: [ptr(a.objectId), ptr("nope"), ptr(b.objectId)] });
+  const { results } = await query("Playlist", { where: { Name: "include-array" }, include: "Tracks" });
+  const tracks = results[0].Tracks as Record<string, unknown>[];
+  assert.deepEqual(tracks.map((t) => t.SongName ?? t.__type), ["Array A", "Pointer", "Array B"]);
+
+  const deep = await app.inject({ url: `/classes/Playlist?include=${Array(6).fill("Next").join(".")}` });
+  assert.equal(deep.statusCode, 400);
+  const many = await app.inject({ url: `/classes/Playlist?include=${Array.from({ length: 11 }, (_, i) => `F${i}`).join(",")}` });
+  assert.equal(many.statusCode, 400);
+});

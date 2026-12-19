@@ -219,33 +219,51 @@ export const parseModule: ServerModule = {
 
     /**
      * Parse "include": pointers named by the comma-separated paths ("Track", "Profile.User")
-     * are replaced by the objects they point to, as riffapi-local-extended does.
-     * A pointer to a missing object is left as is.
+     * are replaced by the objects they point to, as riffapi-local-extended does. Arrays of
+     * pointers are expanded element by element. A pointer to a missing object is left as is.
+     * Paths are bounded (MAX_INCLUDE_PATHS paths of MAX_INCLUDE_DEPTH fields at most): each
+     * level costs a database lookup per object.
      */
-    const includePointers = (object: ParseObject, include: unknown): ParseObject => {
-      if (typeof include !== "string" || !include) return object;
-      const expand = (value: unknown, path: string[]): unknown => {
-        if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-        const record = value as Record<string, unknown>;
-        const [field, ...rest] = path;
-        let target = record[field];
-        if (target && typeof target === "object" && !Array.isArray(target)) {
-          const pointer = target as Record<string, unknown>;
-          if (pointer.__type === "Pointer" && typeof pointer.className === "string" && typeof pointer.objectId === "string") {
-            const referenced = store.get(className(pointer.className), pointer.objectId);
-            if (referenced) target = { __type: "Object", className: pointer.className, ...visible(referenced) };
-          }
-        }
-        if (rest.length) target = expand(target, rest);
-        return target === record[field] ? record : { ...record, [field]: target };
-      };
+    const MAX_INCLUDE_PATHS = 10;
+    const MAX_INCLUDE_DEPTH = 5;
+    const includePaths = (include: unknown): string[][] => {
+      if (typeof include !== "string" || !include) return [];
+      const paths = include.split(",").map((p) => p.trim()).filter(Boolean).map((p) => p.split("."));
+      if (paths.length > MAX_INCLUDE_PATHS || paths.some((p) => p.length > MAX_INCLUDE_DEPTH || p.some((f) => !f))) {
+        throw new QueryError(`invalid include: at most ${MAX_INCLUDE_PATHS} paths of ${MAX_INCLUDE_DEPTH} fields`);
+      }
+      return paths;
+    };
+    const resolve = (value: unknown): unknown => {
+      if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+      const pointer = value as Record<string, unknown>;
+      if (pointer.__type !== "Pointer" || typeof pointer.className !== "string" || typeof pointer.objectId !== "string") return value;
+      const referenced = store.get(className(pointer.className), pointer.objectId);
+      return referenced ? { __type: "Object", className: pointer.className, ...visible(referenced) } : value;
+    };
+    const expand = (value: unknown, path: string[], depth: number): unknown => {
+      if (Array.isArray(value)) {
+        const items = value.map((item) => expand(item, path, depth));
+        return items.every((item, i) => item === value[i]) ? value : items;
+      }
+      if (!value || typeof value !== "object") return value;
+      const record = value as Record<string, unknown>;
+      const field = path[depth];
+      const current = record[field];
+      let target = Array.isArray(current) ? current.map(resolve) : resolve(current);
+      if (Array.isArray(target) && Array.isArray(current) && target.every((t, i) => t === current[i])) target = current;
+      if (depth + 1 < path.length) target = expand(target, path, depth + 1);
+      return target === current ? record : { ...record, [field]: target };
+    };
+    const includePointers = (object: ParseObject, paths: string[][]): ParseObject => {
       let out: unknown = object;
-      for (const path of include.split(",").map((p) => p.trim()).filter(Boolean)) out = expand(out, path.split("."));
+      for (const path of paths) out = expand(out, path, 0);
       return out as ParseObject;
     };
 
     const findObjects = (cls: string, q: Record<string, unknown>) => {
       if (FIXED_CLASSES.has(cls)) return fixed[cls];
+      const paths = includePaths(q.include);
       const result = find(store.all(cls), {
         where: parseJsonParam(q.where, "where"),
         order: typeof q.order === "string" ? q.order : undefined,
@@ -254,7 +272,7 @@ export const parseModule: ServerModule = {
         keys: typeof q.keys === "string" ? q.keys : undefined,
         count: q.count === 1 || q.count === "1" || q.count === true || q.count === "true",
       });
-      return { ...result, results: result.results.map((o) => includePointers(visible(o), q.include)) };
+      return { ...result, results: result.results.map((o) => includePointers(visible(o), paths)) };
     };
 
     const createObject = (cls: string, body: Record<string, unknown>, req: FastifyRequest) => {
@@ -314,7 +332,7 @@ export const parseModule: ServerModule = {
       handle(async (req: ClassReq) => {
         const object = store.get(cls(req), req.params.id);
         if (!object) throw notFound();
-        return includePointers(visible(object), req.query.include);
+        return includePointers(visible(object), includePaths(req.query.include));
       });
     app.get("/classes/:className/:id", getRoute((req) => className(req.params.className)));
     app.get("/users/:id", getRoute(() => USER_CLASS));
