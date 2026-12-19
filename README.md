@@ -36,6 +36,7 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 | Leaderboards (stored scores, daily and weekly charts, `/leaderboards` page) | Experimental |
 | Shared tracks (reused by every player, `/tracks` page) | Experimental |
 | Player profiles (`/players/<id>` page: level, car, records, created tracks) | Experimental |
+| Weekly public backups on the Internet Archive (open data, CC0) | Opt-in ([Backups](#public-backups-internet-archive)) |
 
 ## Mods without this server
 
@@ -111,7 +112,34 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | `MUSIC_TOKEN` | *(unset)* | Secret required to use the music shared by the server. Required when a music source is configured |
 | `JELLYFIN_URL`, `JELLYFIN_API_KEY`, `JELLYFIN_USER` | *(unset)* | Optional: Jellyfin library shared with the players, see [mods/music](mods/music#shared-music-server-hosts). Players connect their own Jellyfin in the mod configuration, without the server |
 
+| `IA_ACCESS_KEY`, `IA_SECRET_KEY` | *(unset)* | Enables the [public backups](#public-backups-internet-archive): Internet Archive S3 keys, from <https://archive.org/account/s3.php> |
+| `IA_ITEM` | `riffracer-reborn-database` | Internet Archive item receiving the backups (identifiers are unique on archive.org: self-hosted servers choose their own) |
+| `IA_COLLECTION` | *(unset)* | Collection of the item. Unset: chosen by archive.org |
+| `BACKUP_INTERVAL_DAYS` | `7` | Days between two backups |
+| `BACKUP_HOUR` | `4` | Hour of the day (server time, `TZ`) of the backups |
+
 Requests that the server does not handle yet are logged as `unhandled route`. These logs document what the game expects.
+
+### Public backups (Internet Archive)
+
+With `IA_ACCESS_KEY` and `IA_SECRET_KEY`, the server publishes a backup of its game data every week on the Internet Archive, so that the scores, tracks and ghosts of the community are never lost and anyone can reuse them (CC0). The `/leaderboards` page links to the item.
+
+Each backup is a folder of the item, named after its UTC date and time (`2026-12-20_0400/`):
+
+- `database.json.gz`: every track, score, player profile (`Profile_Steam`), ghost (`ghost_v18`) and uploaded file record (`FileData`);
+- `files.tar.gz`: the ghost and track files uploaded by the game since the previous backup. Each `FileData` names the archive holding its file (`data.archive`).
+
+Never published: accounts (`_User`: login names, password hashes, sessions), server settings, the server's internal table (it holds the secret of the opaque player ids) and any other class. Online account ids (Steam ids) are replaced by the opaque player id of the website (`/players/<id>`), in fields, file names and inside ghost files. Player names (in-game aliases) are public and kept.
+
+Check what would be published, without uploading anything, then publish a backup right away:
+
+```sh
+docker exec riffracer-reborn node dist/backup/cli.js --out /tmp/backup-preview
+docker cp riffracer-reborn:/tmp/backup-preview ./backup-preview
+docker exec riffracer-reborn node dist/backup/cli.js --upload
+```
+
+From a clone: `npm run backup -w server -- --out <dir>` (or `-- --upload`), with `DATA_DIR` pointing at the data.
 
 ### Reverse proxy: plain HTTP required
 

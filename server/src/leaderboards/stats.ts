@@ -1,5 +1,5 @@
-import { createHmac } from "node:crypto";
-import type { ParseObject } from "../store.js";
+import { createHmac, randomBytes } from "node:crypto";
+import type { ParseObject, Store } from "../store.js";
 
 /**
  * Leaderboards computed from the objects stored by the game:
@@ -72,6 +72,21 @@ export function ownerOf(v: unknown): string {
   return typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
 }
 
+/** Opaque public id of a player, derived from the online account id with the server secret. */
+export function opaquePlayerId(secret: string, owner: string): string {
+  return createHmac("sha256", secret).update(owner).digest("base64url").slice(0, 12);
+}
+
+/** Server secret of the opaque player ids (kept in the store meta table, never published). */
+export function playersSecret(store: Store): string {
+  let secret = store.getMeta("players.secret");
+  if (!secret) {
+    secret = randomBytes(32).toString("hex");
+    store.setMeta("players.secret", secret);
+  }
+  return secret;
+}
+
 export class Leaderboards {
   private readonly tracks = new Map<string, ParseObject>();
   /** Best score of each player on each track, sorted by score (rank order). */
@@ -131,7 +146,7 @@ export class Leaderboards {
 
   /** Opaque public id of a player, derived from the online account id. */
   playerId(owner: string): string {
-    return createHmac("sha256", this.secret).update(owner).digest("base64url").slice(0, 12);
+    return opaquePlayerId(this.secret, owner);
   }
 
   summary(t: ParseObject): TrackSummary {

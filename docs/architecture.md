@@ -32,6 +32,7 @@ The server is split into **modules** (`server/src/<module>/index.ts`). Each modu
 | `leaderboards` | Read-only JSON API for the website (`/api/leaderboards`, `/api/players/:id`), computed from the stored scores, tracks, game profiles and ghosts. Game constants (cars, paints, driver levels) are in `game-data.ts` |
 | `web` | Website: project page (`/`), `ParseOctane.dll` patcher (`/connect`), mods (`/mods`), tracks (`/tracks`), leaderboards (`/leaderboards`), player profiles (`/players/<id>`) |
 | `music` | Optional library shared with the players of the music mod (`/music/list`, `/music/file`); players connect their own Jellyfin directly from the mod |
+| `backup` | Optional weekly public backups of the game data on the Internet Archive (`server/src/backup`, `GET /api/backup`), enabled by `IA_ACCESS_KEY` / `IA_SECRET_KEY` |
 
 ### Adding a module
 
