@@ -75,6 +75,17 @@ export class Store {
     return object;
   }
 
+  /**
+   * Inserts an object that comes from another server, keeping its objectId and dates.
+   * Returns false when an object with this id already exists (it is left unchanged).
+   */
+  importObject(className: string, object: ParseObject): boolean {
+    const result = this.db
+      .prepare("INSERT OR IGNORE INTO objects (class, id, data) VALUES (?, ?, ?)")
+      .run(className, object.objectId, JSON.stringify(object));
+    return Number(result.changes) > 0;
+  }
+
   /** Replaces a stored object (updatedAt is refreshed). */
   save(className: string, object: ParseObject): ParseObject {
     const saved = { ...object, updatedAt: new Date().toISOString() };
