@@ -286,3 +286,18 @@ test("include expands arrays of pointers and rejects oversized paths", async () 
   const many = await app.inject({ url: `/classes/Playlist?include=${Array.from({ length: 11 }, (_, i) => `F${i}`).join(",")}` });
   assert.equal(many.statusCode, 400);
 });
+
+test("include stops when pointer arrays fan out too much", async () => {
+  const loop = await create("Loop", { Name: "include-cycle" });
+  const self = { __type: "Pointer", className: "Loop", objectId: loop.objectId };
+  const put = await app.inject({
+    method: "PUT", url: `/classes/Loop/${loop.objectId}`, headers: json,
+    payload: JSON.stringify({ Next: Array(100).fill(self) }),
+  });
+  assert.equal(put.statusCode, 200, put.body);
+  const res = await app.inject({ url: `/classes/Loop?include=Next.Next.Next.Next.Next` });
+  assert.equal(res.statusCode, 400);
+  assert.match(res.json().error, /too many/);
+  assert.equal((await app.inject({ url: `/classes/Loop/${loop.objectId}?include=Next.Next.Next` })).statusCode, 400);
+  assert.equal((await app.inject({ url: `/classes/Loop?include=Next` })).statusCode, 200);
+});
