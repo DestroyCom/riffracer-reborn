@@ -104,7 +104,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | `NEWS_MESSAGE` | *(built-in)* | Text of the in-game news panel, for every language. ASCII only, `\n` between lines, 3 lines of 40 characters at most |
 | `NEWS_TITLE_<LANG>`, `NEWS_MESSAGE_<LANG>` | *(unset)* | Per-language overrides, `<LANG>` among `EN`, `FR`, `DE`, `ES`, `IT`, `RU` |
 | `TRACK_CONVERSION_COST` | `300` | Coin cost of a track conversion |
-| `DATA_DIR` | `/app/server/data` in the image, `data` otherwise | Database (`parse.sqlite`) and uploaded files (ghosts). Mount a volume on it |
+| `DATA_DIR` | `/app/server/data` in the image, `data` otherwise | Database (`parse.sqlite`), uploaded files (ghosts) and server identity (`server-id`). Mount a volume on it |
 | `PUBLIC_URL` | *(empty)* | Address suggested by the `/connect` page, and base of the absolute URLs of link previews (`og:image`, `og:url`). When empty, derived from the address used to open the page (`X-Forwarded-Proto` / `X-Forwarded-Host` behind a reverse proxy) |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`... |
 | `LOG_BODIES` | `false` | `true` logs the body of game requests (binary uploads are logged as their size) |
@@ -152,6 +152,10 @@ npm run patch-dll -- "/path/to/Riff Racer/ParseOctane.dll" http://riff.example.c
 - no path and no trailing `/`: `http://host` or `http://host:port`.
 
 The original DLL, the hobune and riffapi-local versions, and already patched files are recognised. Steam file verification and game updates restore the original file; the procedure then has to be repeated.
+
+### With ReRiff
+
+[ReRiff](https://github.com/Aftonstjarna/ReRiff) players do not patch the DLL: they enter the server address as the primary server in the ReRiff settings, or in the `server.ini` file of the game folder (`[server]` section, `external_url = http://riff.example.com`). ReRiff probes `/classes/Version` and identifies each server by a fixed UUID: this server creates it once in `DATA_DIR/server-id` and sends it as `Version.ServerID` and in the `X-ReRiff-Server-ID` header. Keep this file in backups: a new identity makes ReRiff treat the server as a new one. ReRiff's online progression (`/reriff/progression`) and song catalog (`/reriff/songs/register`) are not implemented; ReRiff then keeps progression local.
 
 ## Development
 

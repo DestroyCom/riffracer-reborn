@@ -148,6 +148,18 @@
     </div>
   </section>
 
+  <section class="section" aria-labelledby="reriff-title">
+    <h2 class="section-title" id="reriff-title" data-i18n="reriff.title">With ReRiff</h2>
+    <p class="prose" data-i18n-html="reriff.text"><a href="https://github.com/Aftonstjarna/ReRiff">ReRiff</a> players do not patch <code class="inline-code">ParseOctane.dll</code>: ReRiff manages it. Enter this server's address as the primary server in the ReRiff settings, or in the <code class="inline-code">server.ini</code> file of the game folder:</p>
+    <div class="code">
+      <div class="code__bar">
+        <span class="eyebrow">server.ini</span>
+      </div>
+      <pre><code id="reriff-ini"></code></pre>
+    </div>
+    <p class="small" data-i18n="reriff.note">Scores and ghosts are shared with the other players of this server. ReRiff's online progression is not available on this server: ReRiff keeps it on your computer.</p>
+  </section>
+
   <section class="section" aria-labelledby="faq-title">
     <h2 class="section-title" id="faq-title" data-i18n="faq.title">Questions</h2>
     <div class="faq">
@@ -230,6 +242,9 @@ const STRINGS = {
     "next.community.title": "<a href=\"/tracks\">Tracks</a> and <a href=\"/leaderboards\">leaderboards</a>",
     "next.community.text": "Tracks converted by the players and the best scores of this server.",
     "next.mods": "Install the music mod",
+    "reriff.title": "With ReRiff",
+    "reriff.text": "<a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a> players do not patch <code class=\"inline-code\">ParseOctane.dll</code>: ReRiff manages it. Enter this server's address as the primary server in the ReRiff settings, or in the <code class=\"inline-code\">server.ini</code> file of the game folder:",
+    "reriff.note": "Scores and ghosts are shared with the other players of this server. ReRiff's online progression is not available on this server: ReRiff keeps it on your computer.",
     "faq.title": "Questions",
     "faq.q1": "The game connects to the old server again",
     "faq.a1": "Steam file verification and game updates restore the original <code>ParseOctane.dll</code>. The procedure has to be repeated.",
@@ -287,6 +302,9 @@ const STRINGS = {
     "next.community.title": "<a href=\"/tracks\">Pistes</a> et <a href=\"/leaderboards\">classements</a>",
     "next.community.text": "Les pistes converties par les joueurs et les meilleurs scores de ce serveur.",
     "next.mods": "Installer le mod musique",
+    "reriff.title": "Avec ReRiff",
+    "reriff.text": "Les joueurs de <a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a> ne modifient pas <code class=\"inline-code\">ParseOctane.dll</code> : ReRiff s’en charge. Indiquez l’adresse de ce serveur comme serveur principal dans les réglages de ReRiff, ou dans le fichier <code class=\"inline-code\">server.ini</code> du dossier du jeu :",
+    "reriff.note": "Les scores et les fantômes sont partagés avec les autres joueurs de ce serveur. La progression en ligne de ReRiff n’est pas disponible sur ce serveur : ReRiff la garde sur votre ordinateur.",
     "faq.title": "Questions",
     "faq.q1": "Le jeu se connecte de nouveau à l’ancien serveur",
     "faq.a1": "La vérification des fichiers Steam et les mises à jour du jeu restaurent le <code>ParseOctane.dll</code> d’origine. La procédure est à refaire.",
@@ -548,6 +566,7 @@ downloadBtn.addEventListener("click", () => {
 });
 
 urlInput.value = defaultUrl;
+document.getElementById("reriff-ini").textContent = `[server]\nexternal_url = ${defaultUrl}\n`;
 
 const i18n = setupI18n(STRINGS, {
   onChange(_lang, translate) {

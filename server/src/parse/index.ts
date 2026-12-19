@@ -5,6 +5,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { ServerModule } from "../module.js";
 import { resetPlayCounters } from "./counters.js";
 import { applyUpdate, find, QueryError } from "./query.js";
+import { serverId } from "./identity.js";
 import { buildClassResponses } from "./responses.js";
 import { gameStore, newObjectId, type ParseObject } from "../store.js";
 
@@ -86,8 +87,13 @@ export const parseModule: ServerModule = {
   name: "parse",
 
   register(app, config) {
-    const fixed = buildClassResponses(config.parse);
     const dataDir = config.parse.dataDir;
+    const identity = serverId(dataDir);
+    const fixed = buildClassResponses(config.parse, identity);
+    // ReRiff clients record which server answered (legacy servers send no header).
+    app.addHook("onSend", async (_req, reply) => {
+      reply.header("X-ReRiff-Server-ID", identity);
+    });
     const filesDir = join(dataDir, "files");
     mkdirSync(filesDir, { recursive: true });
     const store = gameStore(app, config);
