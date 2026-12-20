@@ -3,6 +3,7 @@ import { createReadStream, existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { ServerModule } from "../module.js";
+import { ArchiveImporter } from "./archive.js";
 import { resetPlayCounters } from "./counters.js";
 import { applyUpdate, find, QueryError } from "./query.js";
 import { serverId } from "./identity.js";
@@ -19,11 +20,15 @@ import { gameStore, newObjectId, type ParseObject } from "../store.js";
  * Supported: /classes (find, get, create, update, delete), /batch, /users, /login,
  * /logout, /files, /events, with where/order/limit/skip/count/keys/include.
  * Object ACLs are not enforced.
+ *
+ * Unless ARCHIVE_IMPORT=false, a Track query or get that finds nothing imports the song and
+ * its scores from the archive of the original servers first (archive.ts).
  */
 
 /** Classes answered by the server configuration instead of the store. */
 const FIXED_CLASSES = new Set(["Configuration", "Version", "News"]);
 const USER_CLASS = "_User";
+const TRACK_CLASS = "Track";
 
 class ParseError extends Error {
   constructor(
@@ -84,6 +89,12 @@ function safeFileName(name: string): string {
   return name.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 100) || "file";
 }
 
+declare module "fastify" {
+  interface FastifyInstance {
+    archiveImporter?: ArchiveImporter;
+  }
+}
+
 export const parseModule: ServerModule = {
   name: "parse",
 
@@ -107,6 +118,13 @@ export const parseModule: ServerModule = {
     const timer = setInterval(resetCounters, 60_000);
     timer.unref();
     app.addHook("onClose", async () => clearInterval(timer));
+    const archive = config.parse.archive.enabled ? new ArchiveImporter(store, config.parse.archive, app.log) : undefined;
+    if (archive) {
+      app.log.info({ archive: config.parse.archive.url }, "on-demand import from the archive enabled");
+      app.decorate("archiveImporter", archive);
+      // Imports still running write to the store: wait for them before it closes.
+      app.addHook("onClose", async () => archive.idle());
+    }
 
     const send = (reply: FastifyReply, status: number, payload: unknown) =>
       reply.code(status).type("application/json; charset=utf-8").send(payload);
@@ -269,18 +287,24 @@ export const parseModule: ServerModule = {
       return out as ParseObject;
     };
 
-    const findObjects = (cls: string, q: Record<string, unknown>) => {
+    const findObjects = async (cls: string, q: Record<string, unknown>) => {
       if (FIXED_CLASSES.has(cls)) return fixed[cls];
       const paths = includePaths(q.include);
       const budget: Budget = { lookups: 0, seen: new Map() };
-      const result = find(store.all(cls), {
-        where: parseJsonParam(q.where, "where"),
+      const where = parseJsonParam(q.where, "where");
+      const options = {
+        where,
         order: typeof q.order === "string" ? q.order : undefined,
         limit: q.limit !== undefined ? Number(q.limit) : undefined,
         skip: q.skip !== undefined ? Number(q.skip) : undefined,
         keys: typeof q.keys === "string" ? q.keys : undefined,
         count: q.count === 1 || q.count === "1" || q.count === true || q.count === "true",
-      });
+      };
+      let result = find(store.all(cls), options);
+      const nothing = !(result.count ?? result.results.length);
+      if (archive && cls === TRACK_CLASS && nothing && (await archive.lookup(where))) {
+        result = find(store.all(cls), options);
+      }
       return { ...result, results: result.results.map((o) => includePointers(visible(o), paths, budget)) };
     };
 
@@ -339,7 +363,11 @@ export const parseModule: ServerModule = {
 
     const getRoute = (cls: (req: ClassReq) => string) =>
       handle(async (req: ClassReq) => {
-        const object = store.get(cls(req), req.params.id);
+        const name = cls(req);
+        let object = store.get(name, req.params.id);
+        if (!object && archive && name === TRACK_CLASS && (await archive.lookup({ objectId: req.params.id }))) {
+          object = store.get(name, req.params.id);
+        }
         if (!object) throw notFound();
         return includePointers(visible(object), includePaths(req.query.include));
       });
