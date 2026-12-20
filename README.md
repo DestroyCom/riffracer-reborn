@@ -13,6 +13,8 @@ The server started from [riffapi-local](https://github.com/rebane2001/riffapi-lo
 
 Song analysis and track generation run inside the game. No audio file is sent to the server.
 
+When the official servers shut down, every score, track and ghost was lost with them. This time the data belongs to the community: the server publishes a [weekly public backup](#public-backups-internet-archive) of its tracks, scores, player profiles and ghosts on the Internet Archive, open to everyone and free to reuse (CC0), with no account, password or Steam id in it.
+
 Unofficial community project, not affiliated with the publisher of Riff Racer.
 
 ## Repository layout
