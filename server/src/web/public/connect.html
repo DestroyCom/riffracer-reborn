@@ -59,6 +59,7 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
       <span data-i18n-html="intro.mod">With the <a href="/mods">music mod</a>, no patch is needed: the mod connects the game to the servers of its list (in <code class="inline-code">R:\Settings</code>; the main Riff Racer Reborn server by default), and plays offline when none answers.</span>
     </p>
+    <p class="small" data-i18n-html="intro.reriff">Using <a href="https://github.com/Aftonstjarna/ReRiff">ReRiff</a>? No need to patch <code class="inline-code">ParseOctane.dll</code>: <a href="#reriff-title">see “With ReRiff”</a>.</p>
   </header>
 
   <ol class="steps">
@@ -132,12 +133,12 @@
     <p class="prose" data-i18n="next.text">Start the game and race on a song of your computer: the server converts it into a track. To race on more music, add the music mod.</p>
     <ul class="features features--fit">
       <li class="feature">
-        <span class="badge badge--progress" data-i18n="next.experimental">Experimental</span>
+        <span class="badge badge--available" data-i18n="next.available">Available</span>
         <h3 class="feature__title" data-i18n-html="next.jellyfin.title"><a href="/mods">Your Jellyfin library</a></h3>
         <p class="feature__text" data-i18n="next.jellyfin.text">Your own music server, browsed from the in-game file browser.</p>
       </li>
       <li class="feature">
-        <span class="badge badge--progress" data-i18n="next.experimental">Experimental</span>
+        <span class="badge badge--available" data-i18n="next.available">Available</span>
         <h3 class="feature__title" data-i18n-html="next.youtube.title"><a href="/mods">YouTube</a></h3>
         <p class="feature__text" data-i18n="next.youtube.text">Search YouTube or paste a link, then race on the songs. Optional, off by default.</p>
       </li>
@@ -150,6 +151,18 @@
     <div>
       <a class="btn btn--outline" href="/mods" data-i18n="next.mods">Install the music mod</a>
     </div>
+  </section>
+
+  <section class="section" aria-labelledby="reriff-title">
+    <h2 class="section-title" id="reriff-title" data-i18n="reriff.title">With ReRiff</h2>
+    <p class="prose" data-i18n-html="reriff.text"><a href="https://github.com/Aftonstjarna/ReRiff">ReRiff</a> players do not patch <code class="inline-code">ParseOctane.dll</code>: ReRiff manages it. Enter this server's address as the primary server in the ReRiff settings, or in the <code class="inline-code">server.ini</code> file of the game folder:</p>
+    <div class="code">
+      <div class="code__bar">
+        <span class="eyebrow">server.ini</span>
+      </div>
+      <pre><code id="reriff-ini"></code></pre>
+    </div>
+    <p class="small" data-i18n="reriff.note">Scores and ghosts are shared with the other players of this server. ReRiff's online progression is not available on this server: ReRiff keeps it on your computer.</p>
   </section>
 
   <section class="section" aria-labelledby="faq-title">
@@ -199,6 +212,7 @@ const STRINGS = {
     "intro.title": "Connect the game",
     "intro.mod": "With the <a href=\"/mods\">music mod</a>, no patch is needed: the mod connects the game to the servers of its list (in <code class=\"inline-code\">R:\\Settings</code>; the main Riff Racer Reborn server by default), and plays offline when none answers.",
     "intro.text": "The official Riff Racer servers are closed. Without a server, the game no longer converts songs into tracks. This page patches <code class=\"inline-code\">ParseOctane.dll</code> so that the game connects to this server instead.",
+    "intro.reriff": "Using <a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a>? No need to patch <code class=\"inline-code\">ParseOctane.dll</code>: <a href=\"#reriff-title\">see “With ReRiff”</a>.",
     "s1.title": "Locate the file",
     "s1.text": "In Steam: right-click Riff Racer → Manage → Browse local files. The file is named <code class=\"inline-code\">ParseOctane.dll</code>. Keeping a copy of the original file is recommended.",
     "s2.title": "Select the file",
@@ -226,7 +240,6 @@ const STRINGS = {
     "done": "Done. The game will connect to {address}.",
     "next.title": "What next?",
     "next.text": "Start the game and race on a song of your computer: the server converts it into a track. To race on more music, add the music mod.",
-    "next.experimental": "Experimental",
     "next.available": "Available",
     "next.jellyfin.title": "<a href=\"/mods\">Your Jellyfin library</a>",
     "next.jellyfin.text": "Your own music server, browsed from the in-game file browser.",
@@ -235,6 +248,9 @@ const STRINGS = {
     "next.community.title": "<a href=\"/tracks\">Tracks</a> and <a href=\"/leaderboards\">leaderboards</a>",
     "next.community.text": "Tracks converted by the players and the best scores of this server.",
     "next.mods": "Install the music mod",
+    "reriff.title": "With ReRiff",
+    "reriff.text": "<a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a> players do not patch <code class=\"inline-code\">ParseOctane.dll</code>: ReRiff manages it. Enter this server's address as the primary server in the ReRiff settings, or in the <code class=\"inline-code\">server.ini</code> file of the game folder:",
+    "reriff.note": "Scores and ghosts are shared with the other players of this server. ReRiff's online progression is not available on this server: ReRiff keeps it on your computer.",
     "faq.title": "Questions",
     "faq.q1": "The game connects to the old server again",
     "faq.a1": "Steam file verification and game updates restore the original <code>ParseOctane.dll</code>. The procedure has to be repeated.",
@@ -257,6 +273,7 @@ const STRINGS = {
     "intro.title": "Connecter le jeu",
     "intro.mod": "Avec le <a href=\"/mods\">mod musique</a>, aucun patch n’est nécessaire : le mod connecte le jeu aux serveurs de sa liste (dans <code class=\"inline-code\">R:\\Settings</code> ; le serveur principal Riff Racer Reborn par défaut), et passe hors ligne si aucun ne répond.",
     "intro.text": "Les serveurs officiels de Riff Racer sont fermés. Sans serveur, le jeu ne convertit plus les morceaux en pistes. Cette page modifie <code class=\"inline-code\">ParseOctane.dll</code> pour que le jeu se connecte à ce serveur.",
+    "intro.reriff": "Vous utilisez <a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a> ? Inutile de modifier <code class=\"inline-code\">ParseOctane.dll</code> : <a href=\"#reriff-title\">voir « Avec ReRiff »</a>.",
     "s1.title": "Trouver le fichier",
     "s1.text": "Dans Steam : clic droit sur Riff Racer → Gérer → Parcourir les fichiers locaux. Le fichier s’appelle <code class=\"inline-code\">ParseOctane.dll</code>. Conserver une copie du fichier d’origine est recommandé.",
     "s2.title": "Sélectionner le fichier",
@@ -284,7 +301,6 @@ const STRINGS = {
     "done": "Terminé. Le jeu se connectera à {address}.",
     "next.title": "Et ensuite ?",
     "next.text": "Lancer le jeu et faire une course sur un morceau de votre ordinateur : le serveur le convertit en piste. Pour courir sur plus de musique, ajouter le mod musique.",
-    "next.experimental": "Expérimental",
     "next.available": "Disponible",
     "next.jellyfin.title": "<a href=\"/mods\">Votre bibliothèque Jellyfin</a>",
     "next.jellyfin.text": "Votre propre serveur de musique, parcouru depuis le navigateur de fichiers du jeu.",
@@ -293,6 +309,9 @@ const STRINGS = {
     "next.community.title": "<a href=\"/tracks\">Pistes</a> et <a href=\"/leaderboards\">classements</a>",
     "next.community.text": "Les pistes converties par les joueurs et les meilleurs scores de ce serveur.",
     "next.mods": "Installer le mod musique",
+    "reriff.title": "Avec ReRiff",
+    "reriff.text": "Les joueurs de <a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a> ne modifient pas <code class=\"inline-code\">ParseOctane.dll</code> : ReRiff s’en charge. Indiquez l’adresse de ce serveur comme serveur principal dans les réglages de ReRiff, ou dans le fichier <code class=\"inline-code\">server.ini</code> du dossier du jeu :",
+    "reriff.note": "Les scores et les fantômes sont partagés avec les autres joueurs de ce serveur. La progression en ligne de ReRiff n’est pas disponible sur ce serveur : ReRiff la garde sur votre ordinateur.",
     "faq.title": "Questions",
     "faq.q1": "Le jeu se connecte de nouveau à l’ancien serveur",
     "faq.a1": "La vérification des fichiers Steam et les mises à jour du jeu restaurent le <code>ParseOctane.dll</code> d’origine. La procédure est à refaire.",
@@ -380,9 +399,13 @@ function dropzoneMessage(zone) {
   }
 }
 
+const reriffIni = document.getElementById("reriff-ini");
+
 function render() {
   const url = currentUrl();
   const urlCode = urlErrorCode(url);
+  // ReRiff has no 31-character limit: a long but valid address is shown as typed.
+  reriffIni.textContent = `[server]\nexternal_url = ${!urlCode || urlCode === "url-too-long" ? url : defaultUrl}\n`;
 
   // Address field
   urlInput.setAttribute("aria-invalid", String(Boolean(urlCode)));

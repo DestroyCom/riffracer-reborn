@@ -111,6 +111,18 @@
     </ol>
   </section>
 
+  <section class="section" aria-labelledby="data-title">
+    <h2 class="section-title" id="data-title" data-i18n="data.title">Data that will never be lost again</h2>
+    <div class="card open-data">
+      <p class="prose" data-i18n="data.p1">When the official servers shut down, every score, track and ghost of the players disappeared with them. This time, the data belongs to the community: every week, the server publishes a full backup of its tracks, scores, player profiles and ghosts on the Internet Archive.</p>
+      <ul class="open-data__list">
+        <li data-i18n-html="data.free"><strong>Open to everyone:</strong> download it, study it, or start a new server from it. Free to reuse (CC0).</li>
+        <li data-i18n-html="data.safe"><strong>Safe for players:</strong> no account, password or Steam id is published. Players appear under their in-game name.</li>
+      </ul>
+      <p><a class="btn btn--outline" id="backup-link" href="https://archive.org/details/riffracer-reborn-database" data-i18n="data.link">Browse the backups on the Internet Archive</a></p>
+    </div>
+  </section>
+
   <section class="section" aria-labelledby="features-title">
     <h2 class="section-title" id="features-title" data-i18n="features.title">Features</h2>
     <!-- One <li> per feature. Status: feature--planned + badge--planned, badge--available or badge--progress. -->
@@ -131,24 +143,29 @@
         <p class="feature__text" data-i18n="f.docker.text">Public image for amd64 and arm64, published on GitHub Container Registry.</p>
       </li>
       <li class="feature">
-        <span class="badge badge--progress" data-i18n="status.experimental">Experimental</span>
+        <span class="badge badge--available" data-i18n="status.available">Available</span>
         <h3 class="feature__title" data-i18n-html="f.jellyfin.title"><a href="/mods">Jellyfin library in game</a></h3>
         <p class="feature__text" data-i18n="f.jellyfin.text">Browse and play songs from your own Jellyfin server directly from the in-game file browser.</p>
       </li>
       <li class="feature">
-        <span class="badge badge--progress" data-i18n="status.experimental">Experimental</span>
+        <span class="badge badge--available" data-i18n="status.available">Available</span>
         <h3 class="feature__title" data-i18n-html="f.youtube.title"><a href="/mods">YouTube in game</a></h3>
         <p class="feature__text" data-i18n="f.youtube.text">Search YouTube or paste a link from a page in your web browser, then play the songs in the game. Optional, off by default.</p>
       </li>
       <li class="feature">
-        <span class="badge badge--progress" data-i18n="status.experimental">Experimental</span>
+        <span class="badge badge--available" data-i18n="status.available">Available</span>
         <h3 class="feature__title" data-i18n-html="f.leaderboards.title"><a href="/leaderboards">Leaderboards</a></h3>
         <p class="feature__text" data-i18n="f.leaderboards.text">Best scores per track and player rankings, shared between the players of a server, on the game and on this site.</p>
       </li>
       <li class="feature">
-        <span class="badge badge--progress" data-i18n="status.experimental">Experimental</span>
+        <span class="badge badge--available" data-i18n="status.available">Available</span>
         <h3 class="feature__title" data-i18n-html="f.tracks.title"><a href="/tracks">Shared tracks</a></h3>
         <p class="feature__text" data-i18n="f.tracks.text">Tracks converted by players are reused by everyone, and listed on this site by song, artist and genre.</p>
+      </li>
+      <li class="feature">
+        <span class="badge badge--available" data-i18n="status.available">Available</span>
+        <h3 class="feature__title" data-i18n-html="f.backup.title"><a href="#data-title">Public backups</a></h3>
+        <p class="feature__text" data-i18n="f.backup.text">Tracks, scores, profiles and ghosts are published every week on the Internet Archive, open to everyone.</p>
       </li>
       <li class="feature feature--planned">
         <span class="badge badge--planned" data-i18n="status.planned">Planned</span>
@@ -216,7 +233,6 @@ const STRINGS = {
     "how.s3.text": "The server answers the game in place of the official servers. Song analysis and track generation still run inside the game: no audio file is sent to the server.",
     "features.title": "Features",
     "status.available": "Available",
-    "status.experimental": "Experimental",
     "status.progress": "In progress",
     "status.planned": "Planned",
     "f.server.title": "Game server",
@@ -233,6 +249,13 @@ const STRINGS = {
     "f.leaderboards.text": "Best scores per track and player rankings, shared between the players of a server, on the game and on this site.",
     "f.tracks.title": "<a href=\"/tracks\">Shared tracks</a>",
     "f.tracks.text": "Tracks converted by players are reused by everyone, and listed on this site by song, artist and genre.",
+    "data.title": "Data that will never be lost again",
+    "data.p1": "When the official servers shut down, every score, track and ghost of the players disappeared with them. This time, the data belongs to the community: every week, the server publishes a full backup of its tracks, scores, player profiles and ghosts on the Internet Archive.",
+    "data.free": "<strong>Open to everyone:</strong> download it, study it, or start a new server from it. Free to reuse (CC0).",
+    "data.safe": "<strong>Safe for players:</strong> no account, password or Steam id is published. Players appear under their in-game name.",
+    "data.link": "Browse the backups on the Internet Archive",
+    "f.backup.title": "<a href=\"#data-title\">Public backups</a>",
+    "f.backup.text": "Tracks, scores, profiles and ghosts are published every week on the Internet Archive, open to everyone.",
     "f.profiles.title": "Player profiles",
     "f.profiles.text": "Favourite car and genre, level, created tracks and best scores.",
     "self.title": "Self-hosting",
@@ -274,7 +297,6 @@ const STRINGS = {
     "how.s3.text": "Le serveur répond au jeu à la place des serveurs officiels. L’analyse des morceaux et la génération des pistes restent dans le jeu : aucun fichier audio n’est envoyé au serveur.",
     "features.title": "Fonctionnalités",
     "status.available": "Disponible",
-    "status.experimental": "Expérimental",
     "status.progress": "En cours",
     "status.planned": "Prévu",
     "f.server.title": "Serveur de jeu",
@@ -291,6 +313,13 @@ const STRINGS = {
     "f.leaderboards.text": "Meilleurs scores par piste et classement des joueurs, partagés entre les joueurs d’un serveur, dans le jeu et sur ce site.",
     "f.tracks.title": "<a href=\"/tracks\">Pistes partagées</a>",
     "f.tracks.text": "Les pistes converties par les joueurs sont réutilisées par tous, et listées sur ce site par morceau, artiste et genre.",
+    "data.title": "Des données qui ne seront plus jamais perdues",
+    "data.p1": "Quand les serveurs officiels ont fermé, tous les scores, pistes et fantômes des joueurs ont disparu avec eux. Cette fois, les données appartiennent à la communauté : chaque semaine, le serveur publie une sauvegarde complète de ses pistes, scores, profils de joueur et fantômes sur l’Internet Archive.",
+    "data.free": "<strong>Ouvertes à tous :</strong> téléchargez-les, étudiez-les, ou lancez un nouveau serveur à partir d’elles. Librement réutilisables (CC0).",
+    "data.safe": "<strong>Sans risque pour les joueurs :</strong> aucun compte, mot de passe ou identifiant Steam n’est publié. Les joueurs apparaissent sous leur pseudo en jeu.",
+    "data.link": "Voir les sauvegardes sur l’Internet Archive",
+    "f.backup.title": "<a href=\"#data-title\">Sauvegardes publiques</a>",
+    "f.backup.text": "Pistes, scores, profils et fantômes sont publiés chaque semaine sur l’Internet Archive, ouverts à tous.",
     "f.profiles.title": "Profils de joueur",
     "f.profiles.text": "Voiture et genre préférés, niveau, pistes créées et meilleurs scores.",
     "self.title": "Auto-hébergement",
@@ -314,6 +343,15 @@ let copyTimer = 0;
 
 // Re-applying the strings resets the button label; drop any pending reset.
 const i18n = setupI18n(STRINGS, { onChange: () => clearTimeout(copyTimer) });
+
+// The backups of this server, when it publishes them (GET /api/backup); otherwise the link
+// keeps pointing at the backups of the main community server.
+fetch("/api/backup", { headers: { accept: "application/json" } })
+  .then((res) => (res.ok ? res.json() : null))
+  .then((info) => {
+    if (info?.enabled && info.url) document.getElementById("backup-link").href = info.url;
+  })
+  .catch(() => {});
 
 // navigator.clipboard only exists in secure contexts; a self-hosted instance is
 // often served over plain http, so fall back to execCommand.

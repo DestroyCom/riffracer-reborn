@@ -20,6 +20,10 @@ services:
       # Empty: derived from the address used to open the page.
       PUBLIC_URL: ""
       TRACK_CONVERSION_COST: "300"
+      # Import on demand the tracks and best scores of the original servers, from rebane2001's
+      # read-only archive (riffapi.hobune.stream), when players look for a song this server lacks.
+      # "false" disables it.
+      ARCHIVE_IMPORT: "true"
       LOG_LEVEL: "info"
       LOG_BODIES: "false"
       # Optional: Jellyfin library shared with the players of the music mod (each player can also
@@ -28,6 +32,13 @@ services:
       # JELLYFIN_URL: "http://jellyfin:8096"
       # JELLYFIN_API_KEY: ""
       # JELLYFIN_USER: ""
+      # Optional: weekly public backup of the game data on the Internet Archive (README, "Public backups").
+      # Keys: https://archive.org/account/s3.php. IA_ITEM must be unique on archive.org.
+      # IA_ACCESS_KEY: ""
+      # IA_SECRET_KEY: ""
+      # IA_ITEM: "riffracer-reborn-database"
+      # BACKUP_HOUR: "4"
+      # TZ: "Europe/Paris"
 
 volumes:
   riffracer-data:

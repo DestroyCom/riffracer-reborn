@@ -55,6 +55,7 @@
   <header class="connect__intro" id="intro">
     <h1 class="connect__title" id="title" data-i18n="intro.title">Leaderboards</h1>
     <p class="prose" id="subtitle" data-i18n="intro.text">Best scores of the players of this server, per track. Scores are sent by the game at the end of each race.</p>
+    <p class="prose" id="backup" hidden></p>
   </header>
 
   <section class="section" id="view" aria-live="polite"></section>
@@ -84,6 +85,9 @@ const STRINGS = {
     "nav.lang": "Language",
     "intro.title": "Leaderboards",
     "intro.text": "Best scores of the players of this server, per track. Scores are sent by the game at the end of each race.",
+    "backup.text": "Open data: tracks, scores, profiles and ghosts of this server are backed up every week on the {link}, free to reuse (CC0).",
+    "backup.link": "Internet Archive",
+    "backup.last": "Last backup: {date}.",
     "tabs.label": "Leaderboard type",
     "tabs.tracks": "Tracks",
     "tabs.players": "Players",
@@ -129,6 +133,9 @@ const STRINGS = {
     "nav.lang": "Langue",
     "intro.title": "Classements",
     "intro.text": "Meilleurs scores des joueurs de ce serveur, par piste. Les scores sont envoyés par le jeu à la fin de chaque course.",
+    "backup.text": "Données ouvertes : les pistes, scores, profils et fantômes de ce serveur sont sauvegardés chaque semaine sur l’{link}, librement réutilisables (CC0).",
+    "backup.link": "Internet Archive",
+    "backup.last": "Dernière sauvegarde : {date}.",
     "tabs.label": "Type de classement",
     "tabs.tracks": "Pistes",
     "tabs.players": "Joueurs",
@@ -381,11 +388,29 @@ window.addEventListener("hashchange", () => {
   window.scrollTo(0, 0);
 });
 
+// Public backups on the Internet Archive (GET /api/backup), when the server makes them.
+let backupInfo;
+async function renderBackup() {
+  const node = document.getElementById("backup");
+  try {
+    backupInfo ??= await (await fetch("/api/backup", { headers: { accept: "application/json" } })).json();
+  } catch {
+    return;
+  }
+  if (!backupInfo?.enabled) return;
+  const [before, after] = t("backup.text").split("{link}");
+  const link = el("a", { href: backupInfo.url, text: t("backup.link") });
+  const last = backupInfo.last ? " " + t("backup.last").replace("{date}", date(backupInfo.last.at)) : "";
+  node.replaceChildren(before, link, (after ?? "") + last);
+  node.hidden = false;
+}
+
 setupI18n(STRINGS, {
   onChange(next, translate) {
     lang = next;
     t = translate;
     render();
+    renderBackup();
   },
 });
 </script>

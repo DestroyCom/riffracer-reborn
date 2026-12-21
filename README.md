@@ -13,6 +13,8 @@ The server started from [riffapi-local](https://github.com/rebane2001/riffapi-lo
 
 Song analysis and track generation run inside the game. No audio file is sent to the server.
 
+When the official servers shut down, every score, track and ghost was lost with them. This time the data belongs to the community: the server publishes a [weekly public backup](#public-backups-internet-archive) of its tracks, scores, player profiles and ghosts on the Internet Archive, open to everyone and free to reuse (CC0), with no account, password or Steam id in it.
+
 Unofficial community project, not affiliated with the publisher of Riff Racer.
 
 ## Repository layout
@@ -31,12 +33,13 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 | Game server: track conversion enabled | Available |
 | Website: project page and `ParseOctane.dll` patcher | Available |
 | Docker image (amd64, arm64) | Available |
-| Jellyfin library in game, configured by each player ([music mod](mods/music)) | Experimental |
-| YouTube in game | Experimental (opt-in, Windows) |
-| Leaderboards (stored scores, daily and weekly charts, `/leaderboards` page) | Experimental |
-| Shared tracks (reused by every player, `/tracks` page) | Experimental |
-| Player profiles (`/players/<id>` page: level, car, records, created tracks) | Experimental |
-| Several game servers without patching, and offline play when none answers ([music mod](mods/music#game-servers-and-offline-play)) | Experimental |
+| Jellyfin library in game, configured by each player ([music mod](mods/music)) | Available |
+| YouTube in game | Available (opt-in, Windows) |
+| Leaderboards (stored scores, daily and weekly charts, `/leaderboards` page) | Available |
+| Shared tracks (reused by every player, `/tracks` page) | Available |
+| Player profiles (`/players/<id>` page: level, car, records, created tracks) | Available |
+| Several game servers without patching, and offline play when none answers ([music mod](mods/music#game-servers-and-offline-play)) | Available |
+| Weekly public backups on the Internet Archive (open data, CC0) | Opt-in ([Backups](#public-backups-internet-archive)) |
 
 ## Mods without this server
 
@@ -106,14 +109,56 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | `NEWS_MESSAGE` | *(built-in)* | Text of the in-game news panel, for every language. ASCII only, `\n` between lines, 3 lines of 40 characters at most |
 | `NEWS_TITLE_<LANG>`, `NEWS_MESSAGE_<LANG>` | *(unset)* | Per-language overrides, `<LANG>` among `EN`, `FR`, `DE`, `ES`, `IT`, `RU` |
 | `TRACK_CONVERSION_COST` | `300` | Coin cost of a track conversion |
-| `DATA_DIR` | `/app/server/data` in the image, `data` otherwise | Database (`parse.sqlite`) and uploaded files (ghosts). Mount a volume on it |
+| `DATA_DIR` | `/app/server/data` in the image, `data` otherwise | Database (`parse.sqlite`), uploaded files (ghosts) and server identity (`server-id`). Mount a volume on it |
 | `PUBLIC_URL` | *(empty)* | Address suggested by the `/connect` page, and base of the absolute URLs of link previews (`og:image`, `og:url`). When empty, derived from the address used to open the page (`X-Forwarded-Proto` / `X-Forwarded-Host` behind a reverse proxy) |
+| `ARCHIVE_IMPORT` | `true` | Imports on demand, from the read-only archive of the original servers kept by rebane2001 ([riffapi.hobune.stream](https://riffapi.hobune.stream)), the tracks that players look for and that this server does not know yet, with the 20 best scores of each. `false` disables it. See [Archive import](#archive-import) |
+| `ARCHIVE_URL` | `https://riffapi.hobune.stream` | Parse API of the archive |
+| `ARCHIVE_TIMEOUT_MS` | `4000` | Time the game waits for the archive. A slower import ends in the background and serves the next query |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`... |
 | `LOG_BODIES` | `false` | `true` logs the body of game requests (binary uploads are logged as their size) |
 | `MUSIC_TOKEN` | *(unset)* | Secret required to use the music shared by the server. Required when a music source is configured |
 | `JELLYFIN_URL`, `JELLYFIN_API_KEY`, `JELLYFIN_USER` | *(unset)* | Optional: Jellyfin library shared with the players, see [mods/music](mods/music#shared-music-server-hosts). Players connect their own Jellyfin in the mod configuration, without the server |
 
+| `IA_ACCESS_KEY`, `IA_SECRET_KEY` | *(unset)* | Enables the [public backups](#public-backups-internet-archive): Internet Archive S3 keys, from <https://archive.org/account/s3.php> |
+| `IA_ITEM` | `riffracer-reborn-database` | Internet Archive item receiving the backups (identifiers are unique on archive.org: self-hosted servers choose their own) |
+| `IA_COLLECTION` | *(unset)* | Collection of the item. Unset: chosen by archive.org |
+| `BACKUP_INTERVAL_DAYS` | `7` | Days between two backups |
+| `BACKUP_HOUR` | `4` | Hour of the day (server time, `TZ`) of the backups |
+
 Requests that the server does not handle yet are logged as `unhandled route`. These logs document what the game expects.
+
+### Archive import
+
+The original servers closed, but rebane2001 keeps a read-only copy of their tracks and scores. This archive cannot list its content: it only answers exact queries. Unless `ARCHIVE_IMPORT=false`, when a player converts a song that the server does not know (same artist and title), or opens a track by its id, the server asks the archive first:
+
+- the versions of the song that match the player's file are imported before the game gets its answer, so the player races on the old track and its leaderboard; the other versions follow in the background;
+- each track keeps its archive id, so its scores stay attached to it, and a player who beats their old score replaces it, as on the original servers;
+- the archive returns at most 20 results per query: only the 20 best scores of each track are imported. Ghosts are not in the archive;
+- old daily and weekly play counters are reset; total plays and the original uploader are kept;
+- a song is asked once, found or not (the archive no longer changes). If the archive is unreachable, the game gets the local answer and the song is asked again next time.
+
+The import is on by default, so that a new server starts with the tracks and leaderboards of the original game. A host who does not want the server to contact a third-party service sets `ARCHIVE_IMPORT=false`.
+
+### Public backups (Internet Archive)
+
+With `IA_ACCESS_KEY` and `IA_SECRET_KEY`, the server publishes a backup of its game data every week on the Internet Archive, so that the scores, tracks and ghosts of the community are never lost and anyone can reuse them (CC0). The `/leaderboards` page links to the item.
+
+Each backup is a folder of the item, named after its UTC date and time (`2026-12-20_0400/`):
+
+- `database.json.gz`: every track, score, player profile (`Profile_Steam`), ghost (`ghost_v18`) and uploaded file record (`FileData`);
+- `files.tar.gz`: the ghost and track files uploaded by the game since the previous backup. Each `FileData` names the archive holding its file (`data.archive`).
+
+Never published: accounts (`_User`: login names, password hashes, sessions), server settings, the server's internal table (it holds the secret of the opaque player ids) and any other class. Online account ids (Steam ids) are replaced by the opaque player id of the website (`/players/<id>`), in fields, file names and inside ghost files. Player names (in-game aliases) are public and kept.
+
+Check what would be published, without uploading anything, then publish a backup right away:
+
+```sh
+docker exec riffracer-reborn node dist/backup/cli.js --out /tmp/backup-preview
+docker cp riffracer-reborn:/tmp/backup-preview ./backup-preview
+docker exec riffracer-reborn node dist/backup/cli.js --upload
+```
+
+From a clone: `npm run backup -w server -- --out <dir>` (or `-- --upload`), with `DATA_DIR` pointing at the data.
 
 ### Reverse proxy: plain HTTP required
 
@@ -154,6 +199,10 @@ npm run patch-dll -- "/path/to/Riff Racer/ParseOctane.dll" http://riff.example.c
 - no path and no trailing `/`: `http://host` or `http://host:port`.
 
 The original DLL, the hobune and riffapi-local versions, and already patched files are recognised. Steam file verification and game updates restore the original file; the procedure then has to be repeated.
+
+### With ReRiff
+
+[ReRiff](https://github.com/Aftonstjarna/ReRiff) players do not patch the DLL: they enter the server address as the primary server in the ReRiff settings, or in the `server.ini` file of the game folder (`[server]` section, `external_url = http://riff.example.com`). ReRiff probes `/classes/Version` and identifies each server by a fixed UUID: this server creates it once in `DATA_DIR/server-id` and sends it as `Version.ServerID` and in the `X-ReRiff-Server-ID` header. Keep this file in backups: a new identity makes ReRiff treat the server as a new one. Parse `include` is supported, as in riffapi-local-extended (ReRiff's server). ReRiff's online progression (`/reriff/progression`) and song catalog (`/reriff/songs/register`) are not implemented; ReRiff then keeps progression local.
 
 ## Development
 
