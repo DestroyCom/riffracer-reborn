@@ -4,6 +4,8 @@
 // name no longer share a leaderboard (ReRiff's rule). Tracks without a hash (created before,
 // or without the mod) still match, so their leaderboards stay reachable. The lookup itself is
 // sent unchanged: the results are filtered, which works with any server.
+// Riff Racer itself always sends an artist in its Track lookups (seen in game), so the filter
+// only serves other clients that look tracks up without one.
 #pragma once
 
 #include <functional>
