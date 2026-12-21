@@ -9,7 +9,8 @@
     "start": "node --disable-warning=ExperimentalWarning dist/server.js",
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "patch-dll": "tsx scripts/patch-dll.ts"
+    "patch-dll": "tsx scripts/patch-dll.ts",
+    "backup": "tsx --disable-warning=ExperimentalWarning src/backup/cli.ts"
   },
   "license": "GPL-3.0-only",
   "dependencies": {

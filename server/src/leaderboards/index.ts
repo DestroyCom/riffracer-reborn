@@ -1,8 +1,7 @@
-import { randomBytes } from "node:crypto";
 import type { ServerModule } from "../module.js";
 import { gameStore } from "../store.js";
 import { buildProfile } from "./profile.js";
-import { Leaderboards } from "./stats.js";
+import { Leaderboards, playersSecret } from "./stats.js";
 
 /**
  * Leaderboards API used by the website (`/leaderboards`), computed from the scores
@@ -17,11 +16,7 @@ export const leaderboardsModule: ServerModule = {
 
   register(app, config) {
     const store = gameStore(app, config);
-    let secret = store.getMeta("players.secret");
-    if (!secret) {
-      secret = randomBytes(32).toString("hex");
-      store.setMeta("players.secret", secret);
-    }
+    const secret = playersSecret(store);
     const boards = () => new Leaderboards(store.all("Track"), store.all("Score"), secret);
     const json = { "cache-control": "no-store" };
 
