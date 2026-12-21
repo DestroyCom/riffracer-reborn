@@ -48,35 +48,6 @@ void writeSmallFile(const std::wstring& path, const std::string& text) {
 
 SRWLOCK g_installLock = SRWLOCK_INIT;
 
-// SHA-256 of a file, lowercase hex; empty on error.
-std::string sha256File(const std::wstring& path) {
-  std::string hex;
-  BCRYPT_ALG_HANDLE algorithm = nullptr;
-  BCRYPT_HASH_HANDLE hash = nullptr;
-  HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-  if (f == INVALID_HANDLE_VALUE) return hex;
-  if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) == 0 &&
-      BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0) == 0) {
-    static char buffer[64 * 1024];
-    DWORD got = 0;
-    bool ok = true;
-    while (ok && ReadFile(f, buffer, sizeof buffer, &got, nullptr) && got > 0) {
-      ok = BCryptHashData(hash, reinterpret_cast<PUCHAR>(buffer), got, 0) == 0;
-    }
-    unsigned char digest[32];
-    if (ok && BCryptFinishHash(hash, digest, sizeof digest, 0) == 0) {
-      static const char* const kHex = "0123456789abcdef";
-      for (unsigned char b : digest) {
-        hex += kHex[b >> 4];
-        hex += kHex[b & 15];
-      }
-    }
-  }
-  if (hash) BCryptDestroyHash(hash);
-  if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
-  CloseHandle(f);
-  return hex;
-}
 
 void removeTree(const std::wstring& dir) {
   WIN32_FIND_DATAW data;
@@ -189,7 +160,9 @@ std::wstring version() {
   return v;
 }
 
-bool install(const std::function<void(const std::wstring&)>& progress, std::string& error) {
+namespace {
+
+bool installTools(bool withYtdlp, const std::function<void(const std::wstring&)>& progress, std::string& error) {
   ReentryGuard guard;
   AcquireSRWLockExclusive(&g_installLock);
   struct Unlock {
@@ -210,7 +183,7 @@ bool install(const std::function<void(const std::wstring&)>& progress, std::stri
                  "ffmpeg-master-latest-win64-gpl.zip"}
           : Tool{base + L"/ffmpeg.zip", base + L"/checksums.sha256", "ffmpeg.zip"};
 
-  if (!exists(ytdlp())) {
+  if (withYtdlp && !exists(ytdlp())) {
     progress(L"Downloading yt-dlp...");
     log(L"downloading yt-dlp from %ls", ytdlpTool.url.c_str());
     const std::wstring part = ytdlp() + L".part";
@@ -249,9 +222,19 @@ bool install(const std::function<void(const std::wstring&)>& progress, std::stri
       return false;
     }
   }
-  log(L"YouTube tools installed");
+  log(withYtdlp ? L"YouTube tools installed" : L"ffmpeg installed");
   progress(L"");
   return true;
+}
+
+}  // namespace
+
+bool install(const std::function<void(const std::wstring&)>& progress, std::string& error) {
+  return installTools(true, progress, error);
+}
+
+bool installFfmpeg(const std::function<void(const std::wstring&)>& progress, std::string& error) {
+  return installTools(false, progress, error);
 }
 
 }  // namespace mod::youtube::tools

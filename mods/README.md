@@ -4,7 +4,7 @@ This directory contains the code that runs **inside the game**, on the player PC
 
 | Mod | Status | Description |
 |---|---|---|
-| [`music/`](music) | Experimental | Drive in the in-game file browser with the music of the server (Jellyfin; YouTube planned) |
+| [`music/`](music) | Experimental | Drive in the in-game file browser (Jellyfin, shared music, YouTube); game server list and offline play without patching `ParseOctane.dll` |
 
 The design is described in [docs/architecture.md](../docs/architecture.md), section "Game mods".
 

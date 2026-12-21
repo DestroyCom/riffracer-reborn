@@ -142,7 +142,11 @@ class JellyfinSource : public Source {
     std::wstring path = transcode ? L"/Audio/" + id + L"/stream.mp3" : L"/Audio/" + id + L"/stream";
     std::vector<Param> params;
     if (transcode) {
-      params = {{L"audioCodec", L"mp3"}, {L"audioBitRate", std::to_wstring(kTranscodeBitrate)}};
+      // Stereo: the game cannot read mono songs (see resample.h). At most 44.1 kHz, as MP3 allows.
+      params = {{L"audioCodec", L"mp3"},
+                {L"audioBitRate", std::to_wstring(kTranscodeBitrate)},
+                {L"audioChannels", L"2"},
+                {L"maxAudioSampleRate", L"44100"}};
     } else {
       params = {{L"static", L"true"}};
     }

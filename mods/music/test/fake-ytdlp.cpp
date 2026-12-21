@@ -8,6 +8,7 @@
 // - --flat-playlist -J ... watch?v=<id>: the single video <id>, titled "Linked song";
 // - -o <template> ... watch?v=<id>: writes <id>.mp3 ("ID3fake-<id>", "ID3TPE1fake-<id>" with
 //   --embed-metadata, as if tagged with an artist); id "fail" writes fail.webm and exits 1;
+// - as ffmpeg.exe, -i <in> ... -ac 2 ... <out>: writes "STEREO:" + the input to <out>;
 // - with FAKE_YTDLP_FAIL set in the environment: every call fails (YouTube unreachable).
 
 #include <windows.h>
@@ -86,6 +87,20 @@ int main() {
     return 0;
   }
   if (has(L"-U")) return 0;
+  if (has(L"-ac")) {
+    std::wstring input;
+    for (size_t i = 0; i + 1 < args.size(); ++i)
+      if (args[i] == L"-i") input = args[i + 1];
+    HANDLE in = CreateFileW(input.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (in == INVALID_HANDLE_VALUE) return 1;
+    std::string data(1 << 20, '\0');
+    DWORD got = 0;
+    ReadFile(in, &data[0], static_cast<DWORD>(data.size()), &got, nullptr);
+    CloseHandle(in);
+    data.resize(got);
+    writeFileUtf8(args.back(), "STEREO:" + data);
+    return 0;
+  }
   if (GetEnvironmentVariableW(L"FAKE_YTDLP_FAIL", nullptr, 0) > 0) return 1;
 
   if (has(L"--flat-playlist")) {

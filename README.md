@@ -38,17 +38,19 @@ Unofficial community project, not affiliated with the publisher of Riff Racer.
 | Leaderboards (stored scores, daily and weekly charts, `/leaderboards` page) | Available |
 | Shared tracks (reused by every player, `/tracks` page) | Available |
 | Player profiles (`/players/<id>` page: level, car, records, created tracks) | Available |
+| Several game servers without patching, and offline play when none answers ([music mod](mods/music#game-servers-and-offline-play)) | Available |
 | Weekly public backups on the Internet Archive (open data, CC0) | Opt-in ([Backups](#public-backups-internet-archive)) |
 
 ## Mods without this server
 
-The [music mod](mods/music) does not need a Riff Racer Reborn server: the player's Jellyfin library and YouTube are reached from the player's computer. The game itself needs a server, or a replacement for it, to convert a new song into a track. Any of these works with the mod:
+The [music mod](mods/music) does not need a Riff Racer Reborn server: the player's Jellyfin library and YouTube are reached from the player's computer. The game itself needs a server, or a replacement for it, to convert a new song into a track. The mod chooses one at launch from its list (Riff Racer Reborn by default, editable on its settings page), without patching `ParseOctane.dll`, and plays offline on the player's PC when none answers ([details](mods/music#game-servers-and-offline-play)). Any of these can go in the list, or replace it:
 
 | Option | What you get |
 |---|---|
 | A Riff Racer Reborn server | Shared tracks, leaderboards, ghosts, player profiles, and the library shared by the host |
 | [riffapi.hobune.stream](https://riffapi.hobune.stream/) by rebane2001 | Tracks are converted; no new score is saved (read-only archive of the official scores) |
 | A server run at home: [riffapi-local](https://github.com/rebane2001/riffapi-local), [ReRiff](https://github.com/Aftonstjarna/ReRiff) | Local tracks and scores |
+| The offline server of the music mod | No server at all: tracks, scores and ghosts stay on the player's PC |
 | [RiffRacer-Offline](https://github.com/moylien/RiffRacer-Offline) by moylien | No server at all: replaces the three Parse DLLs of the game. It does not touch `xinput1_3.dll`, so both can be installed together |
 
 The mod has been tested with Riff Racer Reborn; the other combinations are not tested yet.
@@ -169,7 +171,7 @@ The network client of the game (.NET Framework 4.5) does not support modern TLS.
 
 ## Connecting the game
 
-The game reads the address of its server from `ParseOctane.dll`. Each player patches this file once.
+The game reads the address of its server from `ParseOctane.dll`. With the [music mod](mods/music) installed, nothing to patch: the mod hands the game a copy that points to its relay. Without the mod, each player patches this file once.
 
 ### Website
 
@@ -227,3 +229,5 @@ The Riff Racer Reborn logo, monogram, app icon and link preview image (files in 
 
 - [rebane2001/riffapi-local](https://github.com/rebane2001/riffapi-local) (public domain): base responses of the protocol.
 - [riffapi.hobune.stream](https://riffapi.hobune.stream/): community server that kept the game online.
+- [ReRiff](https://github.com/Aftonstjarna/ReRiff) by Aftonstjarna (MIT): ideas of the music mod's server list with local fallback and hash identity of untagged songs (no code used).
+- [RiffRacer-Offline](https://github.com/moylien/RiffRacer-Offline) by moylien: showed that offline track creation is possible (no code used).

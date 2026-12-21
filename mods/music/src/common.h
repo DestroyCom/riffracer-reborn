@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "network_config.h"
+
 namespace mod {
 
 // Music sources configured in riffracer-reborn.ini. They can be changed while the
@@ -42,6 +44,9 @@ struct Config {
   unsigned youtubePrefetch = 3;  // [youtube] prefetch: first songs of a listing fetched in advance (0 to 20)
   unsigned webPort = 5145;       // [web] port of the settings page (the next free one up to +9)
   bool webBrowser = true;        // [web] browser: open the settings page in the web browser
+  // [network] as read at launch: the game's server requests go through the relay of the mod
+  // (port: the next free one up to +9; servers: default the Riff Racer Reborn server).
+  network::NetworkSettings network;
 };
 
 const Config& config();
@@ -50,6 +55,15 @@ void loadConfig(HMODULE self);
 SourceSettings sourceSettings();
 // Writes the settings to riffracer-reborn.ini and applies them. Returns false if the file cannot be written.
 bool saveSourceSettings(const SourceSettings& settings);
+
+// [network] as saved in riffracer-reborn.ini (applied at the next launch).
+network::NetworkSettings savedNetworkSettings();
+bool saveNetworkSettings(const network::NetworkSettings& settings);
+
+// [audio] mono_to_stereo: mono songs handed to the game as stereo copies (see resample.h).
+// Can change while the game runs (settings page).
+bool monoToStereoEnabled();
+bool saveMonoToStereo(bool enabled);
 
 void log(const wchar_t* format, ...);
 
@@ -69,6 +83,10 @@ std::string toUtf8(const std::wstring& s);
 std::wstring fromUtf8(const std::string& s);
 std::wstring fromAnsi(const char* s);
 std::wstring lower(std::wstring s);
+
+// SHA-256 of a file, lowercase hex; empty on error. Opened through the original functions
+// only when called under a ReentryGuard.
+std::string sha256File(const std::wstring& path);
 
 // Set while the mod itself runs code that may call hooked functions,
 // so that those calls go straight to the original functions.

@@ -25,6 +25,16 @@ Result fetch(const Request& request, std::string& body);
 // Sends the request and writes the body to `file` (created or replaced; deleted on failure).
 Result download(const Request& request, const std::wstring& file);
 
+// Raw exchange for the relay: every status, and the response Content-Type.
+struct Exchange {
+  bool sent = false;        // a response was received (any status)
+  unsigned status = 0;
+  std::string contentType;  // response Content-Type ("" when absent)
+  std::string error;        // description when !sent
+};
+// `timeoutMs` bounds each phase (connect, send, receive).
+Exchange exchange(const Request& request, std::string& body, unsigned timeoutMs = 30000);
+
 // Percent-encodes a UTF-8 string for a URL query or path segment.
 std::wstring encode(const std::wstring& s);
 

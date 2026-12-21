@@ -19,8 +19,15 @@ struct Handle {
   }
 };
 
+struct Options {
+  bool anyStatus = false;           // pass the body of every status to the sink
+  unsigned timeoutMs = 0;           // 0: default timeouts
+  std::string* contentType = nullptr;
+};
+
 // Sends the request and passes each chunk of the body to `sink` (returns false to abort).
-Result send(const Request& request, const std::function<bool(const char*, DWORD)>& sink) {
+Result send(const Request& request, const std::function<bool(const char*, DWORD)>& sink,
+            const Options& options = Options()) {
   ReentryGuard guard;
   Result result;
 
@@ -44,7 +51,12 @@ Result send(const Request& request, const std::function<bool(const char*, DWORD)
     result.error = "WinHttpOpen failed";
     return result;
   }
-  WinHttpSetTimeouts(session.h, 10000, 10000, 30000, 120000);
+  if (options.timeoutMs) {
+    const int t = static_cast<int>(options.timeoutMs);
+    WinHttpSetTimeouts(session.h, t, t, t, t);
+  } else {
+    WinHttpSetTimeouts(session.h, 10000, 10000, 30000, 120000);
+  }
 
   Handle connection{WinHttpConnect(session.h, host.c_str(), url.nPort, 0)};
   Handle req{connection.h ? WinHttpOpenRequest(connection.h, request.method.c_str(), target.c_str(), nullptr,
@@ -70,6 +82,15 @@ Result send(const Request& request, const std::function<bool(const char*, DWORD)
                       &status, &size, WINHTTP_NO_HEADER_INDEX);
   result.status = status;
   const bool success = status >= 200 && status < 300;
+  if (options.contentType) {
+    wchar_t type[256];
+    DWORD typeSize = sizeof(type);
+    if (WinHttpQueryHeaders(req.h, WINHTTP_QUERY_CONTENT_TYPE, WINHTTP_HEADER_NAME_BY_INDEX, type, &typeSize,
+                            WINHTTP_NO_HEADER_INDEX)) {
+      *options.contentType = toUtf8(std::wstring(type, typeSize / sizeof(wchar_t)));
+    }
+  }
+  const bool keep = success || options.anyStatus;
 
   char buffer[64 * 1024];
   for (;;) {
@@ -79,7 +100,7 @@ Result send(const Request& request, const std::function<bool(const char*, DWORD)
       return result;
     }
     if (read == 0) break;
-    if (success && !sink(buffer, read)) {
+    if (keep && !sink(buffer, read)) {
       result.error = "cannot write the downloaded data";
       return result;
     }
@@ -118,6 +139,26 @@ Result download(const Request& request, const std::wstring& file) {
   CloseHandle(out);
   if (!r.ok) DeleteFileW(file.c_str());
   return r;
+}
+
+Exchange exchange(const Request& request, std::string& body, unsigned timeoutMs) {
+  body.clear();
+  Exchange out;
+  Options options;
+  options.anyStatus = true;
+  options.timeoutMs = timeoutMs;
+  options.contentType = &out.contentType;
+  Result r = send(
+      request,
+      [&](const char* data, DWORD n) {
+        body.append(data, n);
+        return true;
+      },
+      options);
+  out.status = r.status;
+  out.sent = r.status != 0 && (r.ok || r.error.rfind("HTTP ", 0) == 0);
+  if (!out.sent) out.error = r.error;
+  return out;
 }
 
 std::wstring encode(const std::wstring& s) {

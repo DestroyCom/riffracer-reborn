@@ -1,5 +1,7 @@
 #include "json.h"
 
+#include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -248,6 +250,127 @@ std::string quote(const std::string& s) {
     }
   }
   return out + "\"";
+}
+
+Value* Value::find(const std::string& key) {
+  if (type != Type::Object) return nullptr;
+  for (auto& member : object) {
+    if (member.first == key) return &member.second;
+  }
+  return nullptr;
+}
+
+const Value* Value::find(const std::string& key) const { return const_cast<Value*>(this)->find(key); }
+
+Value& Value::set(const std::string& key, Value v) {
+  if (type != Type::Object) {
+    *this = Value();
+    type = Type::Object;
+  }
+  if (Value* existing = find(key)) {
+    *existing = std::move(v);
+    return *existing;
+  }
+  object.emplace_back(key, std::move(v));
+  return object.back().second;
+}
+
+void Value::erase(const std::string& key) {
+  for (auto it = object.begin(); it != object.end(); ++it) {
+    if (it->first == key) {
+      object.erase(it);
+      return;
+    }
+  }
+}
+
+Value Value::ofString(std::string s) {
+  Value v;
+  v.type = Type::String;
+  v.string = std::move(s);
+  return v;
+}
+
+Value Value::ofNumber(double n) {
+  Value v;
+  v.type = Type::Number;
+  v.number = n;
+  return v;
+}
+
+Value Value::ofBool(bool b) {
+  Value v;
+  v.type = Type::Bool;
+  v.boolean = b;
+  return v;
+}
+
+Value Value::emptyArray() {
+  Value v;
+  v.type = Type::Array;
+  return v;
+}
+
+Value Value::emptyObject() {
+  Value v;
+  v.type = Type::Object;
+  return v;
+}
+
+namespace {
+
+void writeTo(const Value& v, std::string& out) {
+  switch (v.type) {
+    case Value::Type::Null:
+      out += "null";
+      break;
+    case Value::Type::Bool:
+      out += v.boolean ? "true" : "false";
+      break;
+    case Value::Type::Number: {
+      char buffer[32];
+      if (!std::isfinite(v.number)) {
+        out += "null";
+      } else if (v.number == std::floor(v.number) && std::fabs(v.number) < 1e15) {
+        snprintf(buffer, sizeof buffer, "%lld", static_cast<long long>(v.number));
+        out += buffer;
+      } else {
+        snprintf(buffer, sizeof buffer, "%.15g", v.number);
+        if (strtod(buffer, nullptr) != v.number) snprintf(buffer, sizeof buffer, "%.17g", v.number);
+        out += buffer;
+      }
+      break;
+    }
+    case Value::Type::String:
+      out += quote(v.string);
+      break;
+    case Value::Type::Array:
+      out += '[';
+      for (size_t i = 0; i < v.array.size(); ++i) {
+        if (i) out += ',';
+        writeTo(v.array[i], out);
+      }
+      out += ']';
+      break;
+    case Value::Type::Object:
+      out += '{';
+      for (size_t i = 0; i < v.object.size(); ++i) {
+        if (i) out += ',';
+        out += quote(v.object[i].first);
+        out += ':';
+        writeTo(v.object[i].second, out);
+      }
+      out += '}';
+      break;
+  }
+}
+
+}  // namespace
+
+std::string write(const Value& v) {
+  std::string out;
+  writeTo(v, out);
+  return out;
 }
 
 }  // namespace mod::json

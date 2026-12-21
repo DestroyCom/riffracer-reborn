@@ -83,4 +83,31 @@ void makeUnique(std::vector<std::wstring>& names, const std::vector<bool>& files
   }
 }
 
+namespace {
+
+// Lowercase, "\" only, without the \\?\ or \??\ prefix.
+std::wstring folded(const std::wstring& path) {
+  std::wstring out;
+  out.reserve(path.size());
+  for (wchar_t c : path) out += c == L'/' ? L'\\' : static_cast<wchar_t>(towlower(c));
+  if (out.rfind(L"\\\\?\\", 0) == 0 || out.rfind(L"\\??\\", 0) == 0) out.erase(0, 4);
+  return out;
+}
+
+bool isUnder(const std::wstring& foldedPath, const std::wstring& dir) {
+  const std::wstring d = folded(dir);
+  return !d.empty() && foldedPath.compare(0, d.size(), d) == 0;
+}
+
+}  // namespace
+
+bool isPlayerSong(const std::wstring& path, const std::wstring& gameDir, const std::vector<std::wstring>& songDirs) {
+  const std::wstring p = folded(path);
+  if (!isUnder(p, gameDir)) return true;
+  for (const std::wstring& dir : songDirs) {
+    if (isUnder(p, dir)) return true;
+  }
+  return false;
+}
+
 }  // namespace mod::names

@@ -16,6 +16,7 @@
 //                              address added to the playlists; fetched in the background
 //   GET  /api/youtube/results?key=s/q/<query>|p/<url>
 //   POST /api/tools/install, /api/tools/update
+//   POST /api/audio            {monoToStereo}: saved; installs ffmpeg alone when it is missing
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -32,7 +33,9 @@
 #include <vector>
 
 #include "common.h"
+#include "http_server.h"
 #include "json.h"
+#include "relay.h"
 #include "sources.h"
 #include "vfs.h"
 #include "web.h"
@@ -45,7 +48,6 @@ extern const char* const kPage;  // web_page.cpp
 namespace {
 
 constexpr DWORD kReopenMs = 15 * 1000;
-constexpr size_t kMaxHeader = 16 * 1024;
 constexpr size_t kMaxBody = 1024 * 1024;
 
 SRWLOCK g_lock = SRWLOCK_INIT;
@@ -85,80 +87,11 @@ unsigned port() {
 
 // --- HTTP -------------------------------------------------------------------------
 
-struct Request {
-  std::string method;
-  std::string path;
-  std::string query;
-  std::map<std::string, std::string> headers;  // names in lowercase
-  std::string body;
-};
-
-std::string lowerAscii(std::string s) {
-  for (char& c : s) {
-    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-  }
-  return s;
-}
-
-std::string trimAscii(const std::string& s) {
-  size_t a = s.find_first_not_of(" \t");
-  if (a == std::string::npos) return "";
-  size_t b = s.find_last_not_of(" \t");
-  return s.substr(a, b - a + 1);
-}
-
-bool readRequest(SOCKET s, Request& r) {
-  std::string data;
-  char buffer[4096];
-  size_t end;
-  while ((end = data.find("\r\n\r\n")) == std::string::npos) {
-    if (data.size() > kMaxHeader) return false;
-    int n = recv(s, buffer, sizeof buffer, 0);
-    if (n <= 0) return false;
-    data.append(buffer, static_cast<size_t>(n));
-  }
-  size_t lineEnd = data.find("\r\n");
-  const std::string first = data.substr(0, lineEnd);
-  size_t sp1 = first.find(' '), sp2 = first.rfind(' ');
-  if (sp1 == std::string::npos || sp2 == sp1) return false;
-  r.method = first.substr(0, sp1);
-  std::string target = first.substr(sp1 + 1, sp2 - sp1 - 1);
-  size_t q = target.find('?');
-  r.path = target.substr(0, q);
-  if (q != std::string::npos) r.query = target.substr(q + 1);
-
-  size_t at = lineEnd + 2;
-  while (at < end) {
-    size_t next = data.find("\r\n", at);
-    const std::string line = data.substr(at, next - at);
-    at = next + 2;
-    size_t colon = line.find(':');
-    if (colon == std::string::npos) continue;
-    r.headers[lowerAscii(trimAscii(line.substr(0, colon)))] = trimAscii(line.substr(colon + 1));
-  }
-
-  size_t length = 0;
-  auto cl = r.headers.find("content-length");
-  if (cl != r.headers.end()) length = strtoul(cl->second.c_str(), nullptr, 10);
-  if (length > kMaxBody) return false;
-  r.body = data.substr(end + 4);
-  while (r.body.size() < length) {
-    int n = recv(s, buffer, sizeof buffer, 0);
-    if (n <= 0) return false;
-    r.body.append(buffer, static_cast<size_t>(n));
-  }
-  r.body.resize(length);
-  return true;
-}
-
-void sendAll(SOCKET s, const std::string& data) {
-  size_t sent = 0;
-  while (sent < data.size()) {
-    int n = send(s, data.data() + sent, static_cast<int>(data.size() - sent), 0);
-    if (n <= 0) return;
-    sent += static_cast<size_t>(n);
-  }
-}
+using httpd::lowerAscii;
+using httpd::percentDecode;
+using httpd::queryParam;
+using httpd::sendAll;
+using Request = httpd::Request;
 
 void respond(SOCKET s, int status, const char* type, const std::string& body) {
   const char* reason = status == 200   ? "OK"
@@ -183,36 +116,18 @@ void json(SOCKET s, int status, const std::string& body) { respond(s, status, "a
 
 void fail(SOCKET s, int status, const std::string& error) { json(s, status, "{\"error\":" + json::quote(error) + "}"); }
 
-std::string percentDecode(const std::string& s) {
-  std::string out;
-  for (size_t i = 0; i < s.size(); ++i) {
-    if (s[i] == '+') {
-      out += ' ';
-    } else if (s[i] == '%' && i + 2 < s.size() && isxdigit(static_cast<unsigned char>(s[i + 1])) &&
-               isxdigit(static_cast<unsigned char>(s[i + 2]))) {
-      out += static_cast<char>(strtoul(s.substr(i + 1, 2).c_str(), nullptr, 16));
-      i += 2;
-    } else {
-      out += s[i];
-    }
-  }
-  return out;
-}
-
-std::string queryParam(const std::string& query, const std::string& name) {
-  size_t at = 0;
-  while (at <= query.size()) {
-    size_t end = query.find('&', at);
-    if (end == std::string::npos) end = query.size();
-    const std::string pair = query.substr(at, end - at);
-    size_t eq = pair.find('=');
-    if (percentDecode(pair.substr(0, eq)) == name) return eq == std::string::npos ? "" : percentDecode(pair.substr(eq + 1));
-    at = end + 1;
-  }
-  return "";
-}
-
 // --- Page data ----------------------------------------------------------------------
+
+// Server list as saved (applied at the next launch) and the relay as it runs now.
+std::string networkJson() {
+  const network::NetworkSettings n = savedNetworkSettings();
+  std::string servers = "[";
+  for (size_t i = 0; i < n.servers.size(); ++i) servers += (i ? "," : "") + json::quote(toUtf8(n.servers[i]));
+  servers += "]";
+  return std::string("{\"enabled\":") + (n.enabled ? "true" : "false") + ",\"servers\":" + servers +
+         ",\"offline\":" + (n.offline ? "true" : "false") + ",\"offlineOnly\":" + (n.offlineOnly ? "true" : "false") +
+         ",\"relay\":" + relay::stateJson() + "}";
+}
 
 std::string str(const std::wstring& s) { return json::quote(toUtf8(s)); }
 
@@ -268,6 +183,33 @@ std::string toolsJson() {
          ",\"message\":" + json::quote(g_toolsMessage) + "}";
 }
 
+std::string audioJson() {
+  const DWORD a = GetFileAttributesW(youtube::tools::ffmpeg().c_str());
+  const bool ffmpeg = a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+  return std::string("{\"monoToStereo\":") + (monoToStereoEnabled() ? "true" : "false") +
+         ",\"ffmpeg\":" + (ffmpeg ? "true" : "false") + "}";
+}
+
+DWORD WINAPI toolsThread(void* param);
+
+// Starts the tools thread: param nullptr updates, 1 installs the YouTube tools, 2 ffmpeg alone.
+bool startTools(void* param) {
+  {
+    Locked lock;
+    if (g_toolsBusy) return false;
+    g_toolsBusy = true;
+    g_toolsMessage.clear();
+  }
+  HANDLE thread = CreateThread(nullptr, 0, toolsThread, param, 0, nullptr);
+  if (!thread) {
+    Locked lock;
+    g_toolsBusy = false;
+    return false;
+  }
+  CloseHandle(thread);
+  return true;
+}
+
 std::string stateJson() {
   const SourceSettings s = sourceSettings();
   std::string out = "{\"drive\":" + str(std::wstring(1, config().driveLetter));
@@ -276,6 +218,7 @@ std::string stateJson() {
   out += ",\"server\":{\"url\":" + str(s.serverUrl) + ",\"token\":" + str(s.token) + "}";
   out += std::string(",\"youtube\":{\"enabled\":") + (s.youtubeEnabled ? "true" : "false") +
          ",\"searches\":" + strings(s.youtubeSearches) + ",\"playlists\":" + strings(s.youtubePlaylists) + "}";
+  out += ",\"audio\":" + audioJson();
   out += ",\"tools\":" + toolsJson() + "}";
   return out;
 }
@@ -326,9 +269,12 @@ std::string resultsJson(const std::string& key) {
 DWORD WINAPI toolsThread(void* param) {
   ReentryGuard guard;
   const bool install = param != nullptr;
+  const bool ffmpegOnly = param == reinterpret_cast<void*>(2);
   std::string error;
   bool ok = true;
-  if (install || !youtube::tools::installed()) {
+  if (ffmpegOnly) {
+    ok = youtube::tools::installFfmpeg([](const std::wstring&) {}, error);
+  } else if (install || !youtube::tools::installed()) {
     ok = youtube::tools::install([](const std::wstring&) {}, error);
   } else {
     ok = youtube::tools::update();
@@ -370,6 +316,7 @@ void handle(SOCKET s, const Request& r) {
   }
   if (!allowedApi(r)) return fail(s, 403, "forbidden");
   if (r.method == "GET" && r.path == "/api/state") return json(s, 200, stateJson());
+  if (r.method == "GET" && r.path == "/api/network") return json(s, 200, networkJson());
   if (r.method == "GET" && r.path == "/api/youtube/results") {
     if (!sourceSettings().youtubeEnabled) return fail(s, 409, "YouTube is disabled");
     const std::string key = queryParam(r.query, "key");
@@ -388,6 +335,23 @@ void handle(SOCKET s, const Request& r) {
     if (!save(withSources(body))) return fail(s, 500, "cannot write riffracer-reborn.ini");
     log(L"settings saved from the settings page");
     return json(s, 200, stateJson());
+  }
+  if (r.path == "/api/network") {
+    UpdateLocked update;  // one save at a time: concurrent saves would mix their lists
+    network::NetworkSettings n = savedNetworkSettings();
+    n.servers.clear();
+    for (const json::Value& v : body["servers"].array) {
+      std::wstring url = fromUtf8(v.str());
+      while (!url.empty() && (url.back() == L'/' || url.back() == L' ')) url.pop_back();
+      while (!url.empty() && url.front() == L' ') url.erase(0, 1);
+      const std::wstring l = lower(url);
+      if (l.rfind(L"http://", 0) != 0 && l.rfind(L"https://", 0) != 0) return fail(s, 400, "invalid server address");
+      n.servers.push_back(url);
+    }
+    n.offline = !body["offline"].isBool() || body["offline"].boolean;
+    n.offlineOnly = body["offlineOnly"].isBool() && body["offlineOnly"].boolean;
+    if (!saveNetworkSettings(n)) return fail(s, 500, "cannot write riffracer-reborn.ini");
+    return json(s, 200, networkJson());
   }
   if (r.path == "/api/youtube") {
     UpdateLocked update;
@@ -452,21 +416,21 @@ void handle(SOCKET s, const Request& r) {
     return json(s, 200, resultsJson("s/q/" + toUtf8(query)));
   }
   if (r.path == "/api/tools/install" || r.path == "/api/tools/update") {
-    {
-      Locked lock;
-      if (g_toolsBusy) return fail(s, 409, "busy");
-      g_toolsBusy = true;
-      g_toolsMessage.clear();
-    }
     void* install = r.path == "/api/tools/install" ? reinterpret_cast<void*>(1) : nullptr;
-    HANDLE thread = CreateThread(nullptr, 0, toolsThread, install, 0, nullptr);
-    if (!thread) {
-      Locked lock;
-      g_toolsBusy = false;
-      return fail(s, 500, "cannot start");
-    }
-    CloseHandle(thread);
+    if (!startTools(install)) return fail(s, 409, "busy");
     return json(s, 200, "{\"tools\":" + toolsJson() + "}");
+  }
+  if (r.path == "/api/audio") {
+    const bool on = body["monoToStereo"].isBool() && body["monoToStereo"].boolean;
+    UpdateLocked update;  // riffracer-reborn.ini is written by one route at a time
+    if (!saveMonoToStereo(on)) return fail(s, 500, "cannot write riffracer-reborn.ini");
+    log(L"stereo copies of mono songs %ls from the settings page", on ? L"on" : L"off");
+    const DWORD a = GetFileAttributesW(youtube::tools::ffmpeg().c_str());
+    if (on && (a == INVALID_FILE_ATTRIBUTES || (a & FILE_ATTRIBUTE_DIRECTORY)) &&
+        !startTools(reinterpret_cast<void*>(2))) {
+      return fail(s, 409, "ffmpeg not installed: the tools are busy, turn the switch off and on again in a moment");
+    }
+    return json(s, 200, "{\"audio\":" + audioJson() + ",\"tools\":" + toolsJson() + "}");
   }
   fail(s, 404, "not found");
 }
@@ -477,7 +441,7 @@ DWORD WINAPI clientThread(void* param) {
   DWORD timeout = 10 * 1000;
   setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof timeout);
   Request r;
-  if (readRequest(s, r)) handle(s, r);
+  if (httpd::readRequest(s, r, kMaxBody)) handle(s, r);
   shutdown(s, SD_SEND);
   closesocket(s);
   return 0;
@@ -490,24 +454,8 @@ DWORD WINAPI serverThread(void*) {
     log(L"settings page unavailable: Winsock cannot start");
     return 0;
   }
-  SOCKET listener = INVALID_SOCKET;
   unsigned chosen = 0;
-  for (unsigned p = config().webPort; p < config().webPort + 10 && listener == INVALID_SOCKET; ++p) {
-    SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (s == INVALID_SOCKET) break;
-    BOOL exclusive = TRUE;
-    setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&exclusive), sizeof exclusive);
-    sockaddr_in address = {};
-    address.sin_family = AF_INET;
-    address.sin_port = htons(static_cast<u_short>(p));
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    if (bind(s, reinterpret_cast<sockaddr*>(&address), sizeof address) == 0 && listen(s, 16) == 0) {
-      listener = s;
-      chosen = p;
-    } else {
-      closesocket(s);
-    }
-  }
+  SOCKET listener = httpd::listenLoopback(config().webPort, chosen);
   if (listener == INVALID_SOCKET) {
     log(L"settings page unavailable: ports %u to %u are taken", config().webPort, config().webPort + 9);
     return 0;
@@ -517,20 +465,8 @@ DWORD WINAPI serverThread(void*) {
     g_port = chosen;
   }
   log(L"settings page: http://127.0.0.1:%u/", chosen);
-  for (;;) {
-    SOCKET client = accept(listener, nullptr, nullptr);
-    if (client == INVALID_SOCKET) {
-      Sleep(100);
-      continue;
-    }
-    HANDLE thread = CreateThread(nullptr, 0, clientThread, reinterpret_cast<void*>(static_cast<UINT_PTR>(client)), 0,
-                                 nullptr);
-    if (thread) {
-      CloseHandle(thread);
-    } else {
-      closesocket(client);
-    }
-  }
+  httpd::acceptLoop(listener, clientThread);
+  return 0;
 }
 
 DWORD WINAPI browserThread(void* param) {

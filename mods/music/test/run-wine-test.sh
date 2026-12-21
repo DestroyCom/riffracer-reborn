@@ -39,6 +39,12 @@ letter=R
 [web]
 port=5150
 browser=0
+[network]
+port=5146
+server1=http://127.0.0.1:1
+server2=http://127.0.0.1:$port
+[audio]
+mono_to_stereo=1
 EOF
 
 (cd "$root" && FAKE_TOOLS_DIR="$work/tools" exec npx tsx "$here/fake-server.mts" "$port") >"$work/server.log" 2>&1 &

@@ -43,3 +43,19 @@ browser=1
 [cache]
 ; Maximum size of the downloaded songs cache, in megabytes.
 max_size_mb=2048
+
+[network]
+; Game servers, in order: at launch the game uses the first one that answers (no ParseOctane.dll patch needed).
+server1=https://riffracer.stroyco.eu
+; server2=http://192.168.1.30:5144
+; Offline server on this PC when no server answers (tracks, scores and ghosts stay on this PC).
+offline=1
+; 1: always play offline.
+offline_only=0
+; 0: the game uses the server written in its own ParseOctane.dll.
+enabled=1
+
+[audio]
+; 1: mono FLAC and WAV songs are handed to the game as stereo copies made with ffmpeg (installed
+; by the settings page, Mono songs). The game cannot read mono songs ("Failed to convert file to PCM samples").
+mono_to_stereo=0
