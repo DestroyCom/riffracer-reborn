@@ -301,3 +301,49 @@ test("include stops when pointer arrays fan out too much", async () => {
   assert.equal((await app.inject({ url: `/classes/Loop/${loop.objectId}?include=Next.Next.Next` })).statusCode, 400);
   assert.equal((await app.inject({ url: `/classes/Loop?include=Next` })).statusCode, 200);
 });
+
+test("users: authData and email are only returned to the account owner", async () => {
+  const signup = await app.inject({
+    method: "POST", url: "/users", headers: json,
+    payload: JSON.stringify({ username: "private-fields", password: "pw", email: "p@example.test", authData: { steam: { id: "1", token: "secret" } } }),
+  });
+  const { objectId, sessionToken } = signup.json();
+  for (const url of [`/users/${objectId}`, `/classes/_User/${objectId}`]) {
+    const user = (await app.inject({ url })).json();
+    assert.equal(user.username, "private-fields");
+    assert.equal(user.authData, undefined, url);
+    assert.equal(user.email, undefined, url);
+  }
+  const listed = (await app.inject({ url: `/users?where=${encodeURIComponent(JSON.stringify({ username: "private-fields" }))}` })).json();
+  assert.equal(listed.results[0].authData, undefined);
+  await create("Score", { SongID: "private-include", Owner: { __type: "Pointer", className: "_User", objectId } });
+  const included = await query("Score", { where: { SongID: "private-include" }, include: "Owner" });
+  assert.equal((included.results[0].Owner as Record<string, unknown>).authData, undefined);
+
+  const me = (await app.inject({ url: "/users/me", headers: { "x-parse-session-token": sessionToken } })).json();
+  assert.equal(me.authData.steam.id, "1");
+  assert.equal(me.email, "p@example.test");
+});
+
+test("users: updates cannot set an empty or already used username, or an empty password", async () => {
+  const signup = async (username: string) =>
+    (await app.inject({ method: "POST", url: "/users", headers: json, payload: JSON.stringify({ username, password: "pw" }) })).json();
+  const a = await signup("rename-a");
+  await signup("rename-b");
+  const put = (body: object) => app.inject({
+    method: "PUT", url: `/users/${a.objectId}`, headers: { ...json, "x-parse-session-token": a.sessionToken }, payload: JSON.stringify(body),
+  });
+  assert.equal((await put({ password: "" })).statusCode, 400);
+  assert.equal((await put({ username: "" })).statusCode, 400);
+  assert.equal((await put({ username: 42 })).statusCode, 400);
+  assert.equal((await put({ username: "rename-b" })).statusCode, 400);
+  assert.equal((await put({ username: "rename-a" })).statusCode, 200);
+  // Batch updates share the same checks.
+  const batch = await app.inject({
+    method: "POST", url: "/batch", headers: { ...json, "x-parse-session-token": a.sessionToken },
+    payload: JSON.stringify({ requests: [{ method: "PUT", path: `/1/classes/_User/${a.objectId}`, body: { password: "" } }] }),
+  });
+  assert.ok(batch.json()[0].error, batch.body);
+  const login = await app.inject({ url: "/login?username=rename-a&password=pw" });
+  assert.equal(login.statusCode, 200);
+});

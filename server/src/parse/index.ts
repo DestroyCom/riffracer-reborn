@@ -72,6 +72,16 @@ function visible(object: ParseObject): ParseObject {
   return out;
 }
 
+/** Fields of a user that only its owner sees (login, signup, /users/me), as on Parse. */
+const OWNER_ONLY_USER_FIELDS = ["authData", "email"];
+
+/** An object as anyone may read it: users lose their owner-only fields. */
+function publicView(cls: string, object: ParseObject): ParseObject {
+  const out = visible(object);
+  if (cls === USER_CLASS) for (const field of OWNER_ONLY_USER_FIELDS) delete out[field];
+  return out;
+}
+
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
   return `${salt}:${scryptSync(password, salt, 32).toString("hex")}`;
@@ -265,7 +275,7 @@ export const parseModule: ServerModule = {
       const key = `${pointer.className}/${pointer.objectId}`;
       if (!budget.seen.has(key)) budget.seen.set(key, store.get(className(pointer.className), pointer.objectId));
       const referenced = budget.seen.get(key);
-      return referenced ? { __type: "Object", className: pointer.className, ...visible(referenced) } : value;
+      return referenced ? { __type: "Object", className: pointer.className, ...publicView(className(pointer.className), referenced) } : value;
     };
     const expand = (value: unknown, path: string[], depth: number, budget: Budget): unknown => {
       if (Array.isArray(value)) {
@@ -305,7 +315,7 @@ export const parseModule: ServerModule = {
       if (archive && cls === TRACK_CLASS && nothing && (await archive.lookup(where))) {
         result = find(store.all(cls), options);
       }
-      return { ...result, results: result.results.map((o) => includePointers(visible(o), paths, budget)) };
+      return { ...result, results: result.results.map((o) => includePointers(publicView(cls, o), paths, budget)) };
     };
 
     const createObject = (cls: string, body: Record<string, unknown>, req: FastifyRequest) => {
@@ -324,7 +334,17 @@ export const parseModule: ServerModule = {
         if (cls === USER_CLASS) {
           const user = sessionUser(req);
           if (!user || user.objectId !== id) throw new ParseError(403, 206, "Cannot modify user.");
-          if (typeof body.password === "string") object._hashed_password = hashPassword(body.password);
+          // Login requires a non-empty unique username and a non-empty password: never save others.
+          if ("username" in body) {
+            if (typeof body.username !== "string" || !body.username) throw new ParseError(400, 200, "Invalid username.");
+            if (store.all(USER_CLASS).some((u) => u.username === body.username && u.objectId !== id)) {
+              throw new ParseError(400, 202, "Account already exists for this username.");
+            }
+          }
+          if ("password" in body) {
+            if (typeof body.password !== "string" || !body.password) throw new ParseError(400, 201, "Invalid password.");
+            object._hashed_password = hashPassword(body.password);
+          }
           delete body.password;
         }
         applyUpdate(object, body);
@@ -369,7 +389,7 @@ export const parseModule: ServerModule = {
           object = store.get(name, req.params.id);
         }
         if (!object) throw notFound();
-        return includePointers(visible(object), includePaths(req.query.include));
+        return includePointers(publicView(name, object), includePaths(req.query.include));
       });
     app.get("/classes/:className/:id", getRoute((req) => className(req.params.className)));
     app.get("/users/:id", getRoute(() => USER_CLASS));
