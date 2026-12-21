@@ -12,7 +12,7 @@ function textFor(text: LocalizedText, lang: (typeof NEWS_LANGUAGES)[number]): st
   return text.overrides[lang] ?? text.default;
 }
 
-export function buildClassResponses(cfg: ParseConfig): Record<string, unknown> {
+export function buildClassResponses(cfg: ParseConfig, serverId: string): Record<string, unknown> {
   const news: Record<string, unknown> = {
     objectId: "RiffRacerRebornNews",
     createdAt: FIXED_DATE,
@@ -50,6 +50,8 @@ export function buildClassResponses(cfg: ParseConfig): Record<string, unknown> {
           createdAt: "2015-02-10T20:50:24.164Z",
           updatedAt: "2015-02-10T21:05:53.214Z",
           Ver: 100,
+          // Ignored by the game; read by ReRiff clients (see identity.ts).
+          ServerID: serverId,
         },
       ],
     },

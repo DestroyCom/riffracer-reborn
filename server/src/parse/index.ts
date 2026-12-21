@@ -6,6 +6,7 @@ import type { ServerModule } from "../module.js";
 import { ArchiveImporter } from "./archive.js";
 import { resetPlayCounters } from "./counters.js";
 import { applyUpdate, find, QueryError } from "./query.js";
+import { serverId } from "./identity.js";
 import { buildClassResponses } from "./responses.js";
 import { gameStore, newObjectId, type ParseObject } from "../store.js";
 
@@ -17,7 +18,8 @@ import { gameStore, newObjectId, type ParseObject } from "../store.js";
  * Configuration, Version and News are answered by the server itself.
  *
  * Supported: /classes (find, get, create, update, delete), /batch, /users, /login,
- * /logout, /files, /events. Object ACLs are not enforced.
+ * /logout, /files, /events, with where/order/limit/skip/count/keys/include.
+ * Object ACLs are not enforced.
  *
  * Unless ARCHIVE_IMPORT=false, a Track query or get that finds nothing imports the song and
  * its scores from the archive of the original servers first (archive.ts).
@@ -70,6 +72,16 @@ function visible(object: ParseObject): ParseObject {
   return out;
 }
 
+/** Fields of a user that only its owner sees (login, signup, /users/me), as on Parse. */
+const OWNER_ONLY_USER_FIELDS = ["authData", "email"];
+
+/** An object as anyone may read it: users lose their owner-only fields. */
+function publicView(cls: string, object: ParseObject): ParseObject {
+  const out = visible(object);
+  if (cls === USER_CLASS) for (const field of OWNER_ONLY_USER_FIELDS) delete out[field];
+  return out;
+}
+
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
   return `${salt}:${scryptSync(password, salt, 32).toString("hex")}`;
@@ -97,8 +109,13 @@ export const parseModule: ServerModule = {
   name: "parse",
 
   register(app, config) {
-    const fixed = buildClassResponses(config.parse);
     const dataDir = config.parse.dataDir;
+    const identity = serverId(dataDir);
+    const fixed = buildClassResponses(config.parse, identity);
+    // ReRiff clients record which server answered (legacy servers send no header).
+    app.addHook("onSend", async (_req, reply) => {
+      reply.header("X-ReRiff-Server-ID", identity);
+    });
     const filesDir = join(dataDir, "files");
     mkdirSync(filesDir, { recursive: true });
     const store = gameStore(app, config);
@@ -168,12 +185,22 @@ export const parseModule: ServerModule = {
       });
     };
 
+    // ReRiff clients log in with credentials derived from the Steam account and never sign up:
+    // the first login of an unknown username creates the account, as on ReRiff's servers.
     const login = (username: unknown, password: unknown) => {
-      const user = store.all(USER_CLASS).find((u) => u.username === username);
-      if (!user || typeof password !== "string" || !checkPassword(password, user._hashed_password)) {
+      if (typeof username !== "string" || !username || typeof password !== "string" || !password) {
         throw new ParseError(404, 101, "Invalid username/password.");
       }
-      return withSession(user);
+      return store.transaction(() => {
+        const user = store.all(USER_CLASS).find((u) => u.username === username);
+        if (!user) {
+          return withSession(store.insert(USER_CLASS, { username, _hashed_password: hashPassword(password) }));
+        }
+        if (!checkPassword(password, user._hashed_password)) {
+          throw new ParseError(404, 101, "Invalid username/password.");
+        }
+        return withSession(user);
+      });
     };
 
     app.post(
@@ -218,8 +245,62 @@ export const parseModule: ServerModule = {
 
     const className = (name: string) => (name === "_User" || name === "users" ? USER_CLASS : name);
 
+    /**
+     * Parse "include": pointers named by the comma-separated paths ("Track", "Profile.User")
+     * are replaced by the objects they point to, as riffapi-local-extended does. Arrays of
+     * pointers are expanded element by element. A pointer to a missing object is left as is.
+     * Paths are bounded (MAX_INCLUDE_PATHS paths of MAX_INCLUDE_DEPTH fields at most), and a
+     * request may resolve at most MAX_INCLUDE_LOOKUPS pointers in all (arrays of pointers fan out).
+     */
+    const MAX_INCLUDE_PATHS = 10;
+    const MAX_INCLUDE_DEPTH = 5;
+    const MAX_INCLUDE_LOOKUPS = 1000;
+    type Budget = { lookups: number; seen: Map<string, ParseObject | undefined> };
+    const includePaths = (include: unknown): string[][] => {
+      if (typeof include !== "string" || !include) return [];
+      const paths = include.split(",").map((p) => p.trim()).filter(Boolean).map((p) => p.split("."));
+      if (paths.length > MAX_INCLUDE_PATHS || paths.some((p) => p.length > MAX_INCLUDE_DEPTH || p.some((f) => !f))) {
+        throw new QueryError(`invalid include: at most ${MAX_INCLUDE_PATHS} paths of ${MAX_INCLUDE_DEPTH} fields`);
+      }
+      return paths;
+    };
+    const resolve = (value: unknown, budget: Budget): unknown => {
+      if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+      const pointer = value as Record<string, unknown>;
+      if (pointer.__type !== "Pointer" || typeof pointer.className !== "string" || typeof pointer.objectId !== "string") return value;
+      if (++budget.lookups > MAX_INCLUDE_LOOKUPS) {
+        throw new QueryError(`include resolves too many objects (at most ${MAX_INCLUDE_LOOKUPS})`);
+      }
+      // Each object is read once per request, however many pointers name it.
+      const key = `${pointer.className}/${pointer.objectId}`;
+      if (!budget.seen.has(key)) budget.seen.set(key, store.get(className(pointer.className), pointer.objectId));
+      const referenced = budget.seen.get(key);
+      return referenced ? { __type: "Object", className: pointer.className, ...publicView(className(pointer.className), referenced) } : value;
+    };
+    const expand = (value: unknown, path: string[], depth: number, budget: Budget): unknown => {
+      if (Array.isArray(value)) {
+        const items = value.map((item) => expand(item, path, depth, budget));
+        return items.every((item, i) => item === value[i]) ? value : items;
+      }
+      if (!value || typeof value !== "object") return value;
+      const record = value as Record<string, unknown>;
+      const field = path[depth];
+      const current = record[field];
+      let target = Array.isArray(current) ? current.map((c) => resolve(c, budget)) : resolve(current, budget);
+      if (Array.isArray(target) && Array.isArray(current) && target.every((t, i) => t === current[i])) target = current;
+      if (depth + 1 < path.length) target = expand(target, path, depth + 1, budget);
+      return target === current ? record : { ...record, [field]: target };
+    };
+    const includePointers = (object: ParseObject, paths: string[][], budget: Budget = { lookups: 0, seen: new Map() }): ParseObject => {
+      let out: unknown = object;
+      for (const path of paths) out = expand(out, path, 0, budget);
+      return out as ParseObject;
+    };
+
     const findObjects = async (cls: string, q: Record<string, unknown>) => {
       if (FIXED_CLASSES.has(cls)) return fixed[cls];
+      const paths = includePaths(q.include);
+      const budget: Budget = { lookups: 0, seen: new Map() };
       const where = parseJsonParam(q.where, "where");
       const options = {
         where,
@@ -234,7 +315,7 @@ export const parseModule: ServerModule = {
       if (archive && cls === TRACK_CLASS && nothing && (await archive.lookup(where))) {
         result = find(store.all(cls), options);
       }
-      return { ...result, results: result.results.map(visible) };
+      return { ...result, results: result.results.map((o) => includePointers(publicView(cls, o), paths, budget)) };
     };
 
     const createObject = (cls: string, body: Record<string, unknown>, req: FastifyRequest) => {
@@ -253,7 +334,17 @@ export const parseModule: ServerModule = {
         if (cls === USER_CLASS) {
           const user = sessionUser(req);
           if (!user || user.objectId !== id) throw new ParseError(403, 206, "Cannot modify user.");
-          if (typeof body.password === "string") object._hashed_password = hashPassword(body.password);
+          // Login requires a non-empty unique username and a non-empty password: never save others.
+          if ("username" in body) {
+            if (typeof body.username !== "string" || !body.username) throw new ParseError(400, 200, "Invalid username.");
+            if (store.all(USER_CLASS).some((u) => u.username === body.username && u.objectId !== id)) {
+              throw new ParseError(400, 202, "Account already exists for this username.");
+            }
+          }
+          if ("password" in body) {
+            if (typeof body.password !== "string" || !body.password) throw new ParseError(400, 201, "Invalid password.");
+            object._hashed_password = hashPassword(body.password);
+          }
           delete body.password;
         }
         applyUpdate(object, body);
@@ -298,7 +389,7 @@ export const parseModule: ServerModule = {
           object = store.get(name, req.params.id);
         }
         if (!object) throw notFound();
-        return visible(object);
+        return includePointers(publicView(name, object), includePaths(req.query.include));
       });
     app.get("/classes/:className/:id", getRoute((req) => className(req.params.className)));
     app.get("/users/:id", getRoute(() => USER_CLASS));

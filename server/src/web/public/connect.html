@@ -55,6 +55,7 @@
   <header class="connect__intro">
     <h1 class="connect__title" data-i18n="intro.title">Connect the game</h1>
     <p class="prose" data-i18n-html="intro.text">The official Riff Racer servers are closed. Without a server, the game no longer converts songs into tracks. This page patches <code class="inline-code">ParseOctane.dll</code> so that the game connects to this server instead.</p>
+    <p class="small" data-i18n-html="intro.reriff">Using <a href="https://github.com/Aftonstjarna/ReRiff">ReRiff</a>? No need to patch <code class="inline-code">ParseOctane.dll</code>: <a href="#reriff-title">see “With ReRiff”</a>.</p>
   </header>
 
   <ol class="steps">
@@ -148,6 +149,18 @@
     </div>
   </section>
 
+  <section class="section" aria-labelledby="reriff-title">
+    <h2 class="section-title" id="reriff-title" data-i18n="reriff.title">With ReRiff</h2>
+    <p class="prose" data-i18n-html="reriff.text"><a href="https://github.com/Aftonstjarna/ReRiff">ReRiff</a> players do not patch <code class="inline-code">ParseOctane.dll</code>: ReRiff manages it. Enter this server's address as the primary server in the ReRiff settings, or in the <code class="inline-code">server.ini</code> file of the game folder:</p>
+    <div class="code">
+      <div class="code__bar">
+        <span class="eyebrow">server.ini</span>
+      </div>
+      <pre><code id="reriff-ini"></code></pre>
+    </div>
+    <p class="small" data-i18n="reriff.note">Scores and ghosts are shared with the other players of this server. ReRiff's online progression is not available on this server: ReRiff keeps it on your computer.</p>
+  </section>
+
   <section class="section" aria-labelledby="faq-title">
     <h2 class="section-title" id="faq-title" data-i18n="faq.title">Questions</h2>
     <div class="faq">
@@ -194,6 +207,7 @@ const STRINGS = {
     "nav.lang": "Language",
     "intro.title": "Connect the game",
     "intro.text": "The official Riff Racer servers are closed. Without a server, the game no longer converts songs into tracks. This page patches <code class=\"inline-code\">ParseOctane.dll</code> so that the game connects to this server instead.",
+    "intro.reriff": "Using <a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a>? No need to patch <code class=\"inline-code\">ParseOctane.dll</code>: <a href=\"#reriff-title\">see “With ReRiff”</a>.",
     "s1.title": "Locate the file",
     "s1.text": "In Steam: right-click Riff Racer → Manage → Browse local files. The file is named <code class=\"inline-code\">ParseOctane.dll</code>. Keeping a copy of the original file is recommended.",
     "s2.title": "Select the file",
@@ -229,6 +243,9 @@ const STRINGS = {
     "next.community.title": "<a href=\"/tracks\">Tracks</a> and <a href=\"/leaderboards\">leaderboards</a>",
     "next.community.text": "Tracks converted by the players and the best scores of this server.",
     "next.mods": "Install the music mod",
+    "reriff.title": "With ReRiff",
+    "reriff.text": "<a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a> players do not patch <code class=\"inline-code\">ParseOctane.dll</code>: ReRiff manages it. Enter this server's address as the primary server in the ReRiff settings, or in the <code class=\"inline-code\">server.ini</code> file of the game folder:",
+    "reriff.note": "Scores and ghosts are shared with the other players of this server. ReRiff's online progression is not available on this server: ReRiff keeps it on your computer.",
     "faq.title": "Questions",
     "faq.q1": "The game connects to the old server again",
     "faq.a1": "Steam file verification and game updates restore the original <code>ParseOctane.dll</code>. The procedure has to be repeated.",
@@ -250,6 +267,7 @@ const STRINGS = {
     "nav.lang": "Langue",
     "intro.title": "Connecter le jeu",
     "intro.text": "Les serveurs officiels de Riff Racer sont fermés. Sans serveur, le jeu ne convertit plus les morceaux en pistes. Cette page modifie <code class=\"inline-code\">ParseOctane.dll</code> pour que le jeu se connecte à ce serveur.",
+    "intro.reriff": "Vous utilisez <a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a> ? Inutile de modifier <code class=\"inline-code\">ParseOctane.dll</code> : <a href=\"#reriff-title\">voir « Avec ReRiff »</a>.",
     "s1.title": "Trouver le fichier",
     "s1.text": "Dans Steam : clic droit sur Riff Racer → Gérer → Parcourir les fichiers locaux. Le fichier s’appelle <code class=\"inline-code\">ParseOctane.dll</code>. Conserver une copie du fichier d’origine est recommandé.",
     "s2.title": "Sélectionner le fichier",
@@ -285,6 +303,9 @@ const STRINGS = {
     "next.community.title": "<a href=\"/tracks\">Pistes</a> et <a href=\"/leaderboards\">classements</a>",
     "next.community.text": "Les pistes converties par les joueurs et les meilleurs scores de ce serveur.",
     "next.mods": "Installer le mod musique",
+    "reriff.title": "Avec ReRiff",
+    "reriff.text": "Les joueurs de <a href=\"https://github.com/Aftonstjarna/ReRiff\">ReRiff</a> ne modifient pas <code class=\"inline-code\">ParseOctane.dll</code> : ReRiff s’en charge. Indiquez l’adresse de ce serveur comme serveur principal dans les réglages de ReRiff, ou dans le fichier <code class=\"inline-code\">server.ini</code> du dossier du jeu :",
+    "reriff.note": "Les scores et les fantômes sont partagés avec les autres joueurs de ce serveur. La progression en ligne de ReRiff n’est pas disponible sur ce serveur : ReRiff la garde sur votre ordinateur.",
     "faq.title": "Questions",
     "faq.q1": "Le jeu se connecte de nouveau à l’ancien serveur",
     "faq.a1": "La vérification des fichiers Steam et les mises à jour du jeu restaurent le <code>ParseOctane.dll</code> d’origine. La procédure est à refaire.",
@@ -372,9 +393,13 @@ function dropzoneMessage(zone) {
   }
 }
 
+const reriffIni = document.getElementById("reriff-ini");
+
 function render() {
   const url = currentUrl();
   const urlCode = urlErrorCode(url);
+  // ReRiff has no 31-character limit: a long but valid address is shown as typed.
+  reriffIni.textContent = `[server]\nexternal_url = ${!urlCode || urlCode === "url-too-long" ? url : defaultUrl}\n`;
 
   // Address field
   urlInput.setAttribute("aria-invalid", String(Boolean(urlCode)));
