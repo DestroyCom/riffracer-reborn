@@ -1,6 +1,6 @@
 {
   "name": "@riffracer-reborn/server",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Riff Racer community server: game API and website",
   "main": "dist/server.js",
   "scripts": {
