@@ -17,7 +17,11 @@ export const leaderboardsModule: ServerModule = {
   register(app, config) {
     const store = gameStore(app, config);
     const secret = playersSecret(store);
-    const boards = () => new Leaderboards(store.all("Track"), store.all("Score"), secret);
+    const boards = () =>
+      new Leaderboards(store.all("Track"), store.all("Score"), secret, {
+        profiles: store.all("Profile_Steam"),
+        ghosts: store.all("ghost_v18"),
+      });
     const json = { "cache-control": "no-store" };
 
     app.get("/api/leaderboards", async (_req, reply) => {

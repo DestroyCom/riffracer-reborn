@@ -119,6 +119,9 @@ const STRINGS = {
     "loading": "Loading…",
     "error": "The tracks could not be loaded.",
     "unknown": "Unknown",
+    "archive.tag": "Archive",
+    "archive.note": "Archive: data of the original game servers, imported from the copy kept by rebane2001.",
+    "archive.track": "Track imported from the original servers",
     "footer.disclaimer": "Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.",
     "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001.",
     "footer.credit": "Made by <a href=\"http://portfolio.stroyco.eu/\">StroyCo</a> · <a href=\"https://github.com/DestroyCom/riffracer-reborn\">Source code on GitHub</a>"
@@ -159,6 +162,9 @@ const STRINGS = {
     "loading": "Chargement…",
     "error": "Les pistes n’ont pas pu être chargées.",
     "unknown": "Inconnu",
+    "archive.tag": "Archive",
+    "archive.note": "Archive : données des serveurs d’origine du jeu, importées depuis la copie conservée par rebane2001.",
+    "archive.track": "Piste importée des serveurs d’origine",
     "footer.disclaimer": "Projet communautaire non officiel, sans lien avec l’éditeur de Riff Racer. Aucun fichier du jeu n’est distribué par ce site.",
     "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001.",
     "footer.credit": "Réalisé par <a href=\"http://portfolio.stroyco.eu/\">StroyCo</a> · <a href=\"https://github.com/DestroyCom/riffracer-reborn\">Code source sur GitHub</a>"
@@ -194,6 +200,9 @@ let failed = false;
 const fmt = (n) => new Intl.NumberFormat(lang).format(n);
 const date = (iso) => (iso ? new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(iso)) : "");
 const length = (s) => (s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "—");
+
+/** Small "Archive" label of the data imported from the original servers. */
+const archiveTag = (kind) => el("span", { class: "tag", title: t(`archive.${kind}`), text: t("archive.tag") });
 
 const SORTS = {
   popular: (a, b) => b.plays - a.plays || b.createdAt.localeCompare(a.createdAt),
@@ -253,7 +262,7 @@ function render() {
             el(
               "tr",
               {},
-              el("td", {}, el("a", { href: `/leaderboards#track/${encodeURIComponent(tr.id)}`, text: tr.title || t("unknown") }), tr.artist ? el("span", { class: "sub", text: tr.artist }) : null),
+              el("td", {}, el("a", { href: `/leaderboards#track/${encodeURIComponent(tr.id)}`, text: tr.title || t("unknown") }), tr.archived ? archiveTag("track") : null, tr.artist ? el("span", { class: "sub", text: tr.artist }) : null),
               el("td", { class: "hide-sm", text: tr.genre || "—" }),
               el("td", { class: "num-col", text: length(tr.duration) }),
               el("td", { class: "num-col hide-sm", text: tr.tempo ? fmt(tr.tempo) : "—" }),
@@ -266,6 +275,7 @@ function render() {
         ),
       ),
     ),
+    ...(shown.some((tr) => tr.archived) ? [el("p", { class: "small board-note", text: t("archive.note") })] : []),
   );
 }
 

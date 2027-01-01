@@ -25,7 +25,7 @@ export interface ProfileCar {
 }
 
 export interface PlayerProfile {
-  player: { id: string; name: string; firstRaceAt: string | null; lastRaceAt: string | null };
+  player: { id: string; name: string; firstRaceAt: string | null; lastRaceAt: string | null; archived: boolean };
   /** null while the player has no game profile (Profile_Steam). */
   profile: { level: number; maxLevel: number; progress: number; xpToNext: number | null } | null;
   /** null when there is not enough history for any of the three values. */
@@ -42,7 +42,7 @@ export interface PlayerProfile {
     tracksCreated: number;
     createdTrackPlays: number;
   };
-  records: { trackId: string; title: string; artist: string; score: number; players: number; date: string }[];
+  records: { trackId: string; title: string; artist: string; score: number; players: number; date: string; archived: boolean }[];
   scores: {
     trackId: string;
     title: string;
@@ -51,6 +51,7 @@ export interface PlayerProfile {
     rank: number;
     players: number;
     date: string;
+    archived: boolean;
     car: ProfileCar | null;
   }[];
   created: {
@@ -61,6 +62,7 @@ export interface PlayerProfile {
     duration: number;
     bpm: number;
     plays: number;
+    archived: boolean;
     record: { playerId: string; player: string; score: number } | null;
   }[];
 }
@@ -120,6 +122,7 @@ export function buildProfile(
       name,
       firstRaceAt: game?.createdAt ?? firstScore,
       lastRaceAt: scores[0]?.updatedAt ?? null,
+      archived: boards.isArchivedPlayer(owner),
     },
     profile: level
       ? { level: level.level, maxLevel: MAX_LEVEL, progress: level.progress, xpToNext: level.xpToNext }
@@ -135,7 +138,7 @@ export function buildProfile(
     },
     records: entries
       .filter((e) => e.rank === 1)
-      .map((e) => ({ trackId: e.trackId, title: e.title, artist: e.artist, score: e.score, players: e.entries, date: e.date })),
+      .map((e) => ({ trackId: e.trackId, title: e.title, artist: e.artist, score: e.score, players: e.entries, date: e.date, archived: e.archived })),
     scores: entries.map((e) => {
       const ghost = ghosts.find((g) => text(g.song) === e.trackId);
       const car = ghost && carByCode(ghost.car);
@@ -147,6 +150,7 @@ export function buildProfile(
         rank: e.rank,
         players: e.entries,
         date: e.date,
+        archived: e.archived,
         car: car ? carOf(car, ghost.pack) : null,
       };
     }),
@@ -161,6 +165,7 @@ export function buildProfile(
         duration: t.duration,
         bpm: t.tempo,
         plays: t.plays,
+        archived: t.archived,
         record: t.best,
       })),
   };
