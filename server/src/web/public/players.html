@@ -69,7 +69,8 @@ import { setupI18n } from "/i18n.js";
 
   {
     "player": { "id": "k3J9xQ2mP0aZ", "name": "Dest",
-                "firstRaceAt": "2026-12-01T19:02:00Z", "lastRaceAt": "2026-12-08T21:40:00Z" },
+                "firstRaceAt": "2026-12-01T19:02:00Z", "lastRaceAt": "2026-12-08T21:40:00Z",
+                "archived": false (true: only known from the archive of the original servers) },
     "profile": null | { "level": 21, "maxLevel": 40, "progress": 0.94, "xpToNext": 53240 },
     "highlights": null | {
       "car":   { "name": "Photon", "paint": { "name": "Haze", "colors": ["#0092CF", "#CF1400", "#CF3200"] } },
@@ -78,11 +79,11 @@ import { setupI18n } from "/i18n.js";
     },
     "stats": { "firsts": 14, "podiums": 31, "tracksPlayed": 58, "racesFinished": 412,
                "tracksCreated": 7, "createdTrackPlays": 96 },
-    "records": [ { "trackId", "title", "artist", "score", "players", "date" } ],
-    "scores":  [ { "trackId", "title", "artist", "score", "rank", "players", "date",
+    "records": [ { "trackId", "title", "artist", "score", "players", "date", "archived" } ],
+    "scores":  [ { "trackId", "title", "artist", "score", "rank", "players", "date", "archived",
                    "car": null | { "name", "paint": null | { "name", "colors": [3 × "#RRGGBB"] } } } ],
     "created": [ { "trackId", "title", "artist", "genre" | null, "duration" (seconds), "bpm",
-                   "plays", "record": null | { "playerId", "player", "score" } } ]
+                   "plays", "archived", "record": null | { "playerId", "player", "score" } } ]
   }
 
   "profile" is null for a player who has scores but no game profile yet: no level and no
@@ -158,6 +159,11 @@ const STRINGS = {
     "error": "The player profile could not be loaded.",
     "retry": "Retry",
     "unknown": "Unknown",
+    "archive.tag": "Archive",
+    "archive.note": "Archive: data of the original game servers, imported from the copy kept by rebane2001.",
+    "archive.track": "Track imported from the original servers",
+    "archive.score": "Score imported from the original servers",
+    "archive.player": "Scores imported from the original servers: this player has never played on this server",
     "footer.disclaimer": "Unofficial community project, not affiliated with the publisher of Riff Racer. No game file is distributed by this site.",
     "footer.based": "Based on <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> by rebane2001.",
     "footer.credit": "Made by <a href=\"http://portfolio.stroyco.eu/\">StroyCo</a> · <a href=\"https://github.com/DestroyCom/riffracer-reborn\">Source code on GitHub</a>"
@@ -230,6 +236,11 @@ const STRINGS = {
     "error": "Le profil du joueur n’a pas pu être chargé.",
     "retry": "Réessayer",
     "unknown": "Inconnu",
+    "archive.tag": "Archive",
+    "archive.note": "Archive : données des serveurs d’origine du jeu, importées depuis la copie conservée par rebane2001.",
+    "archive.track": "Piste importée des serveurs d’origine",
+    "archive.score": "Score importé des serveurs d’origine",
+    "archive.player": "Scores importés des serveurs d’origine : ce joueur n’a jamais joué sur ce serveur",
     "footer.disclaimer": "Projet communautaire non officiel, sans lien avec l’éditeur de Riff Racer. Aucun fichier du jeu n’est distribué par ce site.",
     "footer.based": "Basé sur <a href=\"https://github.com/rebane2001/riffapi-local\">riffapi-local</a> par rebane2001.",
     "footer.credit": "Réalisé par <a href=\"http://portfolio.stroyco.eu/\">StroyCo</a> · <a href=\"https://github.com/DestroyCom/riffracer-reborn\">Code source sur GitHub</a>"
@@ -345,18 +356,24 @@ function swatch(paint, large = false) {
 const trackHref = (id) => `/leaderboards#track/${encodeURIComponent(id)}`;
 const playerHref = (id) => `/players/${encodeURIComponent(id)}`;
 
-function songCell(row, extra) {
+function songCell(row, extra, tag) {
   const title = row.title || t("unknown");
   return el(
     "td",
     {},
     row.trackId ? el("a", { href: trackHref(row.trackId), dir: "auto", text: title }) : el("span", { dir: "auto", text: title }),
+    tag,
     row.artist ? el("span", { class: "sub", dir: "auto", text: row.artist }) : null,
     extra ? el("span", { class: "sub show-sm" }, extra) : null,
   );
 }
 
 /* ---------- Building blocks ---------- */
+
+/** Small "Archive" label of the data imported from the original servers. */
+const archiveTag = (kind) => el("span", { class: "tag", title: t(`archive.${kind}`), text: t("archive.tag") });
+/** Tag of a table row; not repeated on each row when the whole player is from the archive. */
+const rowTag = (row, kind) => (row.archived && !state.data.player.archived ? archiveTag(kind) : null);
 
 function avatar(name) {
   return el("span", { class: "avatar", "aria-hidden": "true", dir: "auto", text: initials(name) });
@@ -411,7 +428,7 @@ function header(data) {
   return el(
     "header",
     { class: "profile-head" },
-    el("div", { class: "profile-head__id" }, avatar(name), el("div", { class: "profile-head__text" }, el("h1", { class: "profile-head__name", dir: "auto", text: name }), meta)),
+    el("div", { class: "profile-head__id" }, avatar(name), el("div", { class: "profile-head__text" }, el("h1", { class: "profile-head__name", dir: "auto", text: name }), player.archived ? el("p", { class: "profile-head__tag" }, archiveTag("player")) : null, meta)),
     profile ? levelBlock(profile) : null,
   );
 }
@@ -520,7 +537,7 @@ function recordsPanel(rows) {
         "tr",
         {},
         songCell(r, `${plural("players", r.players)} · ${shortDate(r.date)}`),
-        el("td", { class: "num-col", text: fmt(r.score) }),
+        el("td", { class: "num-col" }, rowTag(r, "score"), " ", fmt(r.score)),
         el("td", { class: "num-col hide-sm", text: fmt(r.players) }),
         el("td", { class: "num-col hide-sm", text: shortDate(r.date) }),
       ),
@@ -540,7 +557,7 @@ function scoresPanel(rows) {
         "tr",
         {},
         songCell(r, car),
-        el("td", { class: "num-col", text: fmt(r.score) }),
+        el("td", { class: "num-col" }, rowTag(r, "score"), " ", fmt(r.score)),
         el("td", {}, rankNode(r.rank, r.players)),
         el("td", { class: "hide-sm" }, carLabel(r.car)),
         el("td", { class: "num-col hide-sm", text: shortDate(r.date) }),
@@ -559,7 +576,7 @@ function createdPanel(rows) {
       el(
         "tr",
         {},
-        songCell(r, [r.genre, duration(r.duration), t("bpm", { bpm: fmt(r.bpm) })].filter(Boolean).join(" · ")),
+        songCell(r, [r.genre, duration(r.duration), t("bpm", { bpm: fmt(r.bpm) })].filter(Boolean).join(" · "), rowTag(r, "track")),
         el("td", { class: "hide-sm", dir: "auto", text: r.genre ?? "" }),
         el("td", { class: "num-col hide-sm", text: duration(r.duration) }),
         el("td", { class: "num-col hide-sm", text: fmt(r.bpm) }),
@@ -635,11 +652,13 @@ function renderPanel() {
 
 /* ---------- Page states ---------- */
 
+const anyArchived = (d) => d.player.archived || [...d.records, ...d.scores, ...d.created].some((r) => r.archived);
+
 function renderProfile(data) {
   document.title = t("doc.player", { name: data.player.name || "?" });
   main.removeAttribute("aria-busy");
   // A new player (no game profile yet) gets no level and no highlight tiles at all.
-  const blocks = [header(data), data.profile && data.highlights ? highlights(data.highlights) : null, figures(data.stats ?? {}), tabsSection(data)];
+  const blocks = [header(data), data.profile && data.highlights ? highlights(data.highlights) : null, figures(data.stats ?? {}), tabsSection(data), anyArchived(data) ? el("p", { class: "small", text: t("archive.note") }) : null];
   main.replaceChildren(...blocks.filter(Boolean));
   renderPanel();
 }

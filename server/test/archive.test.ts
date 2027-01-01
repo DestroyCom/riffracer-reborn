@@ -210,3 +210,49 @@ test("a slow archive does not hold the game: the import ends in the background",
   }
   assert.equal((await query("Track", gameQuery("Queen", "dontstopmenow", 209))).results.length, 1);
 });
+
+test("the website tells imported data from data of this server", async () => {
+  const old1 = archiveTrack("Tagged", "imported", 200); // uploaded by 33809309
+  archiveScore(old1.objectId, "501", 9000);
+  archiveScore(old1.objectId, "502", 8000);
+  archiveScore(old1.objectId, "503", 7000);
+  archiveScore(old1.objectId, "504", 6000);
+  const { app, query, idle } = await server();
+  await query("Track", gameQuery("Tagged", "imported", 200));
+  await idle();
+  const send = async (method: "POST" | "PUT", url: string, body: object) => {
+    const res = await app.inject({ method, url, headers: { "content-type": "application/json" }, payload: JSON.stringify(body) });
+    assert.ok(res.statusCode < 300, res.body);
+  };
+  const scoreId = async (owner: string) => (await query("Score", { Owner: owner })).results[0].objectId as string;
+  // 502 beats their old score, 503 only has a game profile here, 504 converts a song, 600 is new.
+  await send("PUT", `/classes/Score/${await scoreId("502")}`, { Score: 8500 });
+  await send("POST", "/classes/Profile_Steam", { SystemID: "503", DriverLevel: 1 });
+  await send("POST", "/classes/Track", { Artist: "New", Title: "local", TitleStripped: "local", Span: 100, UploaderID: "504", Uploader: "504" });
+  await send("POST", "/classes/Score", { SongID: old1.objectId, Owner: "600", PlayerAlias: "600", Score: 100, Mode: 0, Finishes: 1 });
+  await send("PUT", `/classes/Track/${old1.objectId}`, { Plays: { __op: "Increment", amount: 1 } });
+
+  type Row = { id: string; name: string; title: string; archived: boolean };
+  const { tracks, players } = (await app.inject({ url: "/api/leaderboards" })).json() as { tracks: Row[]; players: Row[] };
+  assert.deepEqual(Object.fromEntries(tracks.map((t) => [t.title, t.archived])), { imported: true, local: false });
+  assert.deepEqual(Object.fromEntries(players.map((p) => [p.name, p.archived])), {
+    501: true, 502: false, 503: false, 504: false, 600: false,
+  });
+
+  const board = (await app.inject({ url: `/api/leaderboards/tracks/${old1.objectId}` })).json();
+  assert.deepEqual(
+    board.scores.map((s: { player: string; archived: boolean }) => [s.player, s.archived]),
+    [["501", true], ["502", false], ["503", true], ["504", true], ["600", false]],
+  );
+
+  const profile = async (name: string) =>
+    (await app.inject({ url: `/api/players/${players.find((p) => p.name === name)!.id}` })).json();
+  const veteran = await profile("501");
+  assert.equal(veteran.player.archived, true);
+  assert.equal(veteran.scores[0].archived, true);
+  assert.equal(veteran.records[0].archived, true);
+  const back = await profile("504");
+  assert.equal(back.player.archived, false);
+  assert.equal(back.scores[0].archived, true);
+  assert.equal(back.created[0].archived, false);
+});

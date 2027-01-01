@@ -135,6 +135,7 @@ The original servers closed, but rebane2001 keeps a read-only copy of their trac
 - each track keeps its archive id, so its scores stay attached to it, and a player who beats their old score replaces it, as on the original servers;
 - the archive returns at most 20 results per query: only the 20 best scores of each track are imported. Ghosts are not in the archive;
 - old daily and weekly play counters are reset; total plays and the original uploader are kept;
+- the website marks imported data with an "Archive" tag: tracks, scores not updated since the import (a new race can update a score without beating it), and players who have never played on this server (`archived` in the JSON API);
 - a song is asked once, found or not (the archive no longer changes). If the archive is unreachable, the game gets the local answer and the song is asked again next time.
 
 The import is on by default, so that a new server starts with the tracks and leaderboards of the original game. A host who does not want the server to contact a third-party service sets `ARCHIVE_IMPORT=false`.

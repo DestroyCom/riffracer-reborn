@@ -36,6 +36,8 @@ export interface TrackSummary {
   entries: number;
   best: (PlayerRef & { score: number }) | null;
   createdAt: string;
+  /** Imported from the archive of the original servers, even when raced here since. */
+  archived: boolean;
 }
 
 export interface TrackEntry extends PlayerRef {
@@ -43,6 +45,8 @@ export interface TrackEntry extends PlayerRef {
   score: number;
   finishes: number;
   date: string;
+  /** Score of the original servers, not replaced since the import. */
+  archived: boolean;
 }
 
 export interface PlayerSummary {
@@ -52,6 +56,8 @@ export interface PlayerSummary {
   firsts: number;
   podiums: number;
   lastPlayed: string;
+  /** Only known from the archive: has never played on this server. */
+  archived: boolean;
 }
 
 export interface PlayerEntry {
@@ -62,7 +68,20 @@ export interface PlayerEntry {
   rank: number;
   entries: number;
   date: string;
+  archived: boolean;
 }
+
+/** The archive of the original servers is read-only since December 2022: it holds nothing newer. */
+const ARCHIVE_END = "2023-01-01";
+
+/** Imported by parse/archive.ts, which marks its objects with the private field `_archive`. */
+export const isImported = (o: ParseObject): boolean => typeof o._archive === "string";
+
+/**
+ * Imported and not written since. The game replaces a player's old score in place, so the
+ * object keeps its `_archive` mark: the refreshed `updatedAt` tells that they played here.
+ */
+const isArchivedScore = (s: ParseObject): boolean => isImported(s) && s.updatedAt < ARCHIVE_END;
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -91,7 +110,9 @@ export class Leaderboards {
   private readonly tracks = new Map<string, ParseObject>();
   /** Best score of each player on each track, sorted by score (rank order). */
   private readonly boards = new Map<string, TrackEntry[]>();
-  private readonly players = new Map<string, { name: string; lastPlayed: string }>();
+  private readonly players = new Map<string, { name: string; lastPlayed: string; archived: boolean }>();
+  /** Online account ids with any activity on this server (not only in the archive). */
+  private readonly active = new Set<string>();
   /** Scores that count (game mode 0, with a song and an owner). */
   readonly scores: ParseObject[] = [];
 
@@ -99,8 +120,16 @@ export class Leaderboards {
     tracks: ParseObject[],
     scores: ParseObject[],
     private readonly secret: string,
+    /** Game profiles and ghosts: never imported, so their owners have played here. */
+    local: { profiles?: ParseObject[]; ghosts?: ParseObject[] } = {},
   ) {
-    for (const t of tracks) this.tracks.set(t.objectId, t);
+    for (const t of tracks) {
+      this.tracks.set(t.objectId, t);
+      if (!isImported(t)) this.active.add(ownerOf(t.UploaderID));
+    }
+    for (const s of scores) if (!isArchivedScore(s)) this.active.add(ownerOf(s.Owner));
+    for (const p of local.profiles ?? []) this.active.add(ownerOf(p.SystemID));
+    for (const g of local.ghosts ?? []) this.active.add(ownerOf(g.user));
 
     const best = new Map<string, Map<string, ParseObject>>();
     for (const s of scores) {
@@ -119,7 +148,7 @@ export class Leaderboards {
       const known = this.players.get(id);
       // Same timestamp: the later object wins (objects come in insertion order).
       if (!known || s.updatedAt >= known.lastPlayed) {
-        this.players.set(id, { name: text(s.PlayerAlias) || known?.name || "?", lastPlayed: s.updatedAt });
+        this.players.set(id, { name: text(s.PlayerAlias) || known?.name || "?", lastPlayed: s.updatedAt, archived: this.isArchivedPlayer(owner) });
       }
     }
 
@@ -138,6 +167,7 @@ export class Leaderboards {
             score: num(s.Score),
             finishes: num(s.Finishes),
             date: s.updatedAt,
+            archived: isArchivedScore(s),
           };
         }),
       );
@@ -147,6 +177,11 @@ export class Leaderboards {
   /** Opaque public id of a player, derived from the online account id. */
   playerId(owner: string): string {
     return opaquePlayerId(this.secret, owner);
+  }
+
+  /** True for a player only known from the archive, without any activity on this server. */
+  isArchivedPlayer(owner: string): boolean {
+    return !this.active.has(owner);
   }
 
   summary(t: ParseObject): TrackSummary {
@@ -167,6 +202,7 @@ export class Leaderboards {
       entries: board.length,
       best: top ? { player: top.player, playerId: top.playerId, score: top.score } : null,
       createdAt: t.createdAt,
+      archived: isImported(t),
     };
   }
 
@@ -197,6 +233,7 @@ export class Leaderboards {
         rank: entry.rank,
         entries: board.length,
         date: entry.date,
+        archived: entry.archived,
       });
     }
     return out.sort((a, b) => b.date.localeCompare(a.date));
@@ -214,6 +251,7 @@ export class Leaderboards {
           firsts: entries.filter((e) => e.rank === 1).length,
           podiums: entries.filter((e) => e.rank <= 3).length,
           lastPlayed: p.lastPlayed,
+          archived: p.archived,
         };
       })
       .filter((p) => p.entries > 0)

@@ -75,6 +75,7 @@ Radius: 4 (inline code), 6 (buttons, fields), 8 (drop zone, messages, code block
 | Top bar | `.topbar`, `.brand`, `.nav`, `.nav__link`, `.lang` | `.brand` holds the official logo (`.brand__logo`, 40 px high). Current page link: `aria-current="page"`. Language buttons: `data-lang`, `aria-pressed`. Wraps on small screens; targets ≥ 44 px. |
 | Buttons | `.btn` + `--primary` / `--outline` / `--ghost` / `--sm` | `:disabled` = 45 % opacity, no glow. |
 | Status badge | `.badge` + `--available` / `--progress` / `--planned` | Status is readable from text and shape (full, half, dashed dot), not colour alone. Adding a status = one modifier class. |
+| Origin tag | `.tag` | Small neutral label ("Archive") next to data imported from the original servers. Always text, with a `title`; a note under the table explains it. |
 | Card | `.card` | |
 | Feature | `.features` > `.feature` (+ `--planned`) | Grid `auto-fill, minmax(240px, 1fr)`: any number of items. |
 | Flow diagram | `.flow`, `.flow__step`, `.flow__arrow` | Row on desktop, column under 760 px (arrows rotate). |
